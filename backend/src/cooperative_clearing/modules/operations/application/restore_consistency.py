@@ -16,8 +16,11 @@ from cooperative_clearing.modules.journal.application.service import (
     signer_from_settings,
     verify_journal,
 )
+from cooperative_clearing.modules.journal.domain.crypto import payload_hash
+from cooperative_clearing.modules.journal.infrastructure.models import SignedEvent
 from cooperative_clearing.modules.node.infrastructure.models import NodeKeyRecord
 from cooperative_clearing.modules.node.infrastructure.repository import NodeRepository
+from cooperative_clearing.modules.risk.infrastructure.models import RiskPolicy
 from cooperative_clearing.shared.core.config import Settings
 from cooperative_clearing.shared.core.secrets import SecretFileError
 from cooperative_clearing.shared.domain.errors import DomainError
@@ -113,11 +116,32 @@ async def verify_restore_consistency(settings: Settings) -> RestoreConsistencyRe
                 for failure in journal.failures:
                     failures.add("journal", failure.code, failure.event_id)
 
+            # The signed event deliberately contains only the plan commitment.
+            # A journal restore without the private budgets is incomplete.
+            proposals = await session.execute(
+                select(SignedEvent, RiskPolicy)
+                .outerjoin(RiskPolicy, RiskPolicy.proposed_event_id == SignedEvent.event_id)
+                .where(
+                    SignedEvent.event_type == "risk.policy_proposed",
+                    SignedEvent.payload.has_key("liquidity"),
+                )
+            )
+            for event, policy in proposals:
+                terms = event.payload["liquidity"]
+                if (
+                    policy is None
+                    or policy.id != event.aggregate_id
+                    or not isinstance(terms, dict)
+                    or policy.terms_hash != event.payload.get("terms_hash")
+                    or payload_hash(policy.terms_payload) != policy.terms_hash
+                    or policy.liquidity_plan is None
+                    or payload_hash(policy.liquidity_plan) != terms.get("plan_hash")
+                ):
+                    failures.add("liquidity", "LIQUIDITY_PLAN_MISMATCH", event.aggregate_id)
+
             active_keys = len(keys)
             _verify_node_signing_key(settings, keys, failures)
-            verified_evidence, orphan_blobs = _verify_evidence(
-                settings, evidence, failures
-            )
+            verified_evidence, orphan_blobs = _verify_evidence(settings, evidence, failures)
             verified_mfa = _verify_mfa(settings, factors, failures)
     finally:
         await database.dispose()

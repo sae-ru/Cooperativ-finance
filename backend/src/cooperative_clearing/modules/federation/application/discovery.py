@@ -64,9 +64,12 @@ from cooperative_clearing.modules.journal.domain.crypto import (
     utc_timestamp,
     verify_signature,
 )
+from cooperative_clearing.modules.journal.infrastructure.models import SignedEvent
 from cooperative_clearing.modules.risk.application.antifraud_enforcement import (
     require_antifraud_action_allowed,
 )
+from cooperative_clearing.modules.risk.application.exposure import lock_cooperative
+from cooperative_clearing.modules.risk.application.trade import check_trade, order_charges
 from cooperative_clearing.modules.risk.domain.types import AntifraudSubjectType
 from cooperative_clearing.shared.core.config import Environment, Settings
 from cooperative_clearing.shared.domain.errors import DomainError
@@ -1179,6 +1182,37 @@ class DiscoveryService:
         )
         return candidates[:top_k]
 
+    @staticmethod
+    async def _check_local_trade(
+        session: AsyncSession,
+        cooperative_id: UUID,
+        buyer_id: UUID,
+        offer: FederatedOffer,
+        quote: LogisticsQuote,
+        breakdown: dict[str, object],
+        *,
+        replacing: UUID | None = None,
+    ) -> dict[str, object] | None:
+        if offer.external_node_id is not None or offer.publisher_member_id == buyer_id:
+            return None
+        quote_event = await session.get(SignedEvent, quote.issued_event_id)
+        if offer.publisher_member_id is None or quote_event is None:
+            raise federation_error("PURCHASE_SELECTION_INVALID", 409)
+        return await check_trade(
+            session,
+            cooperative_id,
+            offer.valuation_unit.upper(),
+            order_charges(
+                buyer_id,
+                offer.publisher_member_id,
+                quote_event.actor_person_id,
+                breakdown,
+                goods_due=offer.fulfillment_deadline,
+                freight_due=quote.delivery_until,
+            ),
+            replacing=replacing,
+        )
+
     async def create_purchase_intent(
         self,
         session: AsyncSession,
@@ -1239,7 +1273,7 @@ class DiscoveryService:
             requested=expires_at,
             bounds=(offer.valid_until, quote.valid_until),
         )
-        breakdown = {
+        breakdown: dict[str, object] = {
             "goods_cost": self._decimal(cost.goods_cost),
             "logistics_cost": self._decimal(cost.logistics_cost),
             "mandatory_cost": self._decimal(cost.mandatory_cost),
@@ -1256,24 +1290,16 @@ class DiscoveryService:
             "unit_code": offer.unit_code,
             "destination_region": self._bounded_text(destination_region, 200),
             "delivery_address_text": (
-                self._bounded_text(delivery_address_text, 500)
-                if delivery_address_text
-                else None
+                self._bounded_text(delivery_address_text, 500) if delivery_address_text else None
             ),
             "delivery_contact_name": (
-                self._bounded_text(delivery_contact_name, 200)
-                if delivery_contact_name
-                else None
+                self._bounded_text(delivery_contact_name, 200) if delivery_contact_name else None
             ),
             "delivery_contact_phone": (
-                self._bounded_text(delivery_contact_phone, 80)
-                if delivery_contact_phone
-                else None
+                self._bounded_text(delivery_contact_phone, 80) if delivery_contact_phone else None
             ),
             "delivery_instructions": (
-                self._bounded_text(delivery_instructions, 2000)
-                if delivery_instructions
-                else None
+                self._bounded_text(delivery_instructions, 2000) if delivery_instructions else None
             ),
             "landed_cost_breakdown": breakdown,
             "cost_status": cost.status.value,
@@ -1305,6 +1331,10 @@ class DiscoveryService:
             cooperative_id=quote.cooperative_id,
             subjects=((AntifraudSubjectType.LOGISTICS_QUOTE, quote.quote_id),),
         )
+        # Reserve the full local contract before any remote commit step.
+        trade_check = await self._check_local_trade(
+            session, cooperative_id, actor.person_id, offer, quote, breakdown
+        )
         intent_id = uuid4()
         event = await self.journal.append(
             session,
@@ -1313,7 +1343,11 @@ class DiscoveryService:
             aggregate_id=intent_id,
             aggregate_version=1,
             actor=actor,
-            payload={**command_payload, "purchase_intent_id": str(intent_id)},
+            payload={
+                **command_payload,
+                "purchase_intent_id": str(intent_id),
+                "trade_check": trade_check,
+            },
         )
         session.add(
             PurchaseIntent(
@@ -1650,6 +1684,21 @@ class DiscoveryService:
             receipt.expires_at <= now for receipt in receipts
         ):
             raise federation_error("PURCHASE_RECEIPTS_INCOMPLETE")
+        # The active policy or group can change while goods are being reserved.
+        # Replace this order in the check, keeping every other open reservation.
+        offer = await session.get(FederatedOffer, intent.offer_record_id)
+        quote = await session.get(LogisticsQuote, intent.quote_record_id)
+        if offer is None or quote is None:
+            raise federation_error("PURCHASE_SELECTION_INVALID", 409)
+        trade_check = await self._check_local_trade(
+            session,
+            intent.cooperative_id,
+            intent.buyer_member_id,
+            offer,
+            quote,
+            intent.landed_cost_breakdown,
+            replacing=intent.id,
+        )
         signer = signer_from_settings(self.settings)
         commit_request: dict[str, object] = {
             **payload,
@@ -1668,6 +1717,7 @@ class DiscoveryService:
             actor=actor,
             payload={
                 **commit_request,
+                "trade_check": trade_check,
                 "commit_request_hash": commit_request_hash,
                 "commit_request_signer_fingerprint": signer.fingerprint,
             },
@@ -1834,6 +1884,8 @@ class DiscoveryService:
         )
         if replay is not None:
             return replay
+        # Readers of pending orders and open obligations must not miss the handover.
+        await lock_cooperative(session, intent.cooperative_id)
         if (
             intent.status != PurchaseIntentStatus.COMMITTING.value
             or intent.summary_hash != summary_hash

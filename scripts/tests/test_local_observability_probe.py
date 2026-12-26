@@ -100,7 +100,7 @@ class LocalObservabilityProbeTests(unittest.TestCase):
             ("GET", "/api/v1/operations/snapshot"): response(
                 {
                     "data": {
-                        "schema_revision": "0039_participant_address_events",
+                        "schema_revision": "0041_liquidity_plans",
                         "signed_events": 17,
                     }
                 }
@@ -120,7 +120,7 @@ class LocalObservabilityProbeTests(unittest.TestCase):
             base_url="http://127.0.0.1:18088",
             login="security",
             password=self.password,
-            expected_schema="0039_participant_address_events",
+            expected_schema="0041_liquidity_plans",
             network_evidence=self.network,
             logs=self.logs,
             opener=FakeOpener(routes or self.routes()),
@@ -158,7 +158,7 @@ class LocalObservabilityProbeTests(unittest.TestCase):
             base_url="http://127.0.0.1:18088",
             login="security",
             password=self.password,
-            expected_schema="0039_participant_address_events",
+            expected_schema="0041_liquidity_plans",
             network_evidence=self.network,
             logs=self.logs,
             opener=FakeOpener(routes),
@@ -175,7 +175,7 @@ class LocalObservabilityProbeTests(unittest.TestCase):
                 base_url="https://telemetry.example.test",
                 login="security",
                 password=self.password,
-                expected_schema="0039_participant_address_events",
+                expected_schema="0041_liquidity_plans",
                 network_evidence=self.network,
                 logs=self.logs,
                 opener=FakeOpener(self.routes()),
@@ -186,7 +186,7 @@ class LocalObservabilityProbeTests(unittest.TestCase):
             base_url="http://gateway:8080",
             login="security",
             password=self.password,
-            expected_schema="0039_participant_address_events",
+            expected_schema="0041_liquidity_plans",
             network_evidence=self.network,
             logs=self.logs,
             opener=FakeOpener(self.routes()),
@@ -239,7 +239,7 @@ class LocalObservabilityProbeTests(unittest.TestCase):
                 base_url="http://127.0.0.1:18088",
                 login="security",
                 password=self.password,
-                expected_schema="0039_participant_address_events",
+                expected_schema="0041_liquidity_plans",
                 network_evidence=self.network,
                 logs=self.logs,
                 opener=FakeOpener(routes),

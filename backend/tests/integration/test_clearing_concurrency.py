@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from cooperative_clearing.cli import initialize_node, seed_demo
 from cooperative_clearing.modules.clearing.application.service import ClearingService
@@ -14,6 +15,7 @@ from cooperative_clearing.modules.clearing.infrastructure.models import (
     ClearingCycle,
     ClearingEntry,
     ClearingPolicy,
+    ClearingPosition,
     ClearingProof,
 )
 from cooperative_clearing.modules.exchange.application.service import (
@@ -27,6 +29,7 @@ from cooperative_clearing.modules.inventory.infrastructure.models import UnitOfM
 from cooperative_clearing.shared.core.config import Settings
 from cooperative_clearing.shared.domain.errors import DomainError
 from cooperative_clearing.shared.infrastructure.database import Database
+from tests.integration.test_inventory_flow import evidence
 
 
 def principal(
@@ -64,6 +67,7 @@ async def create_confirmed_deal(
     creditor_id: UUID,
     amount: Decimal,
     suffix: str,
+    due_year: int = 2035,
 ) -> UUID:
     service = ExchangeService(settings)
     async with database.session() as session:
@@ -81,7 +85,7 @@ async def create_confirmed_deal(
                     description=f"Concurrent obligation {suffix}",
                     quality_criteria="Confirmed exact valuation obligation",
                     fulfillment_place="Local cooperative ledger",
-                    due_at=datetime(2035, 1, 7, 18, 0, tzinfo=UTC),
+                    due_at=datetime(due_year, 1, 7, 18, 0, tzinfo=UTC),
                     unit_id=unit_id,
                     quantity=amount,
                     partial_allowed=True,
@@ -171,6 +175,7 @@ async def test_concurrent_finalization_applies_clearing_exactly_once() -> None:
                 decimal_scale=2,
                 rounding_mode=RoundingMode.DOWN,
                 minimum_operation=Decimal("0.01"),
+                maximum_per_obligation=Decimal("7"),
                 max_iterations=1000,
                 max_cycle_length=6,
                 dispute_window_seconds=0,
@@ -214,6 +219,19 @@ async def test_concurrent_finalization_applies_clearing_exactly_once() -> None:
             amount=Decimal("9.00"),
             suffix=f"{suffix}-reverse",
         )
+        future_id = await create_confirmed_deal(
+            database,
+            settings,
+            operator=operator,
+            counterparty=finalizer,
+            cooperative_id=cooperative_id,
+            unit_id=unit.id,
+            debtor_id=pavel_id,
+            creditor_id=anna_id,
+            amount=Decimal("3.00"),
+            suffix=f"{suffix}-future",
+            due_year=2036,
+        )
 
         async with database.session() as session:
             created = await service.create_cycle(
@@ -244,6 +262,47 @@ async def test_concurrent_finalization_applies_clearing_exactly_once() -> None:
                 idempotency_key=f"concurrency-{suffix}-freeze",
                 request_id=uuid4(),
             )
+            # Bypass the engine to prove that PostgreSQL rejects both the old
+            # exclusion bug and an unbalanced position before preview writes.
+            with pytest.raises(IntegrityError, match="ck_clearing_entries_allocation_evidence"):
+                async with session.begin_nested():
+                    session.add(
+                        ClearingEntry(
+                            id=uuid4(),
+                            cycle_id=cycle_id,
+                            obligation_id=future_id,
+                            debtor_member_id=pavel_id,
+                            creditor_member_id=anna_id,
+                            unit_id=unit.id,
+                            obligation_version=1,
+                            amount_before=3,
+                            cleared_amount=3,
+                            amount_after=0,
+                            inclusion_status="EXCLUDED",
+                            exclusion_reason="DISPUTED",
+                            allocations=[],
+                        )
+                    )
+                    await session.flush()
+            with pytest.raises(IntegrityError, match="ck_clearing_positions_conserved"):
+                async with session.begin_nested():
+                    session.add(
+                        ClearingPosition(
+                            id=uuid4(),
+                            cycle_id=cycle_id,
+                            member_id=pavel_id,
+                            unit_id=unit.id,
+                            incoming_before=0,
+                            outgoing_before=3,
+                            incoming_cleared=0,
+                            outgoing_cleared=3,
+                            incoming_after=0,
+                            outgoing_after=0,
+                            net_before=-3,
+                            net_after=0,
+                        )
+                    )
+                    await session.flush()
             await service.preview(
                 session,
                 principal=operator,
@@ -286,6 +345,51 @@ async def test_concurrent_finalization_applies_clearing_exactly_once() -> None:
             result_hash = cycle.result_hash
             await session.commit()
 
+        # Exercise a real dispute on the frozen input, then roll this scenario back
+        # to test competing finalizers on the original snapshot.
+        evidence_id = await evidence(
+            database,
+            settings,
+            operator,
+            cooperative_id,
+            b"disputed after preview",
+            f"post-preview-{suffix}.txt",
+        )
+        async with database.session() as session:
+            forward = await session.get(Obligation, forward_id)
+            assert forward is not None
+            await ExchangeService(settings).open_dispute(
+                session,
+                principal=operator,
+                obligation_id=forward_id,
+                fulfillment_id=None,
+                reason_code="AMOUNT",
+                statement="Review the agreed amount before clearing",
+                evidence_ids=[evidence_id],
+                expected_version=forward.version,
+                idempotency_key=f"concurrency-{suffix}-dispute",
+                request_id=uuid4(),
+            )
+            await session.flush()
+            with pytest.raises(DomainError, match="FINALIZE_INPUT_VERSION_CONFLICT"):
+                await service.finalize(
+                    session,
+                    principal=finalizer,
+                    cycle_id=cycle_id,
+                    expected_version=6,
+                    result_hash=result_hash,
+                    idempotency_key=f"concurrency-{suffix}-stale",
+                    request_id=uuid4(),
+                )
+            assert forward.quantity_cleared == 0
+            assert (
+                await session.scalar(
+                    select(ClearingProof.id).where(ClearingProof.cycle_id == cycle_id)
+                )
+                is None
+            )
+            await session.rollback()
+
         async def finalize(attempt: str) -> str:
             async with database.session() as session:
                 try:
@@ -310,6 +414,15 @@ async def test_concurrent_finalization_applies_clearing_exactly_once() -> None:
 
         async with database.session() as session:
             cycle = await session.get(ClearingCycle, cycle_id)
+            future = await session.get(Obligation, future_id)
+            excluded = await session.scalar(
+                select(ClearingEntry).where(
+                    ClearingEntry.cycle_id == cycle_id, ClearingEntry.obligation_id == future_id
+                )
+            )
+            assert future is not None and future.quantity_cleared == 0
+            assert excluded is not None and excluded.exclusion_reason == "OUTSIDE_CLEARING_PERIOD"
+            assert excluded.cleared_amount == 0 and excluded.amount_after == 3
             proof_count = await session.scalar(
                 select(func.count())
                 .select_from(ClearingProof)
@@ -325,6 +438,7 @@ async def test_concurrent_finalization_applies_clearing_exactly_once() -> None:
         assert cycle is not None and cycle.status == "FINALIZED" and cycle.version == 7
         assert proof_count == 1
         assert set(expected_cleared) == {forward_id, reverse_id}
+        assert all(value <= Decimal(7) for value in expected_cleared.values())
         assert sum(expected_cleared.values(), start=Decimal("0")) > 0
         assert {item.id: item.quantity_cleared for item in obligations} == expected_cleared
     finally:

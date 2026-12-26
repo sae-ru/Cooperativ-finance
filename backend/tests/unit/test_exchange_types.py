@@ -61,3 +61,20 @@ def test_logistics_transitions_are_strict_and_ordered() -> None:
 
     with pytest.raises(DomainError, match="LOGISTICS_TRANSITION_FORBIDDEN"):
         next_logistics_status(LogisticsStatus.OFFERED, "deliver")
+
+
+def test_awaiting_acceptance_is_not_a_closed_balance_even_after_partial_clearing() -> None:
+    submitted = ObligationAmounts(Decimal(10), Decimal(4), Decimal(0), Decimal(6))
+    assert obligation_status_for(submitted, overdue=False) is ObligationStatus.PARTIALLY_FULFILLED
+    assert (
+        obligation_status_for(submitted.accept(Decimal(4), Decimal(4)), overdue=False)
+        is ObligationStatus.CLOSED
+    )
+
+
+def test_submitting_last_quantum_does_not_round_large_debt() -> None:
+    total = "99999999999999999999999999.999999999999"
+    initial = amounts(total=total, fulfilled="99999999999999999999999999.999999999998")
+    step = Decimal("0.000000000001")
+    assert initial.remaining == step
+    assert initial.submit(step, partial_allowed=True).accept(step, step).fulfilled == Decimal(total)

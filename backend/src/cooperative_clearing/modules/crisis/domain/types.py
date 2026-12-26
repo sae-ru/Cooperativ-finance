@@ -1,8 +1,10 @@
 """Pure calculations for verified reserves and deterministic rationing."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import ROUND_DOWN, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from enum import StrEnum
+from fractions import Fraction
 
 from cooperative_clearing.shared.domain.errors import DomainError
 
@@ -63,6 +65,7 @@ class ReserveAssessment:
 class EligibleMember:
     member_id: str
     weight: int = 1
+    need: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,11 +88,12 @@ def quantity(value: Decimal | str, *, allow_zero: bool = False) -> Decimal:
         result = Decimal(value)
     except (InvalidOperation, ValueError) as exc:
         raise crisis_error("QUANTITY_INVALID", 422) from exc
+    if not result.is_finite():
+        raise crisis_error("QUANTITY_INVALID", 422)
     exponent = result.as_tuple().exponent
     invalid_sign = result < 0 if allow_zero else result <= 0
     if (
-        not result.is_finite()
-        or invalid_sign
+        invalid_sign
         or not isinstance(exponent, int)
         or exponent < -12
         or (result != 0 and result.adjusted() > 25)
@@ -143,8 +147,9 @@ def assess_reserve(
         raise crisis_error("COMMITTED_EXCEEDS_VERIFIED", 422)
     if quality_status is QualityStatus.REJECTED and verified_value != 0:
         raise crisis_error("REJECTED_STOCK_CANNOT_COUNT", 422)
-    available = verified_value - committed_value
-    coverage = None if rate == 0 else (available / rate).quantize(Decimal("0.000000000001"))
+    with localcontext(prec=80):
+        available = verified_value - committed_value
+        coverage = None if rate == 0 else (available / rate).quantize(Decimal("0.000000000001"))
     if confidence_value < Decimal("0.5") or quality_status is QualityStatus.REJECTED:
         level = ReserveLevel.UNKNOWN
     elif available <= critical_value or (coverage is not None and coverage <= critical_days):
@@ -167,6 +172,33 @@ def assess_reserve(
     )
 
 
+def _distribute_steps(
+    stock: int, caps: list[int], weights: list[int], ranks: list[int] | None
+) -> list[int]:
+    """Capped proportional allocation in whole steps. No implicit UUID tie-break."""
+    result = [0] * len(caps)
+    active = sorted(range(len(caps)), key=lambda i: Fraction(caps[i], weights[i]))
+    total_weight = sum(weights)
+    for pos, i in enumerate(active):
+        if stock * weights[i] >= caps[i] * total_weight:
+            result[i] = caps[i]
+            stock -= caps[i]
+            total_weight -= weights[i]
+            continue
+        # All remaining participants are below their caps at the common rate.
+        residual = stock
+        remainders: dict[int, int] = {}
+        for j in active[pos:]:
+            result[j], remainders[j] = divmod(stock * weights[j], total_weight)
+            residual -= result[j]
+        if ranks is not None:
+            ranked = sorted(remainders, key=lambda j: (-remainders[j], ranks[j]))
+            for j in ranked[:residual]:
+                result[j] += 1
+        break
+    return result
+
+
 def allocate_rations(
     *,
     eligible: list[EligibleMember],
@@ -174,52 +206,57 @@ def allocate_rations(
     protected_minimum: Decimal,
     maximum_per_member: Decimal,
     formula: RationFormula,
+    issue_step: Decimal = Decimal("0.000000000001"),
+    remainder_queue: Sequence[str] = (),
 ) -> tuple[RationShare, ...]:
     if not eligible:
         raise crisis_error("ELIGIBLE_MEMBERS_REQUIRED", 422)
-    if len({item.member_id for item in eligible}) != len(eligible):
+    ids = {item.member_id for item in eligible}
+    if len(ids) != len(eligible):
         raise crisis_error("ELIGIBLE_MEMBER_DUPLICATE", 422)
     if any(item.weight < 1 or item.weight > 100 for item in eligible):
         raise crisis_error("ELIGIBLE_WEIGHT_INVALID", 422)
+    order = {key: index for index, key in enumerate(remainder_queue)}
+    if remainder_queue and (len(order) != len(remainder_queue) or not ids.issubset(order)):
+        raise crisis_error("RATION_QUEUE_INVALID", 422)
+    ordered = sorted(eligible, key=lambda item: item.member_id)
+    ranks = [order[item.member_id] for item in ordered] if order else None
+    step = quantity(issue_step)
     available_value = quantity(available, allow_zero=True)
     protected = quantity(protected_minimum, allow_zero=True)
     maximum = quantity(maximum_per_member)
-    if protected > maximum:
-        raise crisis_error("RATION_LIMIT_INVALID", 422)
-    ordered = sorted(eligible, key=lambda item: item.member_id)
-    quantum = Decimal("0.000000000001")
-    protected_total = protected * len(ordered)
-    base = (
-        protected
-        if available_value >= protected_total
-        else (available_value / len(ordered)).quantize(quantum, rounding=ROUND_DOWN)
-    )
-    amounts = [min(base, maximum) for _ in ordered]
-    remaining = available_value - sum(amounts, Decimal(0))
-    weights = [1 if formula is RationFormula.EQUAL_PER_MEMBER else item.weight for item in ordered]
-    active = {index for index, amount in enumerate(amounts) if amount < maximum}
-    while remaining >= quantum and active:
-        total_weight = sum(weights[index] for index in active)
-        additions = {
-            index: min(
-                maximum - amounts[index],
-                (remaining * Decimal(weights[index]) / Decimal(total_weight)).quantize(
-                    quantum, rounding=ROUND_DOWN
-                ),
+    with localcontext(prec=80):
+        if protected > maximum or maximum % step or protected % step:
+            raise crisis_error("RATION_LIMIT_INVALID", 422)
+        # A fraction below a whole step stays in stock. Never round a need up.
+        stock = int(available_value // step)
+        caps = [
+            int(
+                min(
+                    maximum,
+                    quantity(item.need, allow_zero=True) if item.need is not None else maximum,
+                )
+                // step
             )
-            for index in active
-        }
-        distributed = sum(additions.values(), Decimal(0))
-        if distributed == 0:
-            break
-        for index, addition in additions.items():
-            amounts[index] += addition
-        remaining -= distributed
-        active = {index for index in active if amounts[index] < maximum}
-    shares = [
-        RationShare(item.member_id, item.weight, amounts[index])
-        for index, item in enumerate(ordered)
-    ]
-    if sum((item.quantity for item in shares), Decimal(0)) > available_value:
-        raise crisis_error("RATION_EXCEEDS_AVAILABLE")
-    return tuple(shares)
+            for item in ordered
+        ]
+        minima = [min(int(protected // step), cap) for cap in caps]
+        if stock < sum(minima):
+            amounts = _distribute_steps(stock, minima, [1] * len(caps), ranks)
+        else:
+            weights = [
+                1 if formula is RationFormula.EQUAL_PER_MEMBER else item.weight for item in ordered
+            ]
+            extra = _distribute_steps(
+                stock - sum(minima),
+                [cap - base for cap, base in zip(caps, minima, strict=True)],
+                weights,
+                ranks,
+            )
+            amounts = [base + more for base, more in zip(minima, extra, strict=True)]
+        if sum(amounts) > stock:
+            raise crisis_error("RATION_EXCEEDS_AVAILABLE")
+        return tuple(
+            RationShare(item.member_id, item.weight, amounts[i] * step)
+            for i, item in enumerate(ordered)
+        )

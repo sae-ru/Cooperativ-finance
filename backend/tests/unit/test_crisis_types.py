@@ -92,3 +92,61 @@ def test_shortage_below_protected_total_is_shared_equally() -> None:
         formula=RationFormula.WEIGHTED_PRIORITY,
     )
     assert [item.quantity for item in result] == [Decimal("3"), Decimal("3")]
+
+
+def test_whole_packages_need_an_approved_tie_break() -> None:
+    members = [EligibleMember("a"), EligibleMember("b"), EligibleMember("c")]
+
+    def packages(queue: tuple[str, ...]) -> list[Decimal]:
+        return [
+            item.quantity
+            for item in allocate_rations(
+                eligible=members,
+                available=Decimal(2),
+                protected_minimum=Decimal(1),
+                maximum_per_member=Decimal(2),
+                formula=RationFormula.EQUAL_PER_MEMBER,
+                issue_step=Decimal(1),
+                remainder_queue=queue,
+            )
+        ]
+
+    assert packages(()) == [0, 0, 0]
+    assert packages(("c", "b", "a")) == [0, 1, 1]
+    members.reverse()
+    assert packages(("c", "b", "a")) == [0, 1, 1]
+    with pytest.raises(DomainError, match="RATION_QUEUE_INVALID"):
+        packages(("a", "b"))
+
+
+def test_redistribute_capped_needs_without_rounding_stock_up() -> None:
+    shares = allocate_rations(
+        eligible=[
+            EligibleMember("a", 99, Decimal("0.49")),
+            EligibleMember("b", 1, Decimal("1.20")),
+            EligibleMember("c", 1),
+        ],
+        available=Decimal("3.49"),
+        protected_minimum=Decimal("0.50"),
+        maximum_per_member=Decimal(4),
+        formula=RationFormula.WEIGHTED_PRIORITY,
+        issue_step=Decimal("0.5"),
+        remainder_queue=("a", "b", "c"),
+    )
+    assert [x.quantity for x in shares] == [0, 1, 2]
+    assert Decimal("3.49") - sum(x.quantity for x in shares) == Decimal("0.49")
+
+
+def test_share_steps_are_exact_at_full_database_precision() -> None:
+    stock = Decimal("99999999999999999999999999.999999999999")
+    shares = allocate_rations(
+        eligible=[EligibleMember("a"), EligibleMember("b")],
+        available=stock,
+        protected_minimum=Decimal(0),
+        maximum_per_member=stock,
+        formula=RationFormula.EQUAL_PER_MEMBER,
+        issue_step=Decimal("0.000000000001"),
+        remainder_queue=("b", "a"),
+    )
+    assert shares[0].quantity == Decimal("49999999999999999999999999.999999999999")
+    assert shares[1].quantity == Decimal("50000000000000000000000000")

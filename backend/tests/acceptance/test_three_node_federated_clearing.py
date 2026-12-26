@@ -4,6 +4,7 @@ import os
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Self
 from uuid import UUID
 
 import pytest
@@ -17,6 +18,7 @@ from cooperative_clearing.modules.federation.application.clearing_coordinator im
 from cooperative_clearing.modules.federation.application.common import federation_actor
 from cooperative_clearing.modules.federation.application.inter_node_clearing import (
     InterNodeClearingService,
+    expire_stale_federated_prepares,
 )
 from cooperative_clearing.modules.federation.application.lifecycle import NodeTrustService
 from cooperative_clearing.modules.federation.application.service import (
@@ -35,7 +37,9 @@ from cooperative_clearing.modules.federation.domain.types import (
 from cooperative_clearing.modules.federation.infrastructure.clearing_models import (
     FederatedClearingCycle,
     FederatedClearingPolicyRecord,
+    FederatedObligationApplication,
     InterNodeObligation,
+    NodeApplyReceipt,
 )
 from cooperative_clearing.modules.federation.infrastructure.models import (
     ExternalNode,
@@ -63,11 +67,12 @@ ENDPOINTS = {code: f"http://{code}:8000" for code in NODE_CODES}
 
 
 @pytest.mark.acceptance
-async def test_three_nodes_recover_a_final_commit_after_peer_outage() -> None:
+async def test_three_nodes_recover_a_final_commit_after_peer_outage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     settings = {code: _settings(code) for code in NODE_CODES}
     databases = {code: Database.from_settings(value) for code, value in settings.items()}
     obligation_ids: dict[str, UUID] = {}
-    cycle_id: UUID | None = None
     try:
         for code in NODE_CODES:
             async with databases[code].session() as session:
@@ -162,65 +167,121 @@ async def test_three_nodes_recover_a_final_commit_after_peer_outage() -> None:
             "demo-member-pavel",
             RoleCode.CLEARING_FINALIZER,
         )
-        async with coordinator_database.session() as session:
-            actor = await federation_actor(session, operator, {RoleCode.CLEARING_OPERATOR})
-            cycle = await InterNodeClearingService(coordinator_settings).create_cycle(
-                session,
-                user_id=operator.user_id,
-                actor=actor,
-                cycle_id=stable_id("acceptance-cycle", "three-node-01"),
-                cycle_code="ACCEPTANCE-CYCLE-01",
-                coordinator_node_code="node-a",
-                policy=policies["node-a"],
-                period_start=now - timedelta(days=1),
-                period_end=now + timedelta(minutes=1),
-                participant_node_codes=NODE_CODES,
-            )
-            cycle_id = cycle.id
-            await session.commit()
 
-        coordinator = FederatedClearingCoordinator(coordinator_settings)
-        async with coordinator_database.session() as session:
-            actor = await federation_actor(session, operator, {RoleCode.CLEARING_OPERATOR})
-            snapshots = await coordinator.collect_snapshots(session, cycle_id=cycle_id, actor=actor)
-            assert all(item.result_code == "OK" for item in snapshots.nodes), snapshots.nodes
-            preview = await InterNodeClearingService(coordinator_settings).calculate_preview(
-                session, cycle_id=cycle_id
-            )
-            expected_outstanding = {
-                entry.obligation_id: entry.amount_after for entry in preview.clearing.entries
-            }
-            await session.commit()
-
-        async with coordinator_database.session() as session:
-            actor = await federation_actor(session, operator, {RoleCode.CLEARING_OPERATOR})
-            prepared = await coordinator.prepare_nodes(session, cycle_id=cycle_id, actor=actor)
-            assert prepared.status == "PREPARED"
-            assert all(item.result_code == "OK" for item in prepared.nodes)
-            proposed = await coordinator.publish_proposal(session, cycle_id=cycle_id)
-            assert proposed.status == "PROPOSED"
-            await session.commit()
-
-        for code in NODE_CODES:
-            async with databases[code].session() as session:
-                controller = _principal(
-                    settings[code],
-                    "security",
-                    "demo-member-elena",
-                    RoleCode.CLEARING_CONTROLLER,
+        async def approve_cycle(label: str) -> tuple[UUID, dict[str, Decimal]]:
+            async with coordinator_database.session() as session:
+                actor = await federation_actor(session, operator, {RoleCode.CLEARING_OPERATOR})
+                cycle = await InterNodeClearingService(coordinator_settings).create_cycle(
+                    session,
+                    user_id=operator.user_id,
+                    actor=actor,
+                    cycle_id=stable_id("acceptance-cycle", f"three-node-{label}"),
+                    cycle_code=f"ACCEPTANCE-CYCLE-{label}",
+                    coordinator_node_code="node-a",
+                    policy=policies["node-a"],
+                    period_start=now - timedelta(days=1),
+                    period_end=now + timedelta(minutes=1),
+                    participant_node_codes=NODE_CODES,
                 )
-                actor = await federation_actor(session, controller, {RoleCode.CLEARING_CONTROLLER})
-                await InterNodeClearingService(settings[code]).approve_local(
-                    session, cycle_id=cycle_id, actor=actor
-                )
+                cycle_id = cycle.id
                 await session.commit()
 
-        async with coordinator_database.session() as session:
-            actor = await federation_actor(session, operator, {RoleCode.CLEARING_OPERATOR})
-            approvals = await coordinator.collect_approvals(session, cycle_id=cycle_id, actor=actor)
-            assert all(item.result_code == "OK" for item in approvals.nodes)
-            await session.commit()
+            coordinator = FederatedClearingCoordinator(coordinator_settings)
+            async with coordinator_database.session() as session:
+                actor = await federation_actor(session, operator, {RoleCode.CLEARING_OPERATOR})
+                snapshots = await coordinator.collect_snapshots(
+                    session, cycle_id=cycle_id, actor=actor
+                )
+                assert all(item.result_code == "OK" for item in snapshots.nodes), snapshots.nodes
+                preview = await InterNodeClearingService(coordinator_settings).calculate_preview(
+                    session, cycle_id=cycle_id
+                )
+                expected_outstanding = {
+                    entry.obligation_id: entry.amount_after for entry in preview.clearing.entries
+                }
+                await session.commit()
 
+            async with coordinator_database.session() as session:
+                actor = await federation_actor(session, operator, {RoleCode.CLEARING_OPERATOR})
+                prepared = await coordinator.prepare_nodes(session, cycle_id=cycle_id, actor=actor)
+                assert prepared.status == "PREPARED"
+                assert all(item.result_code == "OK" for item in prepared.nodes)
+                proposed = await coordinator.publish_proposal(session, cycle_id=cycle_id)
+                assert proposed.status == "PROPOSED"
+                await session.commit()
+
+            for code in NODE_CODES:
+                async with databases[code].session() as session:
+                    controller = _principal(
+                        settings[code],
+                        "security",
+                        "demo-member-elena",
+                        RoleCode.CLEARING_CONTROLLER,
+                    )
+                    actor = await federation_actor(
+                        session, controller, {RoleCode.CLEARING_CONTROLLER}
+                    )
+                    await InterNodeClearingService(settings[code]).approve_local(
+                        session, cycle_id=cycle_id, actor=actor
+                    )
+                    await session.commit()
+
+            async with coordinator_database.session() as session:
+                actor = await federation_actor(session, operator, {RoleCode.CLEARING_OPERATOR})
+                approvals = await coordinator.collect_approvals(
+                    session, cycle_id=cycle_id, actor=actor
+                )
+                assert all(item.result_code == "OK" for item in approvals.nodes)
+                await session.commit()
+
+            return cycle_id, expected_outstanding
+
+        async def check_isolation(key: UUID) -> None:
+            # Move only the isolated node's expiry sweep past the signed TTL.
+            class Later(datetime):
+                @classmethod
+                def now(cls, tz: object = None) -> Self:
+                    return cls.fromisoformat((now + timedelta(hours=1)).isoformat())
+
+            async with databases["node-c"].session() as session:
+                with monkeypatch.context() as patch:
+                    patch.setattr(
+                        "cooperative_clearing.modules.federation.application.inter_node_clearing.datetime",
+                        Later,
+                    )
+                    outcome = await expire_stale_federated_prepares(
+                        session, settings=settings["node-c"], batch_size=10
+                    )
+                    assert outcome.released_cycles == 0
+                locked = await session.get(InterNodeObligation, obligation_ids["node-c"])
+                assert locked and locked.status == "PREPARED" and locked.prepared_cycle_id == key
+                assert locked.prepared_until is not None and locked.prepared_until < Later.now(UTC)
+                assert locked.outstanding_amount == Decimal("30")
+                await session.commit()
+
+        coordinator = FederatedClearingCoordinator(coordinator_settings)
+        cancelled, _ = await approve_cycle("CANCEL")
+        await check_isolation(cancelled)
+        async with coordinator_database.session() as session:
+            result = await coordinator.decide_release(session, cycle_id=cancelled, expired=False)
+            assert result.status == "REJECTED"
+            await session.commit()
+        async with coordinator_database.session() as session:
+            actor = await federation_actor(session, finalizer, {RoleCode.CLEARING_FINALIZER})
+            released = await coordinator.recover(session, cycle_id=cancelled, actor=actor)
+            assert all(item.result_code == "OK" for item in released.nodes), released
+            await session.commit()
+        for code in NODE_CODES:
+            async with databases[code].session() as session:
+                restored = await session.get(InterNodeObligation, obligation_ids[code])
+                assert (
+                    restored
+                    and restored.prepared_cycle_id is None
+                    and restored.status == "CONFIRMED"
+                )
+                assert restored.outstanding_amount == obligations[code][2]
+
+        cycle_id, expected_outstanding = await approve_cycle("COMMIT")
         async with coordinator_database.session() as session:
             node_c = (
                 await session.execute(
@@ -231,10 +292,15 @@ async def test_three_nodes_recover_a_final_commit_after_peer_outage() -> None:
                 {"transport": "HTTP", "uri": "http://node-c-unavailable:8000"}
             ]
             await session.flush()
+            decision = await coordinator.decide_commit(session, cycle_id=cycle_id)
+            assert decision.status == "COMMIT_CERTIFIED"
+            await session.commit()
+
+        # A new coordinator has only the durable database state.
+        coordinator = FederatedClearingCoordinator(coordinator_settings)
+        async with coordinator_database.session() as session:
             actor = await federation_actor(session, finalizer, {RoleCode.CLEARING_FINALIZER})
-            interrupted = await coordinator.certify_and_apply(
-                session, cycle_id=cycle_id, actor=actor
-            )
+            interrupted = await coordinator.recover(session, cycle_id=cycle_id, actor=actor)
             assert interrupted.status == "COMMITTED_PENDING_APPLY"
             assert {item.node_code: item.result_code for item in interrupted.nodes} == {
                 "node-a": "OK",
@@ -243,6 +309,7 @@ async def test_three_nodes_recover_a_final_commit_after_peer_outage() -> None:
             }
             await session.commit()
 
+        await check_isolation(cycle_id)
         async with coordinator_database.session() as session:
             node_c = (
                 await session.execute(
@@ -252,6 +319,19 @@ async def test_three_nodes_recover_a_final_commit_after_peer_outage() -> None:
             node_c.network_endpoints = [{"transport": "HTTP", "uri": ENDPOINTS["node-c"]}]
             await session.commit()
 
+        # Lose the coordinator transaction after the remote node has applied.
+        async with coordinator_database.session() as session:
+            actor = await federation_actor(session, finalizer, {RoleCode.CLEARING_FINALIZER})
+            lost = await coordinator.recover(session, cycle_id=cycle_id, actor=actor)
+            assert lost.status == "RECONCILED", lost
+            await session.rollback()
+        async with databases["node-c"].session() as session:
+            assert await session.scalar(
+                select(NodeApplyReceipt.id).where(
+                    NodeApplyReceipt.cycle_id == cycle_id, NodeApplyReceipt.node_code == "node-c"
+                )
+            )
+        coordinator = FederatedClearingCoordinator(coordinator_settings)
         async with coordinator_database.session() as session:
             actor = await federation_actor(session, finalizer, {RoleCode.CLEARING_FINALIZER})
             recovered = await coordinator.recover(session, cycle_id=cycle_id, actor=actor)
@@ -282,6 +362,14 @@ async def test_three_nodes_recover_a_final_commit_after_peer_outage() -> None:
                 assert obligation is not None
                 assert obligation.outstanding_amount == expected_outstanding[str(obligation.id)]
                 assert obligation.prepared_cycle_id is None
+                applied = (
+                    await session.scalars(
+                        select(FederatedObligationApplication.id).where(
+                            FederatedObligationApplication.cycle_id == cycle_id
+                        )
+                    )
+                ).all()
+                assert len(applied) == 1
                 assert all(item.reserved_amount == 0 for item in exposures)
 
         assert len(certificate_hashes) == 1

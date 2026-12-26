@@ -82,11 +82,14 @@ const dashboard: ParticipantDashboard = {
       }],
     }],
   },
-  exchange_position: {
+  exchange_positions: [{
+    cooperative_id: "coop-1",
+    unit_id: "unit-coop",
+    unit_code: "COOP",
     earned_settled: "7",
     expected_incoming: "12",
     expected_outgoing: "31",
-  },
+  }],
   offers: [{
     record_id: "record-corrupt",
     offer_id: "offer-corrupt",
@@ -184,6 +187,20 @@ describe("MemberHomeView", () => {
     vi.mocked(risk.getCompensations).mockResolvedValue([]);
   });
 
+  it("separates conditional value and the amount available for clearing", async () => {
+    vi.mocked(participant.getParticipantDashboard).mockResolvedValue({
+      ...dashboard,
+      obligations: [{ ...dashboard.obligations[0]!, creditor_name: "Local farm",
+        settlement: { recognized: "3", settled: "1", conditional: "7", outstanding: "2",
+          exposure: "9", eligible_amount: "0", reason: "DISPUTED", limit: "5" } }],
+    });
+    renderView();
+    expect(await screen.findByText("Creditor · Local farm")).toBeInTheDocument();
+    expect(screen.getByText("Awaiting confirmation")).toBeInTheDocument();
+    expect(screen.getByText("Outstanding recognized balance")).toBeInTheDocument();
+    expect(screen.getByText("An open dispute blocks settlement")).toBeInTheDocument();
+  });
+
   it("explains the member's share position, obligations, cooperative, and source", async () => {
     renderView();
 
@@ -196,10 +213,32 @@ describe("MemberHomeView", () => {
     expect(screen.getByRole("heading", { name: "Unnamed service" })).toBeInTheDocument();
     expect(screen.getAllByText("50 shares")).toHaveLength(1);
     expect(screen.getAllByText("40 shares")).toHaveLength(1);
-    expect(screen.getByText("Due from you")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Available for responsibility" })).toHaveTextContent(/31\s*shares/);
+    expect(screen.getByText("Outgoing contract balance")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Available on this account" })).toHaveTextContent(/31\s*COOP/);
     expect(screen.getByText("Obligations: 3")).toBeInTheDocument();
     expect(screen.getByText(/DEMO-SHARE-REGISTER-IVAN/)).toBeInTheDocument();
+  });
+
+  it("keeps primary and guarantee balances separate from contract amounts", async () => {
+    const user = userEvent.setup();
+    const guarantee = dashboard.shares.accounts[0]!;
+    vi.mocked(participant.getParticipantDashboard).mockResolvedValue({
+      ...dashboard,
+      shares: {
+        ...dashboard.shares,
+        total_balance: null, reserved: null, available: null, protected: null, denomination: null,
+        accounts: [guarantee, {
+          ...guarantee, id: "primary", contour: "PRIMARY", balance: "5", available: "5", protected: "0",
+        }],
+      },
+    });
+    renderView();
+    const panel = await screen.findByRole("region", { name: "Available on this account" });
+    expect(panel).toHaveTextContent(/5\s*shares/);
+    await user.selectOptions(screen.getByRole("combobox", { name: "View balances by account" }), "account-1");
+    expect(panel).toHaveTextContent(/40\s*shares/);
+    expect(panel).not.toHaveTextContent(/45\s*shares/);
+    expect(panel).toHaveTextContent(/31\s*COOP/);
   });
 
   it("lets the member edit a private saved pickup and delivery point", async () => {

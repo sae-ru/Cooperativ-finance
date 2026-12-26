@@ -68,6 +68,7 @@ class RiskPolicy(Base):
     max_guarantee_chain_depth: Mapped[int] = mapped_column(Integer, nullable=False)
     terms_hash: Mapped[str] = mapped_column(String(71), nullable=False)
     terms_payload: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    liquidity_plan: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     proposed_by_user_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT")
@@ -630,6 +631,7 @@ class CompensationTransfer(Base):
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+
 
 class AntifraudScan(Base):
     __tablename__ = "antifraud_scans"

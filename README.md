@@ -58,7 +58,7 @@ sh ./start.sh production <bundle-directory> <public-key> <release> <policy-sha25
 2. Выберите популярный товар или введите название.
 3. Укажите количество и место доставки.
 4. Сравните карточки по полной цене с доставкой.
-5. Нажмите **Получить за паи** и подтвердите резервирование в разделе **Мои заказы**.
+5. Нажмите **Зарезервировать** и подтвердите резервирование в разделе **Мои заказы**.
 
 ### Документация
 
@@ -68,6 +68,12 @@ sh ./start.sh production <bundle-directory> <public-key> <release> <policy-sha25
 - [Архитектура](docs/architecture.md)
 - [Архитектура интерфейса](docs/gui_architecture.md)
 - [Алгоритм клиринга](docs/clearing_algorithm.md)
+- [Экономическая устойчивость и стресс-тесты](docs/clearing_stress.md)
+- [Управление ликвидностью и динамическими лимитами](docs/liquidity_limits.md)
+- [Коллективный резерв и стресс-тест совместного дефолта](docs/collective_reserve.md)
+- [Динамический размер фонда, лимиты выплат и восстановление после серии кризисов](docs/adaptive_reserve.md)
+- [Просроченные долги и кризис во время пополнения фонда](docs/prolonged_distress.md)
+- [Как выбрать встречную поставку и проверить риск цепочки неплатежей](docs/payment_dependencies.md)
 - [Федеративный поиск каталога](docs/federated_catalog_search.md)
 - [Администрирование пользователей, ролей и прав](docs/admin_console.md)
 - [Безопасность учётной записи](docs/user-guide/account-security.md)
@@ -128,7 +134,7 @@ The command verifies the signature and complete bundle inventory, loads the imag
 2. Choose a popular product or type its name.
 3. Enter the quantity and delivery area.
 4. Compare product cards by the full delivered price.
-5. Select **Get for shares** and confirm reservations under **My orders**.
+5. Select **Reserve** and confirm reservations under **My orders**.
 
 ### Documentation
 

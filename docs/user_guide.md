@@ -20,7 +20,7 @@
 После входа обычный пайщик попадает на **Главную**. Здесь собрана его собственная, а не общая статистика узла:
 
 - имя, логин, кооператив, номер пайщика и дата вступления;
-- всего паёв, доступная, защищённая и заблокированная части;
+- остаток выбранного счёта, доступная, защищённая и заблокированная части. При нескольких счетах переключайте их в верхней панели. Основной и гарантийный счета показываются раздельно.
 - уже исполненная выручка, ожидаемые поступления и сумма, которую должен исполнить сам пайщик;
 - все прежние предложения, включая снятые и истёкшие;
 - мои заказы и заказы других участников по моим предложениям;
@@ -31,18 +31,20 @@
 Паевой капитал и оценка товара не смешиваются. Вклад появляется только по записи-основанию кооператива. Оценку товара или услуги задаёт поставщик; доставка и обязательные сборы показываются отдельно. Подтверждение обмена создаёт сделку и обязательства, но не списывает основной пай как внутреннюю валюту.
 
 Кнопки **Предложить товар или услугу**, **Найти нужное** и **Мои сделки** ведут прямо к соответствующему действию.
-### Получить молоко, гвозди или другой товар за паи
+### Заказать молоко, гвозди или другой товар
 
 1. Откройте **Рынок** и вкладку **Товары**.
 2. Нажмите популярный товар или введите название в поле **Товар**.
 3. Укажите количество, единицу измерения и район или населённый пункт доставки. На этом шаге точный домашний адрес не публикуется.
 4. Нажмите **Найти товары**.
-5. Сравните карточки. Крупная сумма **Итого с доставкой** уже включает товар, логистику и обязательные сборы.
+5. Сравните карточки. Крупная сумма **Стоимость с доставкой** уже включает товар, логистику и обязательные сборы.
 6. Проверьте продавца, доступный остаток, минимальную партию, срок доставки и отметку проверенного источника.
-7. Нажмите **Получить за паи** на подходящей карточке.
+7. Нажмите **Зарезервировать** на подходящей карточке.
 8. В окне оформления укажите точный адрес доставки, имя и телефон получателя, а при необходимости инструкции для въезда или разгрузки. Эти сведения не попадают в общий каталог.
 9. Откройте **Мои заказы**. Проверьте сохранённую точку доставки, последовательно зарезервируйте товар и доставку, затем нажмите **Подтвердить обмен**.
-10. Откройте **Сделки**: завершённый обмен должен показывать товар, поставщика, итог в паях и статус **Обмен подтверждён**.
+10. В разделе **Сделки** проверьте товар, поставщика, сумму в единице договора и статус **Обмен подтверждён**.
+
+Резервирование не списывает членские паи. Стоимость предложения в COOP учитывается отдельно. В кабинете остатки по договорам включают ещё не принятые части. В выписке после зачёта можно проверить отдельно признанную сумму и условную часть. Даже после подтверждения заказа за поставку нужно отчитаться, а получателю нужно подтвердить приёмку.
 
 Если связь оборвалась, заказ не исчезает. Его статус остается в **Моих заказах**, и разрешенное действие можно повторить. Не создавайте второй заказ, пока не проверили первый.
 
@@ -92,7 +94,7 @@
 6. В **Моих заказах** фермер резервирует товар, затем доставку и подтверждает обмен.
 7. В **Сделках** фермер видит завершённый заказ со статусом **Обмен подтверждён**.
 
-Это обмен через паевый учёт, а не обязательная прямая связка с одним владельцем гвоздей. Публикация молока создаёт предложение; паи и встречные обязательства возникают только после того, как другой участник примет это предложение. Клиринг затем сворачивает совместимые обязательства, но не подменяет физическую поставку молока или гвоздей.
+Публикация молока создаёт предложение. После заказа и приёмки возникает подтверждённое требование к покупателю. Зачёт возможен только при наличии совместимых встречных требований или замкнутой цепочки. Остаток остаётся за должником.
 
 ### Пользователи, роли и права
 
@@ -156,7 +158,7 @@ The menu shows only sections available to your role. A missing button usually me
 An ordinary member lands on **Home** after signing in. It shows the member's own position rather than node-wide statistics:
 
 - name, login, cooperative, member number, and joining date;
-- total, available, protected, and reserved shares;
+- total, available, protected and reserved shares for the selected account. Use the account selector in the top panel to switch between primary and guarantee balances.
 - settled earnings, expected incoming value, and the amount the member still owes;
 - all previous offers, including revoked and expired ones;
 - my orders and orders placed against my offers;
@@ -181,17 +183,19 @@ Exact addresses and phone numbers are not published in the shared catalog. After
 
 See the illustrated three-role walkthrough: [pickup and delivery addresses](user-guide/addresses-and-delivery.md#english-summary).
 
-### Receive milk, nails, or another product for shares
+### Order milk, nails or other goods
 
 1. Open **Market** and the **Goods** tab.
 2. Select a popular product or type its name under **Product**.
 3. Enter the quantity, unit, and delivery area.
 4. Select **Find products**.
-5. Compare product cards. The large **Delivered total** already includes goods, logistics, and mandatory fees.
+5. Compare product cards. The large **Total with delivery** already includes goods, logistics, and mandatory fees.
 6. Check the seller, available stock, minimum order, delivery time, and verified source mark.
-7. Select **Get for shares** on the appropriate card.
+7. Select **Reserve** on the appropriate card.
 8. Open **My orders**. Reserve goods and delivery in sequence, then select **Confirm exchange**.
-9. Open **Deals**: the completed exchange must show the product, supplier, total shares, and **Exchange confirmed** status.
+9. Open **Deals** and check the product, supplier, amount in the agreed unit and **Exchange confirmed** status.
+
+A reservation does not debit membership shares. COOP prices are shown separately. Contract balances include items awaiting acceptance. Clearing statements for linked purchases show recognized and conditional amounts separately. The supplier still has to deliver and the recipient has to confirm acceptance.
 
 If connectivity is interrupted, the order remains under **My orders** with its current status. Retry the allowed action there. Do not create a second order before checking the first one.
 
@@ -238,7 +242,7 @@ The carrier finds goods in the market and publishes a signed quote for a specifi
 6. Under **My orders**, the farmer reserves goods, reserves delivery, and confirms the exchange.
 7. Under **Deals**, the farmer sees the completed order with **Exchange confirmed** status.
 
-This is an exchange through share accounting, not a mandatory direct swap with one nail supplier. Publishing milk creates an offer; shares and reciprocal obligations arise only after another participant accepts it. Clearing later nets compatible obligations but never replaces physical delivery of milk or nails.
+Listing milk creates an offer. After the buyer orders and accepts it, the supplier has a confirmed claim. Clearing requires reciprocal claims or a closed cycle in compatible units. The debtor remains responsible for any outstanding amount.
 
 ### Users, roles, and permissions
 

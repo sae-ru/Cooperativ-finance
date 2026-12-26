@@ -109,3 +109,20 @@ def test_only_explicit_guarantee_and_role_contours_can_be_reserved() -> None:
     ):
         with pytest.raises(DomainError, match="RISK_SHARE_CONTOUR_NOT_EXPOSABLE"):
             ensure_contour_supports(contour, CommitmentType.DIRECT_OBLIGATION)
+
+
+def test_protected_remainder_is_exact_at_full_database_precision() -> None:
+    current = account(
+        balance="99999999999999999999999999.999999999999",
+        protected="99999999999999999999999999.999999999996",
+        reserved="0.000000000001",
+        executed="0.000000000001",
+    )
+    assert current.available == Decimal("0.000000000001")
+    with pytest.raises(DomainError, match="ACCOUNT_EXPOSURE_EXCEEDS_BALANCE"):
+        account(
+            balance="99999999999999999999999999.999999999999",
+            protected="99999999999999999999999999.999999999996",
+            reserved="0.000000000003",
+            executed="0.000000000001",
+        )

@@ -2,10 +2,12 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from enum import StrEnum
 
 from cooperative_clearing.modules.clearing.domain.engine import (
+    ALGORITHM_VERSION,
+    CALCULATION_PRECISION,
     ClearingInput,
     ClearingInputEntry,
     ClearingPolicyParameters,
@@ -14,12 +16,13 @@ from cooperative_clearing.modules.clearing.domain.engine import (
     calculate_clearing,
     decimal_string,
 )
+from cooperative_clearing.modules.clearing.domain.invariants import verify_allocations
 from cooperative_clearing.modules.federation.domain.types import federation_error
 from cooperative_clearing.modules.journal.domain.crypto import payload_hash, utc_timestamp
 from cooperative_clearing.modules.node.domain.node_code import NodeCode
 
 FEDERATED_ALGORITHM_ID = "FEDERATED_NETTING"
-FEDERATED_ALGORITHM_VERSION = "1.0.0"
+FEDERATED_ALGORITHM_VERSION = ALGORITHM_VERSION
 
 
 class FederatedClearingCycleStatus(StrEnum):
@@ -152,16 +155,17 @@ class NodePosition:
     receivable_after: Decimal
 
     def payload(self) -> dict[str, object]:
-        return {
-            "node_code": self.node_code,
-            "unit_code": self.unit_code,
-            "payable_before": decimal_string(self.payable_before),
-            "receivable_before": decimal_string(self.receivable_before),
-            "net_before": decimal_string(self.receivable_before - self.payable_before),
-            "payable_after": decimal_string(self.payable_after),
-            "receivable_after": decimal_string(self.receivable_after),
-            "net_after": decimal_string(self.receivable_after - self.payable_after),
-        }
+        with localcontext(prec=CALCULATION_PRECISION):
+            return {
+                "node_code": self.node_code,
+                "unit_code": self.unit_code,
+                "payable_before": decimal_string(self.payable_before),
+                "receivable_before": decimal_string(self.receivable_before),
+                "net_before": decimal_string(self.receivable_before - self.payable_before),
+                "payable_after": decimal_string(self.payable_after),
+                "receivable_after": decimal_string(self.receivable_after),
+                "net_after": decimal_string(self.receivable_after - self.payable_after),
+            }
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,8 +222,11 @@ def calculate_federated_clearing(
             for item in ordered
         ),
     )
-    clearing = calculate_clearing(engine_input, policy.engine_policy())
-    positions = _positions(ordered, clearing)
+    parameters = policy.engine_policy()
+    clearing = calculate_clearing(engine_input, parameters)
+    verify_allocations(engine_input, parameters, clearing)
+    with localcontext(prec=CALCULATION_PRECISION):
+        positions = _positions(ordered, clearing)
     cleared_ids = {
         item.obligation_id for item in clearing.entries if item.cleared_amount > Decimal(0)
     }
@@ -336,6 +343,7 @@ def commit_certificate_payload(
     approval_hashes: dict[str, str],
     policy_hash: str,
     certified_at: datetime,
+    algorithm_version: str = FEDERATED_ALGORITHM_VERSION,
 ) -> dict[str, object]:
     _require_hashes(input_hash, result_hash, policy_hash)
     required = tuple(sorted(str(NodeCode(code)) for code in required_node_codes))
@@ -349,7 +357,7 @@ def commit_certificate_payload(
         "cycle_id": cycle_id,
         "coordinator_node_code": str(NodeCode(coordinator_node_code)),
         "algorithm_id": FEDERATED_ALGORITHM_ID,
-        "algorithm_version": FEDERATED_ALGORITHM_VERSION,
+        "algorithm_version": algorithm_version,
         "input_hash": input_hash,
         "result_hash": result_hash,
         "required_node_codes": list(required),
@@ -380,9 +388,10 @@ def apply_receipt_payload(
             parsed = Decimal(amount)
         except (InvalidOperation, ValueError) as exc:
             raise federation_error("FEDERATED_APPLICATION_INVALID", 422) from exc
-        if parsed <= 0:
+        if not parsed.is_finite() or parsed <= 0:
             raise federation_error("FEDERATED_APPLICATION_INVALID", 422)
-        total += parsed
+        with localcontext(prec=CALCULATION_PRECISION):
+            total += parsed
     body: dict[str, object] = {
         "cycle_id": cycle_id,
         "node_code": str(NodeCode(node_code)),

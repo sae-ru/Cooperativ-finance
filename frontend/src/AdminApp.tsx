@@ -422,7 +422,7 @@ function Workspace({ session, onLogout }: { session: AuthSession; onLogout: () =
     if (hasRole(principal, "COOPERATIVE_ADMIN", "RISK_ADMIN", "DATA_STEWARD", "SECURITY_ADMIN", "AUDITOR", "NODE_REGISTRAR")) result.push("responsibility");
     if (principal.member_id || hasRole(principal, "SECURITY_ADMIN", "AUDITOR", "NODE_BUSINESS_OPERATOR", "NODE_AUDITOR")) result.push("discovery");
     if (principal.member_id || hasRole(principal, "SECURITY_ADMIN", "AUDITOR")) result.push("exchange");
-    if (principal.member_id || hasRole(principal, "CLEARING_OPERATOR", "CLEARING_CONTROLLER", "CLEARING_FINALIZER", "COOPERATIVE_ADMIN", "SECURITY_ADMIN", "AUDITOR")) result.push("clearing");
+    if (principal.member_id || hasRole(principal, "CLEARING_OPERATOR", "CLEARING_CONTROLLER", "CLEARING_FINALIZER", "COOPERATIVE_ADMIN", "RISK_ADMIN", "SECURITY_ADMIN", "AUDITOR")) result.push("clearing");
     if (hasRole(principal, "CLEARING_OPERATOR", "CLEARING_CONTROLLER", "CLEARING_FINALIZER", "RISK_ADMIN", "NODE_BUSINESS_OPERATOR", "NODE_AUDITOR", "SECURITY_ADMIN", "AUDITOR")) result.push("federatedClearing");
     if (principal.member_id || hasRole(principal, "COOPERATIVE_ADMIN", "RISK_ADMIN", "SECURITY_ADMIN", "AUDITOR")) result.push("risk");
     if (hasRole(principal, "RISK_ADMIN", "SECURITY_ADMIN", "AUDITOR")) result.push("antifraud");

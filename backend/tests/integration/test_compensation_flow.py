@@ -441,9 +441,7 @@ async def test_affirmed_appeal_settles_bounded_share_compensation() -> None:
             commitment = await session.get(ExposureCommitment, commitment_result.object_id)
             liability = await session.get(LiabilityCase, liability_result.object_id)
             assert source and destination and commitment and liability
-            with pytest.raises(
-                DomainError, match="RISK_COMPENSATION_AUTHORIZER_NOT_INDEPENDENT"
-            ):
+            with pytest.raises(DomainError, match="RISK_COMPENSATION_AUTHORIZER_NOT_INDEPENDENT"):
                 await compensation_service.authorize(
                     session,
                     principal=people["custodian_a"],
@@ -499,6 +497,41 @@ async def test_affirmed_appeal_settles_bounded_share_compensation() -> None:
             assert source.executed_not_settled == Decimal("15")
             assert commitment.executed_amount == Decimal("15")
             transfer_version = transfer.version
+            # A different guarantee with the same risk id cannot pay the same loss twice.
+            overlap = ExposureCommitment(
+                risk_id=commitment.risk_id, cooperative_id=commitment.cooperative_id
+            )
+            with pytest.raises(DomainError, match="RISK_COMPENSATION_SHARED_LOSS_EXCEEDED"):
+                await compensation_service._check_shared_loss(
+                    session, overlap, transfer.denomination, Decimal("15"), Decimal("0.01")
+                )
+            with pytest.raises(DomainError, match="RISK_COMMITMENT_COMPENSATION_PENDING"):
+                await risk_service.release_commitment(
+                    session,
+                    principal=people["risk"],
+                    commitment_id=commitment.id,
+                    reason="Attempt to reuse a pending reservation",
+                    evidence_ids=[authorization_evidence],
+                    expected_version=commitment.version,
+                    idempotency_key=str(uuid4()),
+                    request_id=uuid4(),
+                )
+            await session.rollback()
+
+        async with database.session() as session:
+            source = await session.get(ShareAccount, source_result.object_id)
+            assert source
+            source.status = "FROZEN"
+            with pytest.raises(DomainError, match="RISK_COMPENSATION_ACCOUNT_NOT_ACTIVE"):
+                await compensation_service.accept(
+                    session,
+                    principal=people["controller"],
+                    transfer_id=transfer_result.object_id,
+                    expected_version=transfer_version,
+                    idempotency_key=str(uuid4()),
+                    request_id=uuid4(),
+                )
+            await session.rollback()
 
         async def accept_once(attempt: str) -> str:
             async with database.session() as session:

@@ -2,10 +2,10 @@
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cooperative_clearing.modules.audit.infrastructure.repository import AuditRepository
@@ -39,6 +39,20 @@ from cooperative_clearing.modules.risk.application.common import (
     risk_owner_actor,
     risk_role_actor,
 )
+from cooperative_clearing.modules.risk.application.exposure import (
+    active_reservations,
+    check_commitment_terms,
+    lock_cooperative,
+    related_group,
+)
+from cooperative_clearing.modules.risk.application.liquidity import (
+    LiquidityDraft,
+    prepare_plan,
+    read_plan,
+    validate_draft,
+    valuation,
+)
+from cooperative_clearing.modules.risk.application.trade import check_group_merge, trade_terms
 from cooperative_clearing.modules.risk.domain.types import (
     AccountAmounts,
     AccountStatus,
@@ -58,6 +72,7 @@ from cooperative_clearing.modules.risk.domain.types import (
     risk_error,
 )
 from cooperative_clearing.modules.risk.infrastructure.models import (
+    CompensationTransfer,
     ExposureCommitment,
     LiabilityCase,
     RelatedPartyLink,
@@ -92,6 +107,8 @@ class RiskService:
         max_member_exposure: Decimal,
         max_related_exposure: Decimal,
         max_guarantee_chain_depth: int,
+        trade_limits: dict[str, Decimal] | None = None,
+        liquidity: LiquidityDraft | None = None,
         protected_amount_rule: str,
         related_party_rule: str,
         approval_reference: str,
@@ -111,7 +128,12 @@ class RiskService:
         protected_rule = self._text(protected_amount_rule, "PROTECTED_AMOUNT_RULE_INVALID", 2000)
         related_rule = self._text(related_party_rule, "RELATED_PARTY_RULE_INVALID", 2000)
         approval_ref = self._text(approval_reference, "APPROVAL_REFERENCE_INVALID", 500)
+        optional_terms: dict[str, object] = (
+            {"trade_limits": trade_terms(trade_limits)} if trade_limits is not None else {}
+        )
         request_payload = {
+            **optional_terms,
+            **({"liquidity": liquidity.payload()} if liquidity else {}),
             "cooperative_id": str(cooperative_id),
             "denomination": denomination_value,
             "max_member_exposure": decimal_text(member_limit),
@@ -130,7 +152,13 @@ class RiskService:
         evidence = await EvidenceService.require_ready(
             session, cooperative_id, evidence_ids, required=True
         )
-        await self._lock_cooperative(session, cooperative_id)
+        await lock_cooperative(session, cooperative_id)
+        private_plan = None
+        if liquidity:
+            public, private_plan = await prepare_plan(
+                session, cooperative_id, denomination_value, liquidity, trade_limits
+            )
+            optional_terms["liquidity"] = public
         policy_version = (
             int(
                 (
@@ -144,6 +172,7 @@ class RiskService:
             + 1
         )
         terms = {
+            **optional_terms,
             "cooperative_id": str(cooperative_id),
             "policy_version": policy_version,
             "denomination": denomination_value,
@@ -181,6 +210,7 @@ class RiskService:
                 max_guarantee_chain_depth=max_guarantee_chain_depth,
                 terms_hash=terms_hash,
                 terms_payload=terms,
+                liquidity_plan=private_plan,
                 status=PolicyStatus.PROPOSED.value,
                 proposed_by_user_id=principal.user_id,
                 proposed_by_member_id=actor.person_id,
@@ -233,7 +263,7 @@ class RiskService:
         self._version(policy.version, expected_version)
         if policy.status != PolicyStatus.PROPOSED.value:
             raise risk_error("POLICY_NOT_PROPOSED", 409)
-        if policy.terms_hash != terms_hash:
+        if policy.terms_hash != terms_hash or payload_hash(policy.terms_payload) != terms_hash:
             raise risk_error("POLICY_TERMS_HASH_MISMATCH", 409)
         if (
             policy.proposed_by_user_id == principal.user_id
@@ -243,7 +273,19 @@ class RiskService:
         evidence = await EvidenceService.require_ready(
             session, policy.cooperative_id, evidence_ids, required=True
         )
-        await self._lock_cooperative(session, policy.cooperative_id)
+        await lock_cooperative(session, policy.cooperative_id)
+        if "liquidity" in policy.terms_payload:
+            unit = await valuation(session, policy.cooperative_id, policy.denomination)
+            limits = policy.terms_payload.get("trade_limits")
+            if not isinstance(limits, dict):
+                raise risk_error("LIQUIDITY_INVALID")
+            await validate_draft(
+                session,
+                policy.cooperative_id,
+                unit,
+                read_plan(policy, unit),
+                Decimal(limits["debt"]),
+            )
         active = list(
             (
                 await session.execute(
@@ -451,7 +493,8 @@ class RiskService:
         self._version(account.version, expected_version)
         if account.status != AccountStatus.ACTIVE.value:
             raise risk_error("ACCOUNT_NOT_ACTIVE", 409)
-        new_balance = exact_amount(account.balance + contribution)
+        with localcontext(prec=80):
+            new_balance = exact_amount(account.balance + contribution)
         evidence = await EvidenceService.require_ready(
             session, account.cooperative_id, evidence_ids, required=True
         )
@@ -635,7 +678,7 @@ class RiskService:
         evidence = await EvidenceService.require_ready(
             session, link.cooperative_id, evidence_ids, required=True
         )
-        await self._lock_cooperative(session, link.cooperative_id)
+        await lock_cooperative(session, link.cooperative_id)
         if approve:
             await self._ensure_merged_group_limits(
                 session, link.cooperative_id, link.member_a_id, link.member_b_id
@@ -931,9 +974,7 @@ class RiskService:
             (AntifraudSubjectType.EXPOSURE_COMMITMENT, commitment.id),
         ]
         if commitment.debtor_member_id is not None:
-            antifraud_subjects.append(
-                (AntifraudSubjectType.MEMBER, commitment.debtor_member_id)
-            )
+            antifraud_subjects.append((AntifraudSubjectType.MEMBER, commitment.debtor_member_id))
         await require_antifraud_action_allowed(
             session,
             cooperative_id=commitment.cooperative_id,
@@ -944,11 +985,24 @@ class RiskService:
             raise risk_error("COMMITMENT_NOT_PROPOSED", 409)
         if commitment.terms_hash != terms_hash:
             raise risk_error("COMMITMENT_TERMS_HASH_MISMATCH", 409)
-        await self._lock_cooperative(session, commitment.cooperative_id)
+        check_commitment_terms(commitment)
+        await lock_cooperative(session, commitment.cooperative_id)
+        if datetime.now(UTC) >= commitment.expires_at:
+            raise risk_error("COMMITMENT_PERIOD_INVALID", 409)
         policy = await self._active_policy(session, commitment.policy_id)
         account = await session.get(ShareAccount, commitment.account_id, with_for_update=True)
         if account is None or account.status != AccountStatus.ACTIVE.value:
             raise risk_error("ACCOUNT_NOT_ACTIVE", 409)
+        if (
+            account.cooperative_id != commitment.cooperative_id
+            or account.member_id != commitment.owner_member_id
+            or policy.cooperative_id != account.cooperative_id
+            or account.denomination != policy.denomination
+        ):
+            raise risk_error("POLICY_ACCOUNT_MISMATCH", 409)
+        ensure_contour_supports(
+            ShareContour(account.contour), CommitmentType(commitment.commitment_type)
+        )
         affected_members = {account.member_id}
         if commitment.debtor_member_id is not None:
             affected_members.add(commitment.debtor_member_id)
@@ -1082,6 +1136,13 @@ class RiskService:
             CommitmentStatus.ACTIVE.value,
         }:
             raise risk_error("COMMITMENT_NOT_RELEASABLE", 409)
+        if await session.scalar(
+            select(CompensationTransfer.id).where(
+                CompensationTransfer.commitment_id == commitment.id,
+                CompensationTransfer.status == "PENDING_ACCEPTANCE",
+            )
+        ):
+            raise risk_error("COMMITMENT_COMPENSATION_PENDING", 409)
         evidence = await EvidenceService.require_ready(
             session, commitment.cooperative_id, evidence_ids, required=True
         )
@@ -1094,6 +1155,17 @@ class RiskService:
             if commitment.status == CommitmentStatus.PROPOSED.value
             else CommitmentStatus.RELEASED
         )
+        with localcontext(prec=80):
+            released = (
+                commitment.amount_reserved - commitment.executed_amount
+                if target is CommitmentStatus.RELEASED
+                else Decimal(0)
+            )
+            remaining_loss = (
+                commitment.max_loss - commitment.executed_amount
+                if target is CommitmentStatus.RELEASED
+                else Decimal(0)
+            )
         event = await self.journal.append(
             session,
             event_type=(
@@ -1108,6 +1180,8 @@ class RiskService:
             payload={
                 **payload,
                 "from_status": commitment.status,
+                "released_reserve": decimal_text(released),
+                "executed_amount": decimal_text(commitment.executed_amount),
                 "to_status": target.value,
                 "evidence": list(evidence_refs),
             },
@@ -1120,9 +1194,10 @@ class RiskService:
                     effect=ExposureEffect.RELEASE,
                     subject_type="exposure_commitment",
                     subject_id=commitment.id,
-                    amount=commitment.amount_reserved,
+                    amount=released or None,
+                    basis_refs=(str(commitment.proposed_event_id),),
                     unit=account.denomination,
-                    maximum_loss=commitment.max_loss,
+                    maximum_loss=remaining_loss,
                 ),
                 evidence_refs=evidence_refs,
             ),
@@ -1282,7 +1357,7 @@ class RiskService:
             raise risk_error("COMMITMENT_NOT_FOUND", 500)
         if loss > case.affected_amount or loss > commitment.max_loss:
             raise risk_error("LIABILITY_LOSS_EXCEEDS_BOUND", 409)
-        await self._lock_cooperative(session, case.cooperative_id)
+        await lock_cooperative(session, case.cooperative_id)
         assessed_other = (
             await session.execute(
                 select(func.coalesce(func.sum(LiabilityCase.assessed_loss), 0)).where(
@@ -1292,8 +1367,9 @@ class RiskService:
                 )
             )
         ).scalar_one()
-        if Decimal(assessed_other or 0) + loss > commitment.max_loss:
-            raise risk_error("LIABILITY_AGGREGATE_LOSS_EXCEEDS_BOUND", 409)
+        with localcontext(prec=80):
+            if Decimal(assessed_other or 0) + loss > commitment.max_loss:
+                raise risk_error("LIABILITY_AGGREGATE_LOSS_EXCEEDS_BOUND", 409)
         appeal_deadline = self._utc(appeal_until, "APPEAL_PERIOD_INVALID")
         if appeal_deadline <= datetime.now(UTC):
             raise risk_error("APPEAL_PERIOD_INVALID")
@@ -1356,57 +1432,29 @@ class RiskService:
         amount_reserved: Decimal,
         max_loss: Decimal,
     ) -> ExposurePreview:
-        reserved = (
+        reserved = (await active_reservations(session, [account.id])).get(account.id, Decimal(0))
+        group = await related_group(session, account.cooperative_id, account.member_id)
+        remaining = ExposureCommitment.max_loss - ExposureCommitment.executed_amount
+        direct, related = (
             await session.execute(
                 select(
                     func.coalesce(
-                        func.sum(
-                            ExposureCommitment.amount_reserved
-                            - ExposureCommitment.executed_amount
+                        func.sum(remaining).filter(
+                            ExposureCommitment.owner_member_id == account.member_id
                         ),
                         0,
-                    )
-                ).where(
-                    ExposureCommitment.account_id == account.id,
-                    ExposureCommitment.status == CommitmentStatus.ACTIVE.value,
+                    ),
+                    func.coalesce(func.sum(remaining), 0),
                 )
-            )
-        ).scalar_one()
-        direct = (
-            await session.execute(
-                select(
-                    func.coalesce(
-                        func.sum(
-                            ExposureCommitment.max_loss
-                            - ExposureCommitment.executed_amount
-                        ),
-                        0,
-                    )
-                ).where(
+                .join(ShareAccount, ShareAccount.id == ExposureCommitment.account_id)
+                .where(
                     ExposureCommitment.cooperative_id == account.cooperative_id,
-                    ExposureCommitment.owner_member_id == account.member_id,
-                    ExposureCommitment.status == CommitmentStatus.ACTIVE.value,
-                )
-            )
-        ).scalar_one()
-        group = await self._related_group(session, account.cooperative_id, account.member_id)
-        related = (
-            await session.execute(
-                select(
-                    func.coalesce(
-                        func.sum(
-                            ExposureCommitment.max_loss
-                            - ExposureCommitment.executed_amount
-                        ),
-                        0,
-                    )
-                ).where(
-                    ExposureCommitment.cooperative_id == account.cooperative_id,
+                    ShareAccount.denomination == account.denomination,
                     ExposureCommitment.owner_member_id.in_(group),
                     ExposureCommitment.status == CommitmentStatus.ACTIVE.value,
                 )
             )
-        ).scalar_one()
+        ).one()
         return preview_exposure(
             account=AccountAmounts(
                 balance=account.balance,
@@ -1508,18 +1556,16 @@ class RiskService:
         member_a_id: UUID,
         member_b_id: UUID,
     ) -> None:
-        group_a = await self._related_group(session, cooperative_id, member_a_id)
-        group_b = await self._related_group(session, cooperative_id, member_b_id)
+        group_a = await related_group(session, cooperative_id, member_a_id)
+        group_b = await related_group(session, cooperative_id, member_b_id)
         members = group_a | group_b
+        await check_group_merge(session, cooperative_id, members)
         exposures = list(
             (
                 await session.execute(
                     select(
                         ShareAccount.denomination,
-                        func.sum(
-                            ExposureCommitment.max_loss
-                            - ExposureCommitment.executed_amount
-                        ),
+                        func.sum(ExposureCommitment.max_loss - ExposureCommitment.executed_amount),
                     )
                     .join(ShareAccount, ShareAccount.id == ExposureCommitment.account_id)
                     .where(
@@ -1543,33 +1589,6 @@ class RiskService:
             ).scalar_one_or_none()
             if policy is None or Decimal(total) > policy.max_related_exposure:
                 raise risk_error("RELATED_GROUP_EXPOSURE_LIMIT_EXCEEDED", 409)
-
-    @staticmethod
-    async def _related_group(
-        session: AsyncSession, cooperative_id: UUID, member_id: UUID
-    ) -> set[UUID]:
-        rows = list(
-            (
-                await session.execute(
-                    select(RelatedPartyLink.member_a_id, RelatedPartyLink.member_b_id).where(
-                        RelatedPartyLink.cooperative_id == cooperative_id,
-                        RelatedPartyLink.status == RelatedLinkStatus.ACTIVE.value,
-                    )
-                )
-            ).all()
-        )
-        edges: dict[UUID, set[UUID]] = {}
-        for left, right in rows:
-            edges.setdefault(left, set()).add(right)
-            edges.setdefault(right, set()).add(left)
-        seen = {member_id}
-        pending = [member_id]
-        while pending:
-            current = pending.pop()
-            for neighbor in edges.get(current, set()) - seen:
-                seen.add(neighbor)
-                pending.append(neighbor)
-        return seen
 
     @staticmethod
     async def _active_policy(session: AsyncSession, policy_id: UUID) -> RiskPolicy:
@@ -1596,13 +1615,6 @@ class RiskService:
         ).scalar_one_or_none()
         if member is None or member.status != "ACTIVE" or membership is None:
             raise risk_error("MEMBER_NOT_ELIGIBLE", 409)
-
-    @staticmethod
-    async def _lock_cooperative(session: AsyncSession, cooperative_id: UUID) -> None:
-        await session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
-            {"key": f"cooperative-clearing:risk:{cooperative_id}"},
-        )
 
     @staticmethod
     def _version(current: int, expected: int) -> None:

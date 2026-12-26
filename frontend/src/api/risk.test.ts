@@ -9,6 +9,7 @@ import {
   getExposureCommitments,
   getLiabilityCases,
   getRelatedLinks,
+  getReserve,
   getRiskPolicies,
   getShareAccounts,
   getShareContributions,
@@ -50,6 +51,28 @@ const liability = { id: "case-1", version: 2 } as LiabilityCase;
 
 describe("bounded risk API", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("sends the exact refill and all stops only on a read-only crisis scenario", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(envelope({})));
+    vi.stubGlobal("fetch", fetchMock);
+    const options = { waves: 12, refill: "0.000000000001" };
+    await getReserve(policy.id, ["m1", "m2"], options);
+    await getReserve(policy.id, [], options);
+    const path = "/api/v1/risk/policies/policy-1/reserve";
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      path + "?stop=m1&stop=m2&waves=12&refill=0.000000000001", path,
+    ]);
+    for (const [, init] of fetchMock.mock.calls) expect(init.cache).toBe("no-store");
+  });
+
+  it("keeps the repayment interval and optional credit pause in the read-only URL", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(envelope({})));
+    vi.stubGlobal("fetch", fetchMock);
+    await getReserve(policy.id, ["m"], { waves: 5, refill: "2.30", freeze: 2, relapse: 4, pause_credit: true, cashless:true });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/api/v1/risk/policies/policy-1/reserve?stop=m&waves=5&refill=2.30&freeze=2&relapse=4&pause_credit=true&cashless=true"
+    );
+  });
 
   it("reads every participant-scoped risk registry", async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(envelope([])));

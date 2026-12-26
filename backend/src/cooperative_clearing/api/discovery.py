@@ -37,6 +37,10 @@ from cooperative_clearing.modules.federation.application.peer_protocol import (
 from cooperative_clearing.modules.federation.application.peer_reservations import (
     PeerReservationClient,
 )
+from cooperative_clearing.modules.federation.application.reciprocity import (
+    PurchaseAlternative,
+    alternatives,
+)
 from cooperative_clearing.modules.federation.domain.discovery import CostStatus, SearchMode
 from cooperative_clearing.modules.federation.domain.types import federation_error
 from cooperative_clearing.modules.federation.infrastructure.discovery_models import (
@@ -288,6 +292,11 @@ class SearchResponse(BaseModel):
     request_id: str
 
 
+class ReciprocityResponse(BaseModel):
+    data: list[PurchaseAlternative]
+    request_id: str
+
+
 class VerificationView(BaseModel):
     valid: bool
     freshness: str
@@ -506,6 +515,7 @@ def _intent_view(intent: PurchaseIntent, offer: FederatedOffer | None = None) ->
         "closed_at": intent.closed_at,
         "version": intent.version,
         "product_code": offer.product_code if offer is not None else None,
+        "valuation_unit": offer.valuation_unit if offer is not None else None,
         "product_description": offer.description if offer is not None else None,
         "seller_ref": offer.seller_ref if offer is not None else None,
         "seller_node_code": offer.home_node_code if offer is not None else None,
@@ -774,6 +784,26 @@ async def search_catalog(
         ],
         request_id=get_request_id(),
     )
+
+
+@router.post("/catalog/reciprocity", response_model=ReciprocityResponse)
+async def review_catalog(
+    payload: SearchRequest,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+    response: Response,
+) -> ReciprocityResponse:
+    """Recheck the search locally only. Never forward financial hints to peers."""
+    _member_access(principal)
+    response.headers["Cache-Control"] = "private, no-store"
+    async with database.read_snapshot() as session:
+        service = DiscoveryService(settings)
+        candidates = await service.search(session, **payload.model_dump())
+        return ReciprocityResponse(
+            data=await alternatives(session, service, principal, candidates, payload.quantity),
+            request_id=get_request_id(),
+        )
 
 
 @router.post("/catalog/offers/{record_id}/verify", response_model=VerificationEnvelope)

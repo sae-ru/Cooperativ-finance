@@ -102,3 +102,14 @@ def test_live_verification_supersedes_signed_snapshot_age() -> None:
     )
 
     assert result is FreshnessStatus.LIVE_VERIFIED
+
+
+def test_landed_cost_retains_the_final_quantum_of_large_orders() -> None:
+    result = calculate_landed_cost(
+        quantity=Decimal(1),
+        unit_price=Decimal("99999999999999999999999999.999999999998"),
+        mandatory_fee_per_unit=Decimal(0),
+        quote_components={"transport": Decimal("0.000000000001")},
+        quote_status=CostStatus.CONFIRMED,
+    )
+    assert result.landed_cost == Decimal("99999999999999999999999999.999999999999")

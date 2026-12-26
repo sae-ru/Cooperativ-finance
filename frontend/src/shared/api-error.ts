@@ -25,6 +25,47 @@ export function userErrorMessage(error: unknown, language?: string): string {
   }
 
   const code = apiError.code.toUpperCase();
+  const settlementErrors: Record<string, string> = {
+    RISK_TRADE_LIMITS_REQUIRED: "errors.risk.trade_limits_required",
+    RISK_RESERVE_INVALID: "reserve.invalid",
+    RISK_RESERVE_STALE: "reserve.stale",
+    RISK_RESERVE_EVIDENCE: "reserve.evidence",
+    RISK_RESERVE_DUPLICATE: "reserve.duplicate",
+    RISK_RESERVE_PENDING: "reserve.pending",
+    RISK_RESERVE_CONFLICT: "reserve.conflict",
+    RISK_RESERVE_TARGET: "reserve.excess",
+    RISK_RESERVE_SCENARIO_INVALID: "reserve.badScenario",
+    RISK_RESERVE_POLICY_REQUIRED: "reserve.noPolicy",
+    RISK_RESERVE_RULES_REQUIRED: "reserve.noRules",
+    RISK_RESERVE_INCONSISTENT: "reserve.inconsistent",
+    RISK_TRADE_UNIT_INVALID: "reserve.unit",
+    RISK_TRADE_LIQUIDITY_EXCEEDED: "liquidity.exceeded",
+    RISK_LIQUIDITY_INCONSISTENT: "liquidity.inconsistent",
+    RISK_LIQUIDITY_MEMBER_INVALID: "liquidity.invalidMember",
+    RISK_LIQUIDITY_INVALID: "liquidity.invalid",
+    RISK_LIQUIDITY_EXPIRED: "liquidity.expired",
+    RISK_TRADE_DEBT_EXCEEDED: "errors.risk.trade_debt_exceeded",
+    RISK_TRADE_RELATED_DEBT_EXCEEDED: "errors.risk.trade_related_debt_exceeded",
+    RISK_TRADE_RECEIVABLES_EXCEEDED: "errors.risk.trade_receivables_exceeded",
+    RISK_TRADE_RELATED_RECEIVABLES_EXCEEDED: "errors.risk.trade_related_receivables_exceeded",
+    RISK_COMMITMENT_COMPENSATION_PENDING: "errors.risk.commitment_compensation_pending",
+    RISK_COMPENSATION_SHARED_LOSS_EXCEEDED: "errors.risk.compensation_shared_loss_exceeded",
+    RISK_COMPENSATION_SHARED_LOSS_REVIEW_REQUIRED: "errors.risk.compensation_shared_loss_review_required",
+    RISK_COMPENSATION_COMMITMENT_NOT_EXECUTABLE: "errors.risk.compensation_commitment_not_executable",
+    PAYMENT_EXCEEDS_ACCEPTED_BALANCE: "errors.exchange.payment_exceeds_accepted_balance",
+    PAYMENT_SCENARIO_INVALID: "payments.invalid",
+    PAYMENT_BALANCE_MISMATCH: "payments.inconsistent",
+    MAXIMUM_PER_OBLIGATION_INVALID: "errors.clearing.maximum_per_obligation_invalid",
+    RATION_UNIT_NOT_REGISTERED: "errors.crisis.ration_unit_not_registered",
+    RATION_STEP_INVALID: "errors.crisis.ration_step_invalid",
+    RATION_QUEUE_INVALID: "errors.crisis.ration_queue_invalid",
+    RATION_RULE_REAPPROVAL_REQUIRED: "errors.crisis.ration_rule_reapproval_required",
+    RATIONING_NO_WHOLE_ALLOCATION: "errors.crisis.rationing_no_whole_allocation",
+    RATIONING_PLAN_MISMATCH: "errors.crisis.rationing_plan_mismatch",
+    RATIONING_INPUT_STALE: "errors.crisis.rationing_input_stale",
+  };
+  const settlementMessage = settlementErrors[code];
+  if (settlementMessage) return translate(settlementMessage);
 
   if (
     code.startsWith("COMMAND_ASSURANCE_")

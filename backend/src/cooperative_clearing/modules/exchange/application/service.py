@@ -3,13 +3,14 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cooperative_clearing.modules.audit.infrastructure.repository import AuditRepository
+from cooperative_clearing.modules.clearing.application.recognition import marketplace_bases
 from cooperative_clearing.modules.exchange.application.common import (
     ExchangeCommandResult,
     begin_exchange_command,
@@ -76,6 +77,7 @@ from cooperative_clearing.modules.rights.infrastructure.models import (
     CommodityRight,
     RightRedemption,
 )
+from cooperative_clearing.modules.risk.application.trade import check_deal
 from cooperative_clearing.shared.core.config import Settings
 
 DEAL_OPERATOR_ROLES = {RoleCode.COOPERATIVE_ADMIN}
@@ -307,6 +309,8 @@ class ExchangeService:
                 )
             )
         ).scalar_one()
+        if terms.terms_hash != terms_hash or payload_hash(terms.terms_payload) != terms_hash:
+            raise exchange_error("DEAL_TERMS_CHANGED", 409)
         raw_required_parties = terms.terms_payload.get("required_party_ids")
         if not isinstance(raw_required_parties, list) or not all(
             isinstance(value, str) for value in raw_required_parties
@@ -327,6 +331,24 @@ class ExchangeService:
         ).scalar_one_or_none()
         if existing is not None:
             raise exchange_error("DEAL_PARTY_ALREADY_CONFIRMED", 409)
+        confirmed = set(
+            (
+                await session.execute(
+                    select(DealConfirmation.member_id).where(
+                        DealConfirmation.deal_id == deal.id,
+                        DealConfirmation.terms_version == terms_version,
+                    )
+                )
+            ).scalars()
+        )
+        confirmed.add(principal.member_id)
+        # Lock risk before appending to the shared journal. Only the last consent
+        # creates the contractual exposure. All lines are checked as one batch.
+        trade_checks = (
+            await check_deal(session, deal.cooperative_id, terms.terms_payload)
+            if confirmed == required_parties
+            else []
+        )
         confirmation_id = uuid4()
         confirmation_event = await self.journal.append(
             session,
@@ -353,17 +375,6 @@ class ExchangeService:
                 event_id=confirmation_event.event_id,
             )
         )
-        confirmed = set(
-            (
-                await session.execute(
-                    select(DealConfirmation.member_id).where(
-                        DealConfirmation.deal_id == deal.id,
-                        DealConfirmation.terms_version == terms_version,
-                    )
-                )
-            ).scalars()
-        )
-        confirmed.add(principal.member_id)
         deal.version += 1
         result_event = confirmation_event
         if confirmed == required_parties:
@@ -379,6 +390,7 @@ class ExchangeService:
                     "terms_version": terms_version,
                     "terms_hash": terms_hash,
                     "confirmed_party_ids": sorted(str(value) for value in confirmed),
+                    "trade_checks": trade_checks,
                 },
             )
             deal.status = DealStatus.ACTIVE.value
@@ -400,6 +412,18 @@ class ExchangeService:
             request_id,
         )
         return complete_exchange_command(record, result_event.event_id, deal.id)
+
+    @staticmethod
+    async def _check_purchase_payment(
+        session: AsyncSession, obligation: Obligation, unit: UnitOfMeasure, amount: Decimal
+    ) -> None:
+        if unit.dimension != "VALUATION":
+            return
+        sources = await marketplace_bases(session, [obligation], unit.code, datetime.now(UTC))
+        if obligation.id in sources:
+            basis, reason = sources[obligation.id]
+            if reason or not basis or amount > basis.balance(unit.decimal_scale):
+                raise exchange_error("PAYMENT_EXCEEDS_ACCEPTED_BALANCE", 409)
 
     async def submit_fulfillment(
         self,
@@ -426,9 +450,7 @@ class ExchangeService:
             "location_text": self._text(location_text, "FULFILLMENT_LOCATION_INVALID", 500),
             "performed_at": performed_at.astimezone(UTC).isoformat(),
             "logistics_order_id": str(logistics_order_id) if logistics_order_id else None,
-            "source_redemption_id": (
-                str(source_redemption_id) if source_redemption_id else None
-            ),
+            "source_redemption_id": (str(source_redemption_id) if source_redemption_id else None),
             "evidence_ids": [str(value) for value in evidence_ids],
             "expected_version": expected_version,
         }
@@ -445,6 +467,9 @@ class ExchangeService:
         actor = party_actor(principal, obligation.cooperative_id, obligation.debtor_member_id)
         unit = await self._unit(session, obligation.unit_id)
         ensure_unit_scale(amount, unit.decimal_scale)
+        with localcontext(prec=80):
+            pending = obligation.quantity_submitted + amount
+        await self._check_purchase_payment(session, obligation, unit, pending)
         amounts = self._amounts(obligation).submit(
             amount, partial_allowed=obligation.partial_allowed
         )
@@ -690,6 +715,7 @@ class ExchangeService:
             request_id,
         )
         return complete_exchange_command(record, event.event_id, fulfillment.id)
+
     async def accept_fulfillment(
         self,
         session: AsyncSession,
@@ -734,6 +760,8 @@ class ExchangeService:
         actor = party_actor(principal, obligation.cooperative_id, obligation.creditor_member_id)
         unit = await self._unit(session, obligation.unit_id)
         ensure_unit_scale(accepted, unit.decimal_scale)
+        if accepted > 0:
+            await self._check_purchase_payment(session, obligation, unit, accepted)
         decision = acceptance_decision(fulfillment.quantity, accepted)
         evidence = await EvidenceService.require_ready(
             session, obligation.cooperative_id, evidence_ids, required=True
@@ -1392,6 +1420,7 @@ class ExchangeService:
         if redemption.completed_at > performed_at.astimezone(UTC):
             raise exchange_error("FULFILLMENT_SOURCE_AFTER_PERFORMANCE", 409)
         return redemption, right, lot
+
     async def _terms_payload(
         self,
         session: AsyncSession,
@@ -1408,6 +1437,8 @@ class ExchangeService:
             await self._eligible_member(session, cooperative_id, draft.debtor_member_id)
             await self._eligible_member(session, cooperative_id, draft.creditor_member_id)
             unit = await self._unit(session, draft.unit_id)
+            if unit.cooperative_id != cooperative_id:
+                raise exchange_error("UNIT_COOPERATIVE_MISMATCH", 409)
             amount = exact_quantity(draft.quantity)
             ensure_unit_scale(amount, unit.decimal_scale)
             due_at = draft.due_at.astimezone(UTC)

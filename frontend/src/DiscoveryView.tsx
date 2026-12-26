@@ -33,6 +33,7 @@ import {
   createPurchaseIntent,
   getMyLogisticsQuotes,
   getPurchaseIntents,
+  getReciprocalOffers,
   getReservationReceipts,
   publishLogisticsQuote,
   publishOffer,
@@ -43,6 +44,7 @@ import {
   type LogisticsQuoteDraft,
   type OfferDraft,
   type PurchaseIntent,
+  type PurchaseAlternative,
   type SearchCandidate,
   type SearchFilters,
   type SearchMode,
@@ -56,7 +58,7 @@ import {
 import "./i18n";
 import { userErrorMessage } from "./shared/api-error";
 import { formatLocalDateTime } from "./shared/date-time";
-import { decimalAdd, formatDecimal, requireDecimalString } from "./shared/decimal";
+import { decimalAdd, decimalCompare, formatDecimal, requireDecimalString } from "./shared/decimal";
 import {
   browserDraftAttachmentFile,
   deleteBrowserOfferDraft,
@@ -119,12 +121,11 @@ function errorText(error: unknown): string {
   return userErrorMessage(error);
 }
 
-function formatAmount(value: string | null, unit?: string, sharesUnit?: string): string {
+function formatAmount(value: string | null, unit?: string): string {
   if (value === null) return "—";
   const locale = document.documentElement.lang.startsWith("en") ? "en-US" : "ru-RU";
-  const formatted = formatDecimal(value, locale, { maximumFractionDigits: 4 });
-  const displayUnit = unit === "COOP" && sharesUnit ? sharesUnit : unit;
-  return displayUnit ? `${formatted} ${displayUnit}` : formatted;
+  const formatted = formatDecimal(value, locale, { maximumFractionDigits: 12 });
+  return unit ? `${formatted} ${unit}` : formatted;
 }
 
 function resolveProduct(value: string): ProductPreset | null {
@@ -199,6 +200,24 @@ export default function DiscoveryView({ principal, initialSection = "search" }: 
     queryFn: () => searchCatalog(submitted ?? initialFilters),
     enabled: submitted !== null,
   });
+  const [reviewPairs, setReviewPairs] = useState(false);
+  const canCheckPairs = Boolean(principal.member_id) && principal.roles.some(
+    ({ role }) => role === "EXCHANGE_PARTICIPANT" || role === "NODE_BUSINESS_OPERATOR",
+  );
+  const showPairs = reviewPairs && canCheckPairs && section === "search" && !!results.data?.data.length;
+  const pairs = useQuery({
+    queryKey: ["reciprocity", principal.user_id, principal.member_id, submitted, results.dataUpdatedAt, showPairs],
+    queryFn: () => getReciprocalOffers(submitted ?? initialFilters),
+    enabled: showPairs,
+    retry: false, gcTime: 0,
+    refetchInterval: (query) => {
+      const now = Date.now();
+      return (query.state.data ?? []).reduce((delay, option) => {
+        const ttl = Date.parse(option.valid_until) - now;
+        return ttl > 0 ? Math.min(delay, ttl) : delay;
+      }, 30_000);
+    },
+  });
   const intents = useQuery({ queryKey: ["purchase-intents"], queryFn: getPurchaseIntents });
   const receipts = useQuery({
     queryKey: ["purchase-receipts", selectedIntentId],
@@ -208,6 +227,7 @@ export default function DiscoveryView({ principal, initialSection = "search" }: 
 
   const refreshIntents = async () => {
     await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["reciprocity"] }),
       queryClient.invalidateQueries({ queryKey: ["purchase-intents"] }),
       queryClient.invalidateQueries({ queryKey: ["purchase-receipts"] }),
     ]);
@@ -258,6 +278,7 @@ export default function DiscoveryView({ principal, initialSection = "search" }: 
       unit_code: preset?.unit ?? filters.unit_code,
     };
     setFilters(next);
+    setCheckoutCandidate(null);
     setSubmitted(next);
   }
 
@@ -271,10 +292,22 @@ export default function DiscoveryView({ principal, initialSection = "search" }: 
     };
     setProductQuery(t(preset.key));
     setFilters(next);
+    setCheckoutCandidate(null);
     setSubmitted(next);
   }
 
   const candidates = results.data?.data ?? [];
+  const alternatives = new Map<string, PurchaseAlternative>();
+  if (showPairs && pairs.isSuccess && !pairs.isFetching) {
+    for (const option of pairs.data) {
+      const item = candidates.find((c) => c.offer.record_id === option.offer_record_id);
+      if (item?.quote?.record_id === option.quote_record_id && item.landed_cost
+          && decimalCompare(option.landed_cost, item.landed_cost) === 0
+          && Date.parse(option.valid_until) > Date.now()) {
+        alternatives.set(option.offer_record_id, option);
+      }
+    }
+  }
   const peerStatuses = results.data?.peer_statuses ?? [];
   const intentRows = intents.data ?? [];
   const activeIntents = intentRows.filter((item) =>
@@ -346,9 +379,16 @@ export default function DiscoveryView({ principal, initialSection = "search" }: 
 
           <section className="market-results" aria-labelledby="offers-title">
             <div className="results-heading"><div><h2 id="offers-title">{t("market.offers")}</h2><p>{principal.login}</p></div><span>{candidates.length}</span></div>
+            {canCheckPairs && candidates.length > 0 ? <div className="market-reciprocity">
+              <label><input type="checkbox" checked={reviewPairs} onChange={(event) => setReviewPairs(event.target.checked)} />
+                {t("market.checkPairs")}</label>
+              {reviewPairs ? <p role="status">{pairs.isFetching ? t("market.checkingPairs")
+                : pairs.isError ? t("market.pairsUnavailable")
+                : alternatives.size ? t("market.pairsExplanation") : t("market.noPairs")}</p> : null}
+            </div> : null}
             {results.isPending ? <div className="state"><RefreshCw className="spin" size={22} />{t("market.searching")}</div> : null}
             {!results.isPending && candidates.length === 0 ? <div className="empty-market"><Search size={28} /><strong>{t("market.noOffers")}</strong></div> : null}
-            {candidates.length ? <div className="product-grid">{candidates.map((candidate) => <ProductCard candidate={candidate} key={`${candidate.offer.record_id}:${candidate.quote?.record_id ?? "none"}`} busy={prepare.isPending || verify.isPending} onBuy={() => { prepare.reset(); setCheckoutCandidate(candidate); }} onVerify={() => verify.mutate(candidate.offer.record_id)} onQuote={canQuote ? () => { setQuoteCandidate(candidate); setSection("logistics"); } : undefined} />)}</div> : null}
+            {candidates.length ? <div className="product-grid">{candidates.map((candidate) => <ProductCard candidate={candidate} alternative={alternatives.get(candidate.offer.record_id)} key={`${candidate.offer.record_id}:${candidate.quote?.record_id ?? "none"}`} busy={prepare.isPending || verify.isPending} onBuy={() => { prepare.reset(); setCheckoutCandidate(candidate); }} onVerify={() => verify.mutate(candidate.offer.record_id)} onQuote={canQuote ? () => { setQuoteCandidate(candidate); setSection("logistics"); } : undefined} />)}</div> : null}
           </section>
           {checkoutCandidate ? <DeliveryCheckout candidate={checkoutCandidate} details={delivery} addresses={deliveryAddresses} selectedAddressId={deliveryAddressId} busy={prepare.isPending} error={prepare.error} onChange={setDelivery} onSelectAddress={chooseDeliveryAddress} onCancel={() => setCheckoutCandidate(null)} onConfirm={() => prepare.mutate({ candidate: checkoutCandidate, details: delivery })} /> : null}
         </>
@@ -361,7 +401,8 @@ export default function DiscoveryView({ principal, initialSection = "search" }: 
             const next = { ...filters, product_code: productCode, unit_code: unitCode };
             setProductQuery(preset ? t(preset.key) : productCode);
             setFilters(next);
-            setSubmitted(next);
+            setCheckoutCandidate(null);
+    setSubmitted(next);
             setSection("search");
           }}
         />
@@ -479,11 +520,11 @@ function LogisticsQuotePanel({ principal, candidate, candidates, destination, re
           <label className="span-two"><span>{t("market.destination")}</span><input value={draft.destination_region} onChange={(event) => setDraft((value) => ({ ...value, destination_region: event.target.value }))} required /></label>
           <label><span>{t("market.logisticsCapacity")}</span><input inputMode="decimal" value={draft.capacity} onChange={(event) => setDraft((value) => ({ ...value, capacity: event.target.value }))} required /></label>
           <label><span>{t("market.unit")}</span><input value={t(`units.${candidate.offer.unit_code.toLowerCase()}`, { defaultValue: candidate.offer.unit_code })} disabled /></label>
-          <label><span>{t("market.transportCost")}</span><input inputMode="decimal" value={draft.transport_cost} onChange={(event) => setDraft((value) => ({ ...value, transport_cost: event.target.value }))} required /></label>
-          <label><span>{t("market.handlingCost")}</span><input inputMode="decimal" value={draft.handling_cost} onChange={(event) => setDraft((value) => ({ ...value, handling_cost: event.target.value }))} required /></label>
+          <label><span>{t("market.transportCost", { unit: candidate.offer.valuation_unit })}</span><input inputMode="decimal" value={draft.transport_cost} onChange={(event) => setDraft((value) => ({ ...value, transport_cost: event.target.value }))} required /></label>
+          <label><span>{t("market.handlingCost", { unit: candidate.offer.valuation_unit })}</span><input inputMode="decimal" value={draft.handling_cost} onChange={(event) => setDraft((value) => ({ ...value, handling_cost: event.target.value }))} required /></label>
           <label><span>{t("market.pickupBy")}</span><input type="datetime-local" value={draft.delivery_from} onChange={(event) => setDraft((value) => ({ ...value, delivery_from: event.target.value }))} required /></label>
           <label><span>{t("market.deliverBy")}</span><input type="datetime-local" value={draft.delivery_until} onChange={(event) => setDraft((value) => ({ ...value, delivery_until: event.target.value }))} required /></label>
-          <label><span>{t("market.liabilityLimit")}</span><input inputMode="decimal" value={draft.liability_limit} onChange={(event) => setDraft((value) => ({ ...value, liability_limit: event.target.value }))} required /></label>
+          <label><span>{t("market.liabilityLimit", { unit: candidate.offer.valuation_unit })}</span><input inputMode="decimal" value={draft.liability_limit} onChange={(event) => setDraft((value) => ({ ...value, liability_limit: event.target.value }))} required /></label>
           <label><span>{t("market.quoteValidUntil")}</span><input type="datetime-local" value={draft.valid_until} onChange={(event) => setDraft((value) => ({ ...value, valid_until: event.target.value }))} required /></label>
           <button className="buy-button sell-submit" type="submit" disabled={mutation.isPending}>{mutation.isPending ? <RefreshCw className="spin" size={18} /> : <Truck size={18} />}{t(mutation.isPending ? "market.quotePublishing" : "market.publishQuote")}</button>
         </form>
@@ -493,7 +534,7 @@ function LogisticsQuotePanel({ principal, candidate, candidates, destination, re
     </section>
     <section className="logistics-own-quotes">
       <div className="panel-heading"><h2>{t("market.myQuotes")}</h2><span>{ownQuotes.length}</span></div>
-      {quotes.isPending ? <div className="state"><RefreshCw className="spin" size={20} />{t("common.loading")}</div> : !ownQuotes.length ? <div className="state"><Truck size={21} />{t("market.noQuotes")}</div> : <div className="rows">{ownQuotes.map((quote) => <article className="logistics-quote-row" key={quote.record_id}><div><strong>{quote.origin_region} → {quote.destination_region}</strong><span>{formatAmount(quote.capacity, t(`units.${quote.unit_code.toLowerCase()}`, { defaultValue: quote.unit_code }))}</span></div><div><span>{t("market.deliveryCost")}</span><strong>{formatDecimal(decimalAdd(...Object.values(quote.cost_components).map(requireDecimalString)), document.documentElement.lang || "en-US", { maximumFractionDigits: 2 })} {t("market.sharesUnit")}</strong></div><StatusBadge value="ACTIVE" label={t("market.quoteActive")} /></article>)}</div>}
+      {quotes.isPending ? <div className="state"><RefreshCw className="spin" size={20} />{t("common.loading")}</div> : !ownQuotes.length ? <div className="state"><Truck size={21} />{t("market.noQuotes")}</div> : <div className="rows">{ownQuotes.map((quote) => <article className="logistics-quote-row" key={quote.record_id}><div><strong>{quote.origin_region} → {quote.destination_region}</strong><span>{formatAmount(quote.capacity, t(`units.${quote.unit_code.toLowerCase()}`, { defaultValue: quote.unit_code }))}</span></div><div><span>{t("market.deliveryCost")}</span><strong>{formatDecimal(decimalAdd(...Object.values(quote.cost_components).map(requireDecimalString)), document.documentElement.lang || "en-US", { maximumFractionDigits: 2 })} {quote.valuation_unit}</strong></div><StatusBadge value="ACTIVE" label={t("market.quoteActive")} /></article>)}</div>}
     </section>
   </div>;
 }
@@ -749,9 +790,8 @@ function CatalogOfferImage({ candidate, title }: { candidate: SearchCandidate; t
     ? <img className="catalog-product-photo" src={imageUrl} alt={title} />
     : <div className={`product-photo ${visualFor(candidate.offer.product_code)}`} role="img" aria-label={title} />;
 }
-function ProductCard({ candidate, busy, onBuy, onVerify, onQuote }: { candidate: SearchCandidate; busy: boolean; onBuy: () => void; onVerify: () => void; onQuote?: () => void }) {
+function ProductCard({ candidate, alternative, busy, onBuy, onVerify, onQuote }: { candidate: SearchCandidate; alternative?: PurchaseAlternative; busy: boolean; onBuy: () => void; onVerify: () => void; onQuote?: () => void }) {
   const { t } = useTranslation();
-  const sharesUnit = t("market.sharesUnit");
   const quote = candidate.quote;
   const product = productPresets.find((preset) => preset.code === candidate.offer.product_code);
   const title = product ? t(product.key) : candidate.offer.description;
@@ -770,8 +810,18 @@ function ProductCard({ candidate, busy, onBuy, onVerify, onQuote }: { candidate:
         <p className="seller-line"><strong>{t("market.seller")}:</strong> {candidate.offer.seller_ref} · {candidate.offer.home_node_code}</p>
         <dl className="stock-facts"><div><dt>{t("market.available")}</dt><dd>{formatAmount(candidate.offer.quantity_available, unitLabel)}</dd></div><div><dt>{t("market.minimum")}</dt><dd>{formatAmount(candidate.offer.minimum_batch, unitLabel)}</dd></div></dl>
         <div className="delivery-line">{isService ? <Wrench size={17} /> : <Truck size={17} />}<span>{isService ? `${t("market.serviceFulfillment")} · ${formatLocalDateTime(quote?.delivery_until ?? candidate.offer.fulfillment_deadline)}` : quote ? `${t("market.deliveryIncluded")} · ${formatLocalDateTime(quote.delivery_until)}` : t("market.deliveryUnavailable")}</span></div>
-        <div className="product-price"><span>{t(isService ? "market.serviceTotal" : "market.total")}</span><strong>{formatAmount(candidate.landed_cost, candidate.offer.valuation_unit, sharesUnit)}</strong><small>{formatAmount(candidate.offer.unit_price, candidate.offer.valuation_unit, sharesUnit)} / {unitLabel}</small></div>
-        <details className="price-details"><summary>{t("market.costDetails")}</summary><dl><div><dt>{t(isService ? "market.work" : "market.goods")}</dt><dd>{formatAmount(candidate.goods_cost, candidate.offer.valuation_unit, sharesUnit)}</dd></div><div><dt>{t(isService ? "market.noPhysicalDelivery" : "market.logistics")}</dt><dd>{formatAmount(candidate.logistics_cost, candidate.offer.valuation_unit, sharesUnit)}</dd></div><div><dt>{t("market.mandatory")}</dt><dd>{formatAmount(candidate.mandatory_cost, candidate.offer.valuation_unit, sharesUnit)}</dd></div>{Object.entries(quote?.cost_components ?? {}).map(([name, value]) => <div key={name}><dt>{t(`market.costComponent.${name}`, { defaultValue: name })}</dt><dd>{formatAmount(String(value), candidate.offer.valuation_unit, sharesUnit)}</dd></div>)}</dl></details>
+        <div className="product-price"><span>{t(isService ? "market.serviceTotal" : "market.total")}</span><strong>{formatAmount(candidate.landed_cost, candidate.offer.valuation_unit)}</strong><small>{formatAmount(candidate.offer.unit_price, candidate.offer.valuation_unit)} / {unitLabel}</small></div>
+        {alternative ? <aside className="market-pair">
+          <strong>{t("market.extraOffset", { amount: formatAmount(alternative.additional_offset, alternative.unit) })}</strong>
+          <span>{t("market.pairBalance", { amount: formatAmount(alternative.remaining_cost, alternative.unit) })}</span>
+          <span>{alternative.local_orders_28d
+            ? t("market.pairShare", { from: alternative.supplier_orders_28d, total: alternative.local_orders_28d })
+            : t("market.pairNoHistory")}</span>
+          {alternative.supplier_orders_28d > 0 && alternative.supplier_orders_28d === alternative.local_orders_28d
+            ? <strong className="pair-dependence">{t("market.oneSupplier")}</strong> : null}
+          <small>{t("market.pairCutoff", { time: formatLocalDateTime(alternative.as_of) })}</small>
+        </aside> : null}
+        <details className="price-details"><summary>{t("market.costDetails")}</summary><dl><div><dt>{t(isService ? "market.work" : "market.goods")}</dt><dd>{formatAmount(candidate.goods_cost, candidate.offer.valuation_unit)}</dd></div><div><dt>{t(isService ? "market.noPhysicalDelivery" : "market.logistics")}</dt><dd>{formatAmount(candidate.logistics_cost, candidate.offer.valuation_unit)}</dd></div><div><dt>{t("market.mandatory")}</dt><dd>{formatAmount(candidate.mandatory_cost, candidate.offer.valuation_unit)}</dd></div>{Object.entries(quote?.cost_components ?? {}).map(([name, value]) => <div key={name}><dt>{t(`market.costComponent.${name}`, { defaultValue: name })}</dt><dd>{formatAmount(String(value), candidate.offer.valuation_unit)}</dd></div>)}</dl></details>
         <div className="product-actions"><button className="verify-button" type="button" title={t("market.verify")} onClick={onVerify} disabled={busy}><RefreshCw size={17} /></button>{onQuote ? <button className="quote-button" type="button" onClick={onQuote} disabled={busy}><Truck size={18} />{t("market.quoteDelivery")}</button> : null}<button className="buy-button" type="button" onClick={onBuy} disabled={busy || !canBuy}><ShoppingCart size={18} />{canBuy ? t("market.buy") : t("market.unavailable")}</button></div>
       </div>
     </article>
@@ -780,7 +830,6 @@ function ProductCard({ candidate, busy, onBuy, onVerify, onQuote }: { candidate:
 
 function OrderPanel({ intents, receipts, selectedId, busy, onSelect, onReserve, onCommit, onCancel }: { intents: PurchaseIntent[]; receipts: Array<{ id: string; kind: string; home_node_code: string; status: string; expires_at: string; receipt_hash: string }>; selectedId: string; busy: boolean; onSelect: (id: string) => void; onReserve: (intent: PurchaseIntent, kind: "goods" | "logistics") => void; onCommit: (intent: PurchaseIntent) => void; onCancel: (intent: PurchaseIntent) => void }) {
   const { t } = useTranslation();
-  const sharesUnit = t("market.sharesUnit");
   const selectedIntent = intents.find((intent) => intent.id === selectedId);
   const selectedIsService = selectedIntent?.product_code?.startsWith("SERVICE.") ?? false;
   return (
@@ -793,7 +842,7 @@ function OrderPanel({ intents, receipts, selectedId, busy, onSelect, onReserve, 
           const title = preset ? t(preset.key) : intent.product_code ?? t("market.goods");
           const isService = preset?.kind === "SERVICE" || intent.product_code?.startsWith("SERVICE.");
           const unitLabel = t(`units.${intent.unit_code.toLowerCase()}`, { defaultValue: intent.unit_code });
-          return <article className={`order-card ${selectedId === intent.id ? "selected" : ""}`} key={intent.id} onClick={() => onSelect(intent.id)}><div className="order-icon">{isService ? <Wrench size={22} /> : <PackageCheck size={22} />}</div><div className="order-main"><StatusBadge value={intent.status} label={t(isService && intent.status === "GOODS_RESERVED" ? "market.intent.SERVICE_RESERVED" : `market.intent.${intent.status}`)} /><strong>{title}</strong><span>{formatAmount(intent.quantity, unitLabel)} · {intent.delivery_address_text ?? intent.destination_region} · {intent.id.slice(0, 8)}</span></div><div className="order-price"><span>{t("market.orderTotal")}</span><strong>{formatAmount(breakdown.landed_cost ?? intent.max_landed_cost, "COOP", sharesUnit)}</strong><small>{formatLocalDateTime(intent.expires_at)}</small></div><div className="order-actions">{intent.status === "PREPARING" ? <button className="compact-command" disabled={busy} onClick={(event) => { event.stopPropagation(); onReserve(intent, "goods"); }}>{t(isService ? "market.reserveWork" : "market.reserveGoods")}</button> : null}{intent.status === "GOODS_RESERVED" ? <button className="compact-command" disabled={busy} onClick={(event) => { event.stopPropagation(); onReserve(intent, "logistics"); }}>{t(isService ? "market.confirmServiceTime" : "market.reserveDelivery")}</button> : null}{["PREPARED", "COMMITTING"].includes(intent.status) ? <button className="compact-command" disabled={busy} onClick={(event) => { event.stopPropagation(); onCommit(intent); }}>{t("market.confirm")}</button> : null}{["PREPARING", "GOODS_RESERVED", "PREPARED", "CANCELLING"].includes(intent.status) ? <button className="icon-button" title={t("common.cancel")} disabled={busy} onClick={(event) => { event.stopPropagation(); onCancel(intent); }}><XCircle size={17} /></button> : null}</div></article>;
+          return <article className={`order-card ${selectedId === intent.id ? "selected" : ""}`} key={intent.id} onClick={() => onSelect(intent.id)}><div className="order-icon">{isService ? <Wrench size={22} /> : <PackageCheck size={22} />}</div><div className="order-main"><StatusBadge value={intent.status} label={t(isService && intent.status === "GOODS_RESERVED" ? "market.intent.SERVICE_RESERVED" : `market.intent.${intent.status}`)} /><strong>{title}</strong><span>{formatAmount(intent.quantity, unitLabel)} · {intent.delivery_address_text ?? intent.destination_region} · {intent.id.slice(0, 8)}</span></div><div className="order-price"><span>{t("market.orderTotal")}</span><strong>{formatAmount(breakdown.landed_cost ?? intent.max_landed_cost, intent.valuation_unit ?? undefined)}</strong><small>{formatLocalDateTime(intent.expires_at)}</small></div><div className="order-actions">{intent.status === "PREPARING" ? <button className="compact-command" disabled={busy} onClick={(event) => { event.stopPropagation(); onReserve(intent, "goods"); }}>{t(isService ? "market.reserveWork" : "market.reserveGoods")}</button> : null}{intent.status === "GOODS_RESERVED" ? <button className="compact-command" disabled={busy} onClick={(event) => { event.stopPropagation(); onReserve(intent, "logistics"); }}>{t(isService ? "market.confirmServiceTime" : "market.reserveDelivery")}</button> : null}{["PREPARED", "COMMITTING"].includes(intent.status) ? <button className="compact-command" disabled={busy} onClick={(event) => { event.stopPropagation(); onCommit(intent); }}>{t("market.confirm")}</button> : null}{["PREPARING", "GOODS_RESERVED", "PREPARED", "CANCELLING"].includes(intent.status) ? <button className="icon-button" title={t("common.cancel")} disabled={busy} onClick={(event) => { event.stopPropagation(); onCancel(intent); }}><XCircle size={17} /></button> : null}</div></article>;
         })}</div>}
       </section>
       {selectedId ? <section className="panel receipt-panel"><div className="panel-heading"><h2>{t("market.signedReservations")}</h2><span>{receipts.length}</span></div><div className="rows">{receipts.map((receipt) => <div className="data-row" key={receipt.id}><strong>{t(selectedIsService ? receipt.kind === "GOODS" ? "market.receiptKind.SERVICE_WORK" : "market.receiptKind.SERVICE_TIME" : `market.receiptKind.${receipt.kind}`)}</strong><span>{receipt.home_node_code}<small>{receipt.receipt_hash.slice(7, 19)}</small></span><StatusBadge value={receipt.status} label={t(`market.receiptStatus.${receipt.status}`)} /><time>{formatLocalDateTime(receipt.expires_at)}</time></div>)}</div></section> : null}

@@ -27,6 +27,18 @@ from cooperative_clearing.shared.core.config import Settings
 
 async def seed_demo_clearing(session: AsyncSession, settings: Settings) -> None:
     cooperative_id = stable_id("cooperative", settings.node_code)
+    existing = await session.scalar(
+        select(ClearingCycle.id)
+        .join(ClearingProof, ClearingProof.cycle_id == ClearingCycle.id)
+        .where(
+            ClearingCycle.cooperative_id == cooperative_id,
+            ClearingCycle.cycle_code == "DEMO-WEEK-2035-01",
+            ClearingCycle.status == "RECONCILED",
+        )
+    )
+    if existing is not None:
+        # A completed demonstration remains a historical cycle across upgrades.
+        return
     anna_id = stable_id("member", "demo-member-anna")
     pavel_id = stable_id("member", "demo-member-pavel")
     operator = _principal(

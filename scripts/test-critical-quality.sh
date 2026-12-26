@@ -44,15 +44,29 @@ COOP_MIGRATION_SKIP_BUILD=1 COOP_MIGRATION_REPORT="$destination/migration.json" 
 
 tests=(
   tests/unit/test_clearing_engine.py
+  tests/unit/test_clearing_stress.py
+  tests/unit/test_early_warning.py
+  tests/unit/test_liquidity.py
+  tests/unit/test_collective_reserve.py
+  tests/unit/test_adaptive_reserve.py
+  tests/unit/test_distress.py
+  tests/unit/test_risk_types.py
+  tests/unit/test_crisis_types.py
   tests/unit/test_federated_clearing.py
   tests/unit/test_command_assurance_registry.py
   tests/integration/test_commodity_rights_flow.py
   tests/integration/test_clearing_concurrency.py
+  tests/integration/test_participant_marketplace_flow.py
+  tests/integration/test_payment_dependencies.py
+  tests/integration/test_liquidity_policy.py
+  tests/integration/test_collective_reserve.py
+  tests/integration/test_inter_node_clearing_flow.py
   tests/integration/test_crisis_flow.py
   tests/integration/test_crisis_concurrency.py
   tests/integration/test_federation_flow.py
   tests/integration/test_solidarity_concurrency.py
   tests/integration/test_risk_flow.py
+  tests/integration/test_trade_limits.py
   tests/integration/test_compensation_flow.py
   tests/integration/test_compensation_demo.py
   tests/integration/test_identity_and_auth.py::test_admin_commands_are_idempotent_and_privileged_roles_need_approval
@@ -81,8 +95,8 @@ cat > "$destination/manifest.json" <<EOF
   "status": "passed",
   "repeat_count": $repeats,
   "duration_seconds": $duration_seconds,
-  "previous_schema": "0038_atomic_event_outbox",
-  "current_schema": "0039_participant_address_events",
+  "previous_schema": "0040_clearing_allocations",
+  "current_schema": "0041_liquidity_plans",
   "openapi_baseline": "0.1.0"
 }
 EOF

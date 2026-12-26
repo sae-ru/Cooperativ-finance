@@ -49,6 +49,15 @@ class Database:
         async with self.session_factory() as session:
             yield session
 
+    @asynccontextmanager
+    async def read_snapshot(self) -> AsyncIterator[AsyncSession]:
+        """Consistent advisory reads without writes or a long-lived node lock."""
+        async with self.session() as session:
+            await session.execute(
+                text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            )
+            yield session
+
     async def ping(self) -> None:
         async with self.engine.connect() as connection:
             await connection.execute(text("SELECT 1"))

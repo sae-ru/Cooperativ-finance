@@ -86,6 +86,18 @@ async def seed_demo_catalog(session: AsyncSession, settings: Settings) -> DemoCa
         idempotency_key="demo-catalog-unit-hour-v1",
         request_id=None,
     )
+    await service.create_unit(
+        session,
+        principal=registrar,
+        cooperative_id=cooperative_id,
+        code="COOP",
+        name="Marketplace valuation unit",
+        symbol="COOP",
+        dimension="VALUATION",
+        decimal_scale=2,
+        idempotency_key="demo-catalog-unit-coop-v1",
+        request_id=None,
+    )
     product = await service.create_product(
         session,
         principal=registrar,

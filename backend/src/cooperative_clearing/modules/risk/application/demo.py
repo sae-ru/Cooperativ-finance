@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cooperative_clearing.modules.identity.application.bootstrap import stable_id
@@ -68,38 +69,64 @@ async def seed_demo_risk(session: AsyncSession, settings: Settings) -> None:
         "Opening entry for the ordinary demo member in the cooperative share register.",
     )
     service = RiskService(settings)
-    proposed_policy = await service.propose_policy(
-        session,
-        principal=registrar,
-        cooperative_id=cooperative_id,
-        denomination="DEMO_SHARE",
-        max_member_exposure=Decimal("60"),
-        max_related_exposure=Decimal("100"),
-        max_guarantee_chain_depth=3,
-        protected_amount_rule=(
-            "The protected amount and all primary shares are excluded from automatic exposure."
-        ),
-        related_party_rule=(
-            "Active related-party groups share one explicit aggregate exposure ceiling."
-        ),
-        approval_reference="DEMO-BOARD-RISK-POLICY-V1",
-        evidence_ids=[policy_proposal_evidence],
-        idempotency_key="demo-risk-policy-propose-v1",
-        request_id=None,
-    )
-    policy = await session.get(RiskPolicy, proposed_policy.object_id)
-    if policy is None:
-        raise RuntimeError("demo risk policy was not created")
-    await service.approve_policy(
-        session,
-        principal=security,
-        policy_id=policy.id,
-        terms_hash=policy.terms_hash,
-        expected_version=1,
-        evidence_ids=[policy_approval_evidence],
-        idempotency_key="demo-risk-policy-approve-v1",
-        request_id=None,
-    )
+
+    # Preserve the payload of a previously signed demo command on replay.
+    async def demo_policy(denomination: str, suffix: str) -> RiskPolicy:
+        previous = await session.scalar(
+            select(RiskPolicy).where(
+                RiskPolicy.cooperative_id == cooperative_id,
+                RiskPolicy.denomination == denomination,
+                RiskPolicy.terms_payload["approval_reference"].astext
+                == f"DEMO-BOARD-RISK-POLICY{suffix.upper()}-V1",
+            )
+        )
+        limits = (
+            {
+                "debt": Decimal("10000"),
+                "receivables": Decimal("10000"),
+                "related_debt": Decimal("20000"),
+                "related_receivables": Decimal("20000"),
+            }
+            if previous is None or "trade_limits" in previous.terms_payload
+            else None
+        )
+        proposed_policy = await service.propose_policy(
+            session,
+            principal=registrar,
+            cooperative_id=cooperative_id,
+            denomination=denomination,
+            trade_limits=limits,
+            max_member_exposure=Decimal("60"),
+            max_related_exposure=Decimal("100"),
+            max_guarantee_chain_depth=3,
+            protected_amount_rule=(
+                "The protected amount and all primary shares are excluded from automatic exposure."
+            ),
+            related_party_rule=(
+                "Active related-party groups share one explicit aggregate exposure ceiling."
+            ),
+            approval_reference=f"DEMO-BOARD-RISK-POLICY{suffix.upper()}-V1",
+            evidence_ids=[policy_proposal_evidence],
+            idempotency_key=f"demo-risk-policy{suffix}-propose-v1",
+            request_id=None,
+        )
+        policy = await session.get(RiskPolicy, proposed_policy.object_id)
+        if policy is None:
+            raise RuntimeError("demo risk policy was not created")
+        await service.approve_policy(
+            session,
+            principal=security,
+            policy_id=policy.id,
+            terms_hash=policy.terms_hash,
+            expected_version=1,
+            evidence_ids=[policy_approval_evidence],
+            idempotency_key=f"demo-risk-policy{suffix}-approve-v1",
+            request_id=None,
+        )
+        return policy
+
+    policy = await demo_policy("DEMO_SHARE", "")
+    await demo_policy("COOP", "-coop")
     opened = await service.open_account(
         session,
         principal=registrar,

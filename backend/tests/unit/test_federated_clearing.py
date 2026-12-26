@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from random import Random
@@ -81,6 +82,17 @@ def test_federated_result_is_permutation_stable_and_bounds_every_obligation() ->
         == position.receivable_after - position.payable_after
         for position in first.positions
     )
+
+
+def test_disputed_debt_cannot_create_federated_settlement() -> None:
+    result = calculate_federated_clearing(
+        cycle_id="dispute",
+        obligations=(replace(_obligations()[0], disputed=True),),
+        policy=_policy(),
+    )
+    assert result.clearing.total_cleared == 0
+    assert result.clearing.total_after == 10
+    assert result.affected_node_codes == ()
 
 
 def test_commit_certificate_requires_every_affected_node_exactly_once() -> None:
@@ -167,6 +179,22 @@ def test_apply_receipt_is_stable_and_sums_only_positive_applications() -> None:
     assert first == second
     assert first["applied_count"] == 2
     assert first["applied_amount"] == "5"
+    largest = "12345678901234567890123456.123456789012"
+    exact = apply_receipt_payload(
+        cycle_id="large",
+        node_code="node-a",
+        certificate_hash=certificate_hash,
+        applications=(
+            {
+                "obligation_id": "large",
+                "amount_before": largest,
+                "cleared_amount": largest,
+                "amount_after": "0",
+            },
+        ),
+        applied_at=now,
+    )
+    assert exact["applied_amount"] == largest
 
 
 def test_reconciliation_requires_apply_receipt_from_every_affected_node() -> None:

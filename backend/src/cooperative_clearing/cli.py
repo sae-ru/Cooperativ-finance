@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from cooperative_clearing.main import create_app
+from cooperative_clearing.modules.clearing.application.audit import audit_local_clearing
 from cooperative_clearing.modules.clearing.application.demo import seed_demo_clearing
 from cooperative_clearing.modules.crisis.application.demo import seed_demo_crisis
 from cooperative_clearing.modules.exchange.application.demo import seed_demo_exchange
@@ -331,6 +331,8 @@ def _print_journal_report(report: IntegrityReport) -> None:
 
 
 def export_openapi(output: Path, settings: Settings) -> None:
+    from cooperative_clearing.main import create_app
+
     app = create_app(settings, manage_runtime=False)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
@@ -348,6 +350,26 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("worker")
     commands.add_parser("worker-health")
     commands.add_parser("verify-journal")
+    commands.add_parser("audit-local-clearing")
+    stress = commands.add_parser("stress-clearing", help="Run offline synthetic stress tests")
+    stress.add_argument("--seed", type=int, default=42)
+    stress.add_argument("--members", type=int, default=100, metavar="50..200")
+    stress.add_argument("--weeks", type=int, default=27, metavar="27..52")
+    stress.add_argument("--weekly", action="store_true", help="Include each weekly cutoff")
+    stress.add_argument(
+        "--distress", action="store_true", help="Carry arrears and cash through a repeat shock"
+    )
+    stress.add_argument(
+        "--recovery", action="store_true", help="Replay consecutive shocks before reserve recovery"
+    )
+    stress.add_argument(
+        "--reserve", action="store_true", help="Test joint defaults and a shared pool"
+    )
+    stress.add_argument("--dependencies", action="store_true", help="Compare single-payer shocks")
+    stress.add_argument(
+        "--liquidity", action="store_true", help="Compare static, coverage and systemic limits"
+    )
+    stress.add_argument("--benchmark", action="store_true", help="Add oracle, load and timings")
     commands.add_parser("verify-restore-consistency")
     commands.add_parser("diagnostics")
     export = commands.add_parser("export-openapi")
@@ -356,7 +378,31 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    args = _parser().parse_args()
+    parser = _parser()
+    args = parser.parse_args()
+    if args.command == "stress-clearing":
+        from cooperative_clearing.modules.clearing.stress.simulation import (
+            InvalidStressParameters,
+            run_stress,
+        )
+
+        try:
+            report = run_stress(
+                seed=args.seed,
+                members=args.members,
+                weeks=args.weeks,
+                details=args.weekly,
+                dependencies=args.dependencies,
+                liquidity=args.liquidity,
+                reserve=args.reserve,
+                recovery=args.recovery,
+                distress=args.distress,
+                benchmark=args.benchmark,
+            )
+        except InvalidStressParameters as error:
+            parser.error(str(error))
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return
     settings = Settings(service_name="worker" if args.command.startswith("worker") else "api")
     configure_logging(
         level=settings.log_level,
@@ -378,6 +424,10 @@ def main() -> None:
         journal_report = asyncio.run(verify_local_journal(settings))
         _print_journal_report(journal_report)
         raise SystemExit(0 if journal_report.ok else 1)
+    elif args.command == "audit-local-clearing":
+        clearing_report = asyncio.run(audit_local_clearing(settings))
+        print(json.dumps(clearing_report, separators=(",", ":")))
+        raise SystemExit(0 if clearing_report["ok"] else 1)
     elif args.command == "verify-restore-consistency":
         consistency_report = asyncio.run(verify_restore_consistency(settings))
         print(

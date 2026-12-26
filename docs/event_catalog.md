@@ -12,7 +12,7 @@
 
 ## Critical command assurance
 
-Канонический code registry содержит 115 event types: economic finality,
+Реестр содержит 117 типов событий, включая решения об общем резерве, economic finality,
 account recovery, break-glass, emergency custody, lifecycle ролей,
 trust/disputes/sanctions/appeals/reputation/rehabilitation, crisis и node
 authority/key lifecycle. Для них обязателен подписанный `_command_assurance` v2
@@ -111,6 +111,8 @@ approvers и следующими ответственными. Отсутств
 | `risk.policy_proposed` | policy, version, denomination, limits, terms_hash, evidence |
 | `risk.policy_superseded` | policy, replacing_policy, previous status |
 | `risk.policy_approved` | policy, terms_hash, approver, evidence |
+| `risk.reserve_proposed` | `collective-reserve-v1`, кооператив, единица, политика, инициатор, условия, документ и хеш. Для распределения фиксируются снимок, суммы и исходные требования. В [адаптивном режиме](adaptive_reserve.md) условия правил содержат `rules.adaptive`, взнос фиксирует `funding_target`, распределение — `adjustment` с методом, целью, пределами и результатами двух проходов. Чтение текущей просрочки и моделирование серии событий не создают. |
+| `risk.reserve_decided` | тот же агрегат `liquidity_reserve`, хеш предложения, подтверждение или отказ, документ и хеш, независимый проверяющий в `_command_assurance` |
 | `shares.account_opened` | account, member, policy/hash, contour, balances, evidence |
 | `shares.contribution_recorded` | account, amount, source, resulting balance, evidence |
 | `risk.related_party_link_proposed` | pair, relation type, statement, evidence |

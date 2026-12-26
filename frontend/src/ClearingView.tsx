@@ -18,6 +18,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { AdminApiError, getCooperatives, type Principal, type RoleCode } from "./api/admin";
@@ -52,9 +53,10 @@ import { getInventoryMembers, getUnits, uploadEvidence } from "./api/inventory";
 import { userErrorMessage } from "./shared/api-error";
 import { formatLocalDateTime } from "./shared/date-time";
 import { decimalAdd, formatDecimal } from "./shared/decimal";
+import { PaymentWarnings, canReviewPayments } from "./PaymentWarnings";
 import "./clearing.css";
 
-type Section = "cycles" | "entries" | "positions" | "control" | "proof" | "statements";
+type Section = "warnings" | "cycles" | "entries" | "positions" | "control" | "proof" | "statements";
 
 const statusNames: Record<string, string> = {
   DRAFT: "Черновик",
@@ -118,6 +120,7 @@ function Hash({ value }: { value: string | null }) {
 }
 
 export default function ClearingView({ principal }: { principal: Principal }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [section, setSection] = useState<Section>("cycles");
   const [selectedCycleId, setSelectedCycleId] = useState("");
@@ -216,7 +219,7 @@ export default function ClearingView({ principal }: { principal: Principal }) {
   const entryData = entries.data ?? [];
   const positionData = positions.data ?? [];
   const disputeData = disputes.data ?? [];
-  const activePolicy = policyData.find((item) => item.status === "ACTIVE") ?? null;
+  const activePolicy = policyData.find((item) => item.status === "ACTIVE" && item.algorithm_version === "1.1.0") ?? null;
   const clearedTotal = decimalAdd(...entryData.map((item) => item.cleared_amount));
   const participantCount = new Set(
     entryData.flatMap((item) => [item.debtor_member_id, item.creditor_member_id]),
@@ -232,6 +235,9 @@ export default function ClearingView({ principal }: { principal: Principal }) {
     ["proof", "Доказательство", Fingerprint],
     ["statements", "Выписки", BookOpenCheck],
   ];
+  const warningPolicies = policyData.filter((p) => p.status === "ACTIVE"
+    && p.algorithm_version === "1.1.0" && canReviewPayments(principal, p.cooperative_id));
+  if (canReviewPayments(principal)) sections.splice(1, 0, ["warnings", t("payments.tab"), AlertTriangle]);
 
   return (
     <div className="view-stack clearing-view">
@@ -250,14 +256,19 @@ export default function ClearingView({ principal }: { principal: Principal }) {
         </div>
       </header>
 
-      <section className="metric-grid clearing-metrics" aria-label="Сводка клиринга">
+      {section === "warnings" && canReviewPayments(principal) ? (
+        <PaymentWarnings key={principal.user_id} principal={principal} policies={warningPolicies}
+          units={units.data ?? []} cooperatives={cooperatives.data ?? []} memberName={memberName} />
+      ) : null}
+
+      {section !== "warnings" ? <section className="metric-grid clearing-metrics" aria-label="Сводка клиринга">
         <article className="metric"><Calculator size={18} /><span>Циклов</span><strong>{cycleData.length}</strong></article>
         <article className="metric"><ShieldCheck size={18} /><span>Политика</span><strong>{activePolicy ? `v${activePolicy.policy_version}` : "—"}</strong></article>
         <article className="metric"><ListTree size={18} /><span>Входов</span><strong>{selected?.collected_count ?? 0}</strong></article>
         <article className="metric"><Scale size={18} /><span>Зачтено</span><strong>{exact(clearedTotal)}</strong></article>
         <article className="metric"><UsersRound size={18} /><span>Участников</span><strong>{participantCount}</strong></article>
         <article className="metric"><Gavel size={18} /><span>Споров</span><strong>{disputeData.filter((item) => item.status === "OPEN").length}</strong></article>
-      </section>
+      </section> : null}
 
       {command.isError ? <p className="form-error clearing-error" role="alert">{errorText(command.error)}</p> : null}
 
@@ -366,12 +377,12 @@ function CyclesSection({
   busy: boolean;
   run: (action: () => Promise<unknown>) => void;
 }) {
-  const activePolicy = policies.find((item) => item.status === "ACTIVE") ?? null;
-  const proposedPolicies = policies.filter((item) => item.status === "PROPOSED");
+  const activePolicy = policies.find((item) => item.status === "ACTIVE" && item.algorithm_version === "1.1.0") ?? null;
+  const proposedPolicies = policies.filter((item) => item.status === "PROPOSED" && item.algorithm_version === "1.1.0");
   return (
     <>
       {canOperator ? <PolicyForm cooperativeId={cooperativeId} units={units} run={run} busy={busy} /> : null}
-      {canController && proposedPolicies.length ? <section className="action-band clearing-approvals"><div><strong>Политики на независимом контроле</strong><span>{proposedPolicies.length}</span></div>{proposedPolicies.map((policy) => <button type="button" key={policy.id} disabled={busy || policy.proposed_by_member_id === principal.member_id} onClick={() => run(() => approveClearingPolicy(policy))}><Check size={16} /><span>Утвердить v{policy.policy_version}</span></button>)}</section> : null}
+      {canController && proposedPolicies.length ? <section className="action-band clearing-approvals"><div><strong>Политики на независимом контроле</strong><span>{proposedPolicies.length}</span></div>{proposedPolicies.map((policy) => <button type="button" key={policy.id} disabled={busy || policy.proposed_by_member_id === principal.member_id} onClick={() => run(() => approveClearingPolicy(policy))}><Check size={16} /><span>Утвердить v{policy.policy_version} · {policy.maximum_per_obligation != null ? `до ${policy.maximum_per_obligation} на обязательство` : "без отдельного предела"}</span></button>)}</section> : null}
       {canOperator && activePolicy ? <CycleForm cooperativeId={cooperativeId} policy={activePolicy} run={run} busy={busy} /> : null}
       <section className="panel clearing-cycle-panel">
         <div className="panel-heading"><h2>Расчетные циклы</h2><span>{cycles.length}</span></div>
@@ -392,13 +403,14 @@ function CyclesSection({
 function PolicyForm({ cooperativeId, units, run, busy }: { cooperativeId: string; units: Awaited<ReturnType<typeof getUnits>>; run: (action: () => Promise<unknown>) => void; busy: boolean }) {
   const valuationUnits = units.filter((unit) => unit.dimension === "VALUATION" && unit.status === "ACTIVE");
   const [unitId, setUnitId] = useState(valuationUnits[0]?.id ?? "");
+  const [cap, setCap] = useState("");
   const [scale, setScale] = useState(valuationUnits[0]?.decimal_scale ?? 2);
   useEffect(() => { const first = valuationUnits[0]; if (!unitId && first) { setUnitId(first.id); setScale(first.decimal_scale); } }, [unitId, valuationUnits]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    run(() => proposeClearingPolicy({ cooperative_id: cooperativeId, valuation_unit_id: unitId, decimal_scale: scale, rounding_mode: "DOWN", minimum_operation: "0.01", max_iterations: 10000, max_cycle_length: 6, dispute_window_seconds: 86400, required_approvals: 1, liquidity_order: ["A", "B", "C", "D", "E", "UNASSESSED"] }));
+    run(() => proposeClearingPolicy({ cooperative_id: cooperativeId, valuation_unit_id: unitId, decimal_scale: scale, rounding_mode: "DOWN", ...(cap ? { maximum_per_obligation: cap } : {}), minimum_operation: "0.01", max_iterations: 10000, max_cycle_length: 6, dispute_window_seconds: 86400, required_approvals: 1, liquidity_order: ["A", "B", "C", "D", "E", "UNASSESSED"] }));
   };
-  return <section className="action-band clearing-command"><form onSubmit={submit}><label>Единица оценки<select value={unitId} onChange={(event) => { const value = event.target.value; setUnitId(value); setScale(valuationUnits.find((item) => item.id === value)?.decimal_scale ?? 2); }} required><option value="">Выберите</option>{valuationUnits.map((unit) => <option value={unit.id} key={unit.id}>{unit.name} ({unit.code})</option>)}</select></label><label>Точность<input type="number" min="0" max="12" value={scale} readOnly /></label><label>Окно возражений<strong>24 часа</strong></label><label>Алгоритм<strong>LOCAL_NETTING 1.0.0</strong></label><button className="primary-button" type="submit" disabled={busy || !unitId}><ShieldCheck size={17} /><span>Предложить политику</span></button></form></section>;
+  return <section className="action-band clearing-command"><form onSubmit={submit}><label>Единица оценки<select value={unitId} onChange={(event) => { const value = event.target.value; setUnitId(value); setScale(valuationUnits.find((item) => item.id === value)?.decimal_scale ?? 2); }} required><option value="">Выберите</option>{valuationUnits.map((unit) => <option value={unit.id} key={unit.id}>{unit.name} ({unit.code})</option>)}</select></label><label>Точность<input type="number" min="0" max="12" value={scale} readOnly /></label><label>Предел на обязательство за цикл<input value={cap} inputMode="decimal" placeholder="Без отдельного предела" onChange={(event) => setCap(event.target.value)} /></label><label>Окно возражений<strong>24 часа</strong></label><label>Алгоритм<strong>LOCAL_NETTING 1.1.0</strong></label><button className="primary-button" type="submit" disabled={busy || !unitId}><ShieldCheck size={17} /><span>Предложить политику</span></button></form></section>;
 }
 
 function CycleForm({ cooperativeId, policy, run, busy }: { cooperativeId: string; policy: Awaited<ReturnType<typeof getClearingPolicies>>[number]; run: (action: () => Promise<unknown>) => void; busy: boolean }) {

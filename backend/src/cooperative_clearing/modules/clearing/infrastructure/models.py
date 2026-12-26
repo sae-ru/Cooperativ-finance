@@ -28,7 +28,9 @@ class ClearingPolicy(Base):
     __table_args__ = (
         CheckConstraint("policy_version >= 1 AND version >= 1", name="versions_positive"),
         CheckConstraint("algorithm_id = 'LOCAL_NETTING'", name="algorithm_allowed"),
-        CheckConstraint("algorithm_version = '1.0.0'", name="algorithm_version_allowed"),
+        CheckConstraint(
+            "algorithm_version IN ('1.0.0', '1.1.0')", name="algorithm_version_allowed"
+        ),
         CheckConstraint("decimal_scale BETWEEN 0 AND 12", name="decimal_scale_allowed"),
         CheckConstraint("rounding_mode IN ('DOWN','HALF_EVEN')", name="rounding_allowed"),
         CheckConstraint("minimum_operation >= 0", name="minimum_nonnegative"),
@@ -74,6 +76,12 @@ class ClearingPolicy(Base):
     required_approvals: Mapped[int] = mapped_column(Integer, nullable=False)
     liquidity_order: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     terms_payload: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+
+    @property
+    def maximum_per_obligation(self) -> Decimal | None:
+        value = (self.terms_payload or {}).get("maximum_per_obligation")
+        return Decimal(str(value)) if value is not None else None
+
     terms_hash: Mapped[str] = mapped_column(String(71), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     proposed_by_user_id: Mapped[UUID] = mapped_column(
@@ -225,11 +233,19 @@ class ClearingEntry(Base):
     __tablename__ = "clearing_entries"
     __table_args__ = (
         CheckConstraint(
-            "amount_before > 0 AND cleared_amount >= 0 AND amount_after >= 0 "
+            "(amount_before > 0 OR (amount_before = 0 AND inclusion_status = 'EXCLUDED')) "
+            "AND cleared_amount >= 0 AND amount_after >= 0 "
             "AND cleared_amount <= amount_before AND amount_after = amount_before - cleared_amount",
             name="amounts_bounded",
         ),
         CheckConstraint("obligation_version >= 1", name="obligation_version_positive"),
+        CheckConstraint(
+            "jsonb_typeof(allocations) = 'array' AND "
+            "((cleared_amount = 0 AND jsonb_array_length(allocations) = 0) OR "
+            "(inclusion_status = 'INCLUDED' AND cleared_amount > 0 "
+            "AND jsonb_array_length(allocations) > 0))",
+            name="allocation_evidence",
+        ),
         CheckConstraint(
             "inclusion_status IN ('INCLUDED','EXCLUDED')", name="inclusion_status_allowed"
         ),
@@ -274,6 +290,13 @@ class ClearingPosition(Base):
             "incoming_before >= 0 AND outgoing_before >= 0 AND incoming_cleared >= 0 "
             "AND outgoing_cleared >= 0 AND incoming_after >= 0 AND outgoing_after >= 0",
             name="amounts_nonnegative",
+        ),
+        CheckConstraint(
+            "incoming_cleared = outgoing_cleared AND net_before = net_after "
+            "AND incoming_after = incoming_before - incoming_cleared "
+            "AND outgoing_after = outgoing_before - outgoing_cleared "
+            "AND net_before = incoming_before - outgoing_before",
+            name="conserved",
         ),
         UniqueConstraint("cycle_id", "member_id", "unit_id", name="uq_clearing_position"),
         {"schema": "exchange"},

@@ -16,6 +16,7 @@ from cooperative_clearing.modules.identity.domain.types import Principal, RoleCo
 from cooperative_clearing.modules.identity.infrastructure.models import RoleAssignment
 from cooperative_clearing.modules.journal.application.service import verify_journal
 from cooperative_clearing.modules.node.infrastructure.models import NodeProfile
+from cooperative_clearing.modules.risk.application.exposure import active_reservations
 from cooperative_clearing.modules.risk.application.service import RiskService
 from cooperative_clearing.modules.risk.domain.types import (
     CommitmentType,
@@ -219,6 +220,7 @@ async def test_bounded_risk_flow_is_personal_serialized_and_auditable() -> None:
         async with database.session() as session:
             commitment = await session.get(ExposureCommitment, proposed_commitment.object_id)
             assert commitment is not None
+            assert await active_reservations(session, [commitment.account_id]) == {}
             terms_hash = commitment.terms_hash
         async with database.session() as session:
             accepted_commitment = await service.accept_commitment(

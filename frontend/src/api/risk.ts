@@ -2,6 +2,15 @@ import type { components } from "./schema";
 import { commandHeaders, request } from "./admin";
 
 export type RiskPolicy = components["schemas"]["PolicyResponse"];
+export type LiquidityReport = components["schemas"]["LiquidityReport"];
+export type LiquidityInput = components["schemas"]["LiquidityRequest"];
+
+export function getLiquidity(policyId: string, scenario?: { days: number; weight: number; budget: string }) {
+  const query = scenario ? "?horizon_days=" + scenario.days + "&weight_bps=" + scenario.weight
+    + (scenario.budget ? "&common_budget=" + encodeURIComponent(scenario.budget) : "") : "";
+  return request<LiquidityReport>("/api/v1/risk/policies/" + policyId + "/liquidity" + query,
+    { cache: "no-store" });
+}
 export type ShareAccount = components["schemas"]["AccountResponse"];
 export type ShareContribution = components["schemas"]["ContributionResponse"];
 export type RelatedLink = components["schemas"]["RelatedLinkResponse"];
@@ -40,6 +49,8 @@ export const previewExposure = (payload: {
 });
 
 export const proposeRiskPolicy = (payload: {
+  liquidity?: LiquidityInput;
+  trade_limits?: { debt: string; receivables: string; related_debt: string; related_receivables: string };
   cooperative_id: string;
   denomination: string;
   max_member_exposure: string;
@@ -244,3 +255,43 @@ export const voidCompensation = (
     expected_version: transfer.version,
   }),
 });
+
+export type ReserveReport = components["schemas"]["ReserveReport"];
+export type ReserveScenario = {
+  waves: number;
+  refill: string;
+  freeze?: number;
+  relapse?: number;
+  pause_credit?: boolean;
+  cashless?: boolean;
+};
+export type ReserveProposal = components["schemas"]["ReserveProposal"];
+export type ReserveDecision = components["schemas"]["ReserveDecision"];
+
+const reservePath = (policy: string) => "/api/v1/risk/policies/" + policy + "/reserve";
+export function getReserve(policyId: string, stops: string[], path?: ReserveScenario) {
+  const query = new URLSearchParams();
+  for (const id of stops) query.append("stop", id);
+  if (path && stops.length) {
+    query.set("waves", String(path.waves));
+    query.set("refill", path.refill);
+    if (path.freeze) {
+      query.set("freeze", String(path.freeze));
+      if (path.relapse) query.set("relapse", String(path.relapse));
+      if (path.pause_credit) query.set("pause_credit", "true");
+      if (path.cashless) query.set("cashless", "true");
+    }
+  }
+  return request<ReserveReport>(reservePath(policyId) + (stops.length ? "?" + query : ""),
+    { cache: "no-store" });
+}
+
+export const proposeReserve = (policyId: string, payload: ReserveProposal) =>
+  request<CommandResult>(reservePath(policyId) + "/proposals", {
+    method: "POST", headers: commandHeaders(), body: JSON.stringify(payload),
+  });
+
+export const decideReserve = (policyId: string, id: string, payload: ReserveDecision) =>
+  request<CommandResult>(reservePath(policyId) + "/" + id + "/decision", {
+    method: "POST", headers: commandHeaders(), body: JSON.stringify(payload),
+  });

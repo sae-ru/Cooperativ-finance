@@ -11,6 +11,8 @@ import {
   getCompensations,
   getExposureCommitments,
   getLiabilityCases,
+  getLiquidity,
+  getReserve, proposeReserve, decideReserve, type ReserveReport,
   getRelatedLinks,
   getRiskPolicies,
   getShareAccounts,
@@ -27,6 +29,7 @@ import {
   type ShareAccount,
 } from "./api/risk";
 import RiskView from "./RiskView";
+import i18n from "./i18n";
 
 vi.mock("./api/admin", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api/admin")>();
@@ -47,6 +50,8 @@ vi.mock("./api/risk", async (importOriginal) => {
   return {
     ...actual,
     getRiskPolicies: vi.fn(),
+    getLiquidity: vi.fn(),
+    getReserve: vi.fn(), proposeReserve: vi.fn(), decideReserve: vi.fn(),
     getShareAccounts: vi.fn(),
     getShareContributions: vi.fn(),
     getRelatedLinks: vi.fn(),
@@ -225,6 +230,8 @@ function renderView(principal: Principal) {
 
 describe("RiskView operational commands", () => {
   beforeEach(async () => {
+    vi.clearAllMocks();
+    await i18n.changeLanguage("ru");
     const admin = await import("./api/admin");
     const inventory = await import("./api/inventory");
     const trust = await import("./api/trust");
@@ -264,6 +271,223 @@ describe("RiskView operational commands", () => {
     vi.mocked(assessLiabilityCase).mockResolvedValue(commandResult);
   });
 
+  const statement: ReserveReport = {
+    policy_id: policy.id, unit:"SHARE", scale:2, as_of:"2030-01-02T12:00:00Z", horizon_days:14,
+    rules:{target:"50",protected_floor:"10",member_cap:"25",group_cap:"30",horizon_days:14},
+    contributed:"30", paid:"0",balance:"30",held:"0",available:"20", missing:"20",
+    contributions:{[ownerId]:"30"}, suggested:{[operatorId]:"20"}, members:[ownerId,operatorId,reviewerId],
+    holds:[],entries:[],disputed_or_pending:"0",unconfirmed:"0",snapshot_hash:"sha256:"+"a".repeat(64),
+    trial:{stopped:[],direct:"40",secondary_unfunded:"30",secondary_paid:"30",secondary_before:"30",
+      secondary_after:"10",affected_before:1,affected_after:1,need:"30",allocated:"20",excluded_need:"0",cap_shortfall:"0",budget_shortfall:"10",
+      grants:[{member_id:ownerId,group_id:ownerId,gap:"30",covered:"0",amount:"20",reason:"BUDGET",sources:{invoice:"20"}}]},
+  };
+
+  it("keeps adaptive rules optional and submits the exact approved bounds for review", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getReserve).mockResolvedValue(statement);
+    vi.mocked(proposeReserve).mockResolvedValue(commandResult);
+    renderView(scopedPrincipal("COOPERATIVE_ADMIN"));
+    await user.click(await screen.findByRole("button", { name: "Общий резерв" }));
+    await user.click(await screen.findByText("Правила резерва"));
+    const form = within(screen.getByRole("form", { name: "Предложить правила" }));
+    expect(form.queryByLabelText("Максимальная цель")).not.toBeInTheDocument();
+    await user.click(form.getByLabelText("Адаптировать цель и лимиты выплат"));
+    await user.type(form.getByLabelText("Запас на будущие волны"), "2");
+    await user.type(form.getByLabelText("Максимальная цель"), "155,20");
+    await user.type(form.getByLabelText("Максимум на участника"), "35,10");
+    await user.type(form.getByLabelText("Максимум на группу"), "70");
+    await user.upload(form.getByLabelText("Подтверждающий документ"),
+      new File(["rules"], "rules.txt", { type: "text/plain" }));
+    fireEvent.submit(form.getByRole("button").closest("form")!);
+    await waitFor(() => expect(proposeReserve).toHaveBeenCalledWith(policy.id, {
+      operation: "RULES", evidence_id: evidenceId, rules: {
+        ...statement.rules,
+        adaptive: { future_waves: 2, target_ceiling: "155.20", member_ceiling: "35.10", group_ceiling: "70" },
+      },
+    }));
+    expect(decideReserve).not.toHaveBeenCalled();
+  });
+
+  it("checks refill precision and keeps repeated crises read-only until the scenario is cleared", async () => {
+    const user = userEvent.setup();
+    const wave = { opening: "30", inflow: "0", settled_holds: "0", paid: "20", extra: "0",
+      closing: "10", direct: "40", secondary_before: "30", secondary_after: "10", member_cap: "25", group_cap: "30" };
+    vi.mocked(getReserve).mockImplementation(async (_, stops, path) => path ? {
+      ...statement, snapshot_hash: null, trial: { ...statement.trial, stopped: stops },
+      sequence: { waves: [wave,
+        { ...wave, opening: "10", inflow: "10.25", paid: "5", closing: "15.25", secondary_after: "25" },
+        { ...wave, opening: "15.25", inflow: "10.25", paid: "0", closing: "25.5", secondary_after: "30" }],
+        refill: path.refill, restoration_target: "50", restoration_gap: "24.5", periods_to_restore: "3" },
+    } : statement);
+    renderView(scopedPrincipal("COOPERATIVE_ADMIN"));
+    await user.click(await screen.findByRole("button", { name: "Общий резерв" }));
+    await user.click(await screen.findByText(/Выбрать плательщиков/));
+    await user.click(screen.getByRole("checkbox", { name: /Владелец/ }));
+    await user.selectOptions(screen.getByLabelText("Число кризисов подряд"), "3");
+    const refill = screen.getByLabelText("Пополнение между волнами");
+    await user.type(refill, ".001");
+    const simulate = screen.getByRole("button", { name: "Смоделировать дефолт" });
+    expect(simulate).toBeDisabled();
+    await user.clear(refill);
+    await user.type(refill, "10,25");
+    await user.click(simulate);
+    const table = await screen.findByRole("table", { name: "Остаток фонда по волнам" });
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(screen.getByText(/После волны 1 свободных средств/)).toBeInTheDocument();
+    expect(getReserve).toHaveBeenLastCalledWith(policy.id, [ownerId], { waves: 3, refill: "10.25" });
+    expect(screen.getByText(/Периодов до восстановления — 3/)).toBeInTheDocument();
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Число кризисов подряд"), "2");
+    expect(screen.getByText(/результаты предыдущего запуска/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Вернуться к текущим задержкам" }));
+    expect(await screen.findByRole("button", { name: "Предложить распределение" })).toBeEnabled();
+    expect(screen.getByLabelText("Число кризисов подряд")).toHaveValue("1");
+    expect(proposeReserve).not.toHaveBeenCalled();
+    expect(decideReserve).not.toHaveBeenCalled();
+  });
+
+  it("separates current arrears from a read-only relapse during fund recovery", async () => {
+    const user = userEvent.setup();
+    const arrears = { total:"18", over_horizon:"3", count:2,
+      members:[{member_id:ownerId, oldest_days:20, amount:"18", over_horizon:"3", count:2}] };
+    const step = { shock:true, during_recovery:false, opening:"30", inflow:"0", settled_holds:"0",
+      paid:"10", closing:"20", opening_cash:"30", closing_cash:"40", opening_arrears:"18",
+      new_due:"50", deferred:"0", old_paid:"0", new_paid:"20", old_unpaid:"18", new_unpaid:"30",
+      arrears:"48", before_support:"58", debtors:1, persistent_debtors:1, oldest_days:35 };
+    vi.mocked(getReserve).mockImplementation(async (_, stops, path) => path?.freeze ? {
+      ...statement, arrears, snapshot_hash:null, trial:{...statement.trial, stopped:stops},
+      distress: { periods:[step, step, {...step,shock:false}, {...step,during_recovery:true}, step],
+        final_arrears:{...arrears, total:"48"}, longest_streak:5, relapse_during_recovery:true,
+        restoration_target:"50", restoration_gap:"30", periods_to_restore:"3", refill:"10" },
+    } : {...statement, arrears});
+    renderView(scopedPrincipal("COOPERATIVE_ADMIN"));
+    await user.click(await screen.findByRole("button",{name:"Общий резерв"}));
+    expect(await screen.findByText("Текущая просрочка")).toBeInTheDocument();
+    await user.click(screen.getByText(/Выбрать плательщиков/));
+    await user.click(screen.getByRole("checkbox",{name:/Владелец/}));
+    await user.click(screen.getByLabelText("Переносить долги и личные остатки"));
+    expect(screen.getByLabelText("Периодов в расчёте")).toHaveValue("5");
+    await user.selectOptions(screen.getByLabelText("Длительность остановки"), "3");
+    expect(screen.getByLabelText("Повторный кризис")).toHaveValue("0");
+    await user.selectOptions(screen.getByLabelText("Длительность остановки"), "2");
+    await user.selectOptions(screen.getByLabelText("Повторный кризис"), "4");
+    await user.click(screen.getByLabelText(/Приостановить новые отсрочки/));
+    await user.click(screen.getByLabelText(/Нулевой начальный запас/));
+    const refill = screen.getByLabelText("Пополнение между волнами");
+    await user.clear(refill);
+    await user.type(refill, "10");
+    await user.click(screen.getByRole("button",{name:"Смоделировать дефолт"}));
+    const table = await screen.findByRole("table",{name:"Долг по периодам"});
+    expect(within(table).getAllByRole("row")).toHaveLength(6);
+    expect(screen.getByText(/Повторный кризис пришёлся на восстановление/)).toBeInTheDocument();
+    expect(getReserve).toHaveBeenLastCalledWith(policy.id,[ownerId],
+      {waves:5, refill:"10", freeze:2, relapse:4, pause_credit:true, cashless:true});
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    expect(proposeReserve).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button",{name:"Вернуться к текущим задержкам"}));
+    expect(await screen.findByLabelText("Число кризисов подряд")).toHaveValue("1");
+  });
+
+  it("simulates linked defaults without a writable allocation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getReserve).mockImplementation(async (_,stops) => stops.length
+      ? {...statement,snapshot_hash:null,trial:{...statement.trial,stopped:[ownerId,reviewerId]}}
+      : statement);
+    renderView(scopedPrincipal("COOPERATIVE_ADMIN"));
+    await user.click(await screen.findByRole("button",{name:"Общий резерв"}));
+    expect(await screen.findByText("Не хватает свободных средств")).toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"Предложить распределение"})).toBeInTheDocument();
+    await user.click(screen.getByText(/Выбрать плательщиков/));
+    await user.click(screen.getByRole("checkbox",{name:/Владелец/}));
+    await user.click(screen.getByRole("button",{name:"Смоделировать дефолт"}));
+    expect(await screen.findByText(/Остановлены платежи группы.*Проверяющий/)).toBeInTheDocument();
+    expect(getReserve).toHaveBeenLastCalledWith(policy.id,[ownerId]);
+    expect(screen.queryByRole("button",{name:"Предложить распределение"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    expect(proposeReserve).not.toHaveBeenCalled();
+    expect(decideReserve).not.toHaveBeenCalled();
+  });
+
+  it("submits a verified voluntary receipt in exact units", async () => {
+    const user = userEvent.setup();
+    const inventory = await import("./api/inventory");
+    vi.mocked(getReserve).mockResolvedValue(statement);
+    vi.mocked(proposeReserve).mockResolvedValue(commandResult);
+    renderView(scopedPrincipal("COOPERATIVE_ADMIN"));
+    await user.click(await screen.findByRole("button",{name:"Общий резерв"}));
+    const form = within(await screen.findByRole("form",{name:"Передать взнос на проверку"}));
+    await user.selectOptions(form.getByRole("combobox"),ownerId);
+    await user.type(form.getByLabelText("Сумма взноса"),"12,34");
+    await user.type(form.getByLabelText(/Уникальный номер/),"REF-101");
+    const file = new File(["receipt"], "receipt.txt", {type:"text/plain"});
+    await user.upload(form.getByLabelText("Подтверждающий документ"),file);
+    const el = form.getByRole("button").closest("form")!;
+    // jsdom's validity check ignores the FileList installed by user-event.
+    expect((form.getByLabelText("Подтверждающий документ") as HTMLInputElement).files).toHaveLength(1);
+    expect(form.getByRole("button")).toBeEnabled();
+    fireEvent.submit(el);
+    await waitFor(() => expect(proposeReserve).toHaveBeenCalledWith(policy.id,{
+      operation:"FUND",evidence_id:evidenceId,member_id:ownerId,amount:"12.34",reference:"REF-101",
+    }));
+    expect(inventory.uploadEvidence).toHaveBeenCalledWith(cooperativeId,file,"RISK_RESERVE");
+  });
+
+  it("lets an independent risk manager reject a stale allocation only", async () => {
+    const user = userEvent.setup();
+    const proposal_hash = "sha256:"+"e".repeat(64);
+    vi.mocked(getReserve).mockResolvedValue({...statement,entries:[{
+      id:"reserve-1",proposed_at:statement.as_of, proposer_id:operatorId,
+      proposal_hash,evidence_id:evidenceId,proof_hash:"proof",status:"PENDING",
+      terms:{operation:"ALLOCATE",policy_id:policy.id,policy_hash:policy.terms_hash,rule_id:"rules",
+        amount:"22",snapshot_hash:"old",grants:statement.trial.grants},
+    }]});
+    vi.mocked(decideReserve).mockResolvedValue(commandResult);
+    renderView(scopedPrincipal("RISK_ADMIN",reviewerId));
+    await user.click(await screen.findByRole("button",{name:"Общий резерв"}));
+    const form = within(await screen.findByRole("form",{name:"Записать решение"}));
+    expect(form.queryByRole("option",{name:"Подтвердить"})).not.toBeInTheDocument();
+    await user.selectOptions(form.getByRole("combobox"),"reject");
+    await user.upload(form.getByLabelText("Подтверждающий документ"),
+      new File(["review"], "decision.txt", {type:"text/plain"}));
+    const el = form.getByRole("button").closest("form")!;
+    // jsdom's validity check ignores the FileList installed by user-event.
+    expect((form.getByLabelText("Подтверждающий документ") as HTMLInputElement).files).toHaveLength(1);
+    expect(form.getByRole("button")).toBeEnabled();
+    fireEvent.submit(el);
+    await waitFor(() => expect(decideReserve).toHaveBeenCalledWith(policy.id,"reserve-1",{
+      evidence_id:evidenceId,proposal_hash,approve:false,
+    }));
+  });
+
+  it("shows simulated liquidity and never changes policy from a stress calculation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getRiskPolicies).mockResolvedValue([{...policy, terms_payload: {trade_limits: {debt:"100"}}}]);
+    vi.mocked(getLiquidity).mockResolvedValue({
+      policy_id: policy.id, as_of: "2030-01-02T12:00:00Z", valid_until: null,
+      horizon_days: 14, weight_bps: 2500, unit: "SHARE", scale: 2, held:"0",unconfirmed:"0",
+      members:[{member_id:ownerId,gross:"97",due:"80",delayed:"0",opening:"60",stressed:"80",required:"97",
+        budget:"100",deduction:"7",impact:"28",affected:2,ceiling:"93",available:"0",excess:"4",reason:"OVER_LIMIT"}],
+    });
+    renderView(scopedPrincipal("RISK_ADMIN"));
+    await user.click(await screen.findByRole("button", {name:"Ликвидность"}));
+    expect(await screen.findByText("Выше предела")).toBeInTheDocument();
+    expect(screen.getByText(/Пробный расчёт/)).toBeInTheDocument();
+    const funds = screen.getByLabelText("Средства на старте · Владелец");
+    await user.type(funds,"59,75");
+    expect(screen.getByText(/20,25 SHARE/)).toBeInTheDocument();
+    await user.type(funds,"1");
+    expect(funds).toHaveAttribute("aria-invalid", "true");
+    await user.click(screen.getByRole("button", { name:"Очистить суммы" }));
+    expect(funds).toHaveValue("");
+    const weight = screen.getByLabelText("Вес влияния, базисных пунктов");
+    await user.clear(weight);
+    await user.type(weight,"3300");
+    expect(screen.queryByText("Выше предела")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button",{name:"Пересчитать"}));
+    await waitFor(() => expect(getLiquidity).toHaveBeenLastCalledWith(policy.id,{days:14,weight:3300,budget:""}));
+    expect(proposeRiskPolicy).not.toHaveBeenCalled();
+  });
+
   it("proposes a policy with complete limits and evidence", async () => {
     const user = userEvent.setup();
     const inventory = await import("./api/inventory");
@@ -279,6 +503,17 @@ describe("RiskView operational commands", () => {
     await user.type(form.getByLabelText("Лимит группы"), "900");
     await user.clear(form.getByLabelText("Глубина поручительств"));
     await user.type(form.getByLabelText("Глубина поручительств"), "4");
+    await user.click(form.getByLabelText("Установить лимиты отсрочки"));
+    await user.type(form.getByLabelText("Долг покупателя"), "100");
+    await user.type(form.getByLabelText("Долг группы"), "125");
+    await user.type(form.getByLabelText("Требования поставщика"), "200");
+    await user.type(form.getByLabelText("Требования группы"), "250");
+    await user.click(form.getByLabelText("Учитывать ликвидность и влияние на сеть"));
+    expect(form.getByRole("button", {name:"Предложить"})).toBeDisabled();
+    await user.type(form.getByLabelText("Горизонт, дней"),"15");
+    await user.type(form.getByLabelText("Вес влияния, базисных пунктов"),"5000");
+    fireEvent.change(form.getByLabelText("Действует до, местное время"),{ target:{ value:"2099-01-01T12:00" } });
+    await user.type(form.getByLabelText("Бюджет Владелец · M-1"),"70,25");
     await user.type(form.getByLabelText("Решение органа"), "BOARD-22");
     const file = new File(["policy"], "policy.txt", { type: "text/plain" });
     await user.upload(form.getByLabelText("Основание"), file);
@@ -286,6 +521,8 @@ describe("RiskView operational commands", () => {
 
     await waitFor(() => expect(proposeRiskPolicy).toHaveBeenCalledWith(expect.objectContaining({
       cooperative_id: cooperativeId,
+      trade_limits: { debt: "100", related_debt: "125", receivables: "200", related_receivables: "250" },
+      liquidity: {horizon_days:15,weight_bps:5000,valid_until:new Date("2099-01-01T12:00").toISOString(),budgets:{[ownerId]:"70.25"}},
       max_member_exposure: "500",
       max_related_exposure: "900",
       max_guarantee_chain_depth: 4,
@@ -428,6 +665,7 @@ describe("RiskView operational commands", () => {
   });
 
   it("renders a stable API error instead of partial risk data", async () => {
+    await i18n.changeLanguage("en");
     vi.mocked(getRiskPolicies).mockRejectedValue(new AdminApiError("RISK_READ_DENIED", "request-7", 403));
     renderView(scopedPrincipal("RISK_ADMIN"));
     expect(await screen.findByText("You do not have permission to perform this action. Contact the cooperative administrator.")).toBeInTheDocument();

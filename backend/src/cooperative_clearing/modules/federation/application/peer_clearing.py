@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from cooperative_clearing.modules.federation.application.inter_node_clearing import (
     InterNodeClearingService,
     SignedArtifact,
+    _payload_datetime,
 )
 from cooperative_clearing.modules.federation.domain.peer_protocol import PeerOperation, PeerRequest
 from cooperative_clearing.modules.federation.domain.types import federation_error
@@ -115,6 +116,17 @@ async def handle_peer_clearing(
     if request.operation is PeerOperation.CLEARING_STATUS:
         return await _status_payload(session, cycle, settings.node_code)
     if request.operation is PeerOperation.CLEARING_COMMIT:
+        artifact = _artifact(request.payload, "certificate", "certificate_hash")
+        await _verify_inner_artifact(
+            session,
+            settings=settings,
+            artifact=artifact,
+            hash_field="certificate_hash",
+            expected_node_code=cycle.coordinator_node_code,
+        )
+        # A verified commit may arrive after expiry. Its issue time must fall
+        # inside every reservation. accept_certificate checks the complete set.
+        certified_at = _payload_datetime(artifact.payload, "certified_at")
         prepare_receipts = _artifact_list(
             request.payload,
             "prepare_receipts",
@@ -129,7 +141,7 @@ async def handle_peer_clearing(
                 hash_field="receipt_hash",
             )
             await service.accept_prepare_receipt(
-                session, cycle_id=cycle.id, artifact=prepare, actor=actor
+                session, cycle_id=cycle.id, artifact=prepare, actor=actor, certified_at=certified_at
             )
         approvals = _artifact_list(
             request.payload,
@@ -145,16 +157,12 @@ async def handle_peer_clearing(
                 hash_field="approval_hash",
             )
             await service.accept_approval(
-                session, cycle_id=cycle.id, artifact=approval, actor=actor
+                session,
+                cycle_id=cycle.id,
+                artifact=approval,
+                actor=actor,
+                certified_at=certified_at,
             )
-        artifact = _artifact(request.payload, "certificate", "certificate_hash")
-        await _verify_inner_artifact(
-            session,
-            settings=settings,
-            artifact=artifact,
-            hash_field="certificate_hash",
-            expected_node_code=cycle.coordinator_node_code,
-        )
         await service.accept_certificate(session, cycle_id=cycle.id, artifact=artifact, actor=actor)
         apply_receipt = await service.apply_local(session, cycle_id=cycle.id)
         return {"status": cycle.status, "apply_receipt": _apply_artifact(apply_receipt)}
@@ -162,7 +170,9 @@ async def handle_peer_clearing(
         expired = request.payload.get("expired", False)
         if not isinstance(expired, bool):
             raise federation_error("FEDERATED_ARTIFACT_INVALID", 422)
-        await service.release_local_prepare(session, cycle_id=cycle.id, expired=expired)
+        await service.release_local_prepare(
+            session, cycle_id=cycle.id, expired=expired, coordinator_decision=True
+        )
         return {"status": cycle.status}
     raise federation_error("PEER_OPERATION_UNSUPPORTED", 422)
 

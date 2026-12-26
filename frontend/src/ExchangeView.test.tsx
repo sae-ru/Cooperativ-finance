@@ -202,11 +202,7 @@ const commandResult = {
     accounts: [],
     account_missing: true,
   },
-  exchange_position: {
-    earned_settled: "0",
-    expected_incoming: "0",
-    expected_outgoing: "0",
-  },
+  exchange_positions: [],
   offers: [],
   purchases: [],
   sales: [],

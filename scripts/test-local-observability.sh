@@ -6,7 +6,7 @@ timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 project="${COOP_OBSERVABILITY_PROJECT:-coop-observability-${timestamp,,}}"
 port="${COOP_OBSERVABILITY_PORT:-18088}"
 destination="${COOP_OBSERVABILITY_EVIDENCE_ROOT:-$root_dir/evidence}/local-observability-$timestamp"
-expected_schema="0039_participant_address_events"
+expected_schema="0041_liquidity_plans"
 password_file="$root_dir/secrets/bootstrap_security_password"
 compose=(
   docker compose

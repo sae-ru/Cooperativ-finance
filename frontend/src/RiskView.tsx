@@ -70,10 +70,14 @@ import { userErrorMessage } from "./shared/api-error";
 import { formatLocalDateTime } from "./shared/date-time";
 import { decimalAdd, decimalSubtract, formatDecimal } from "./shared/decimal";
 import "./risk.css";
+import { ReservePanel } from "./ReservePanel";
+import { canSeeLiquidity, LiquidityPanel } from "./LiquidityPanel";
 
 type Section =
   | "overview"
   | "policies"
+  | "reserve"
+  | "liquidity"
   | "accounts"
   | "commitments"
   | "related"
@@ -103,7 +107,7 @@ const contourNames: Record<string, string> = {
 const commitmentNames: Record<string, string> = {
   DIRECT_OBLIGATION: "Прямое обязательство",
   GUARANTEE: "Поручительство",
-  CREDIT_LIMIT: "Кредитный лимит",
+  CREDIT_LIMIT: "Обеспечение кредитной линии",
   ROLE_BOND: "Ответственность роли",
 };
 
@@ -118,6 +122,22 @@ function errorText(error: unknown): string {
 function memberName(members: InventoryMember[], id: string | null): string {
   if (!id) return "—";
   return members.find((item) => item.member_id === id)?.display_name ?? id.slice(0, 8);
+}
+
+const tradeLabels = {
+  debt: "Долг покупателя",
+  related_debt: "Долг группы",
+  receivables: "Требования поставщика",
+  related_receivables: "Требования группы",
+};
+
+function PolicyLimits({ policy }: { policy: RiskPolicy }) {
+  const { t } = useTranslation();
+  const limits = policy.terms_payload?.trade_limits as Record<string, string> | undefined;
+  if (!limits) return <small>Новая отсрочка закрыта</small>;
+  return <div>{Object.entries(tradeLabels).map(([key, label]) =>
+    <small key={key}>{label} · {limits[key] != null ? exact(limits[key]) : "—"}</small>,
+  )}{policy.terms_payload.liquidity ? <strong>{t("liquidity.reviewPlan")}</strong> : null}</div>;
 }
 
 function exact(value: string): string {
@@ -170,6 +190,7 @@ export default function RiskView({ principal }: { principal: Principal }) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const [section, setSection] = useState<Section>("overview");
+  const [policyScope, setPolicyScope] = useState("");
   const policies = useQuery({ queryKey: ["risk", "policies"], queryFn: getRiskPolicies });
   const accounts = useQuery({ queryKey: ["risk", "accounts"], queryFn: getShareAccounts });
   const commitments = useQuery({
@@ -218,7 +239,13 @@ export default function RiskView({ principal }: { principal: Principal }) {
   const trustCaseData = trustCases.data ?? [];
   const memberData = members.data ?? [];
   const cooperativeId = cooperatives.data?.[0]?.id ?? "";
-  const activeReserved = commitmentData
+  const scopes = (cooperatives.data ?? []).filter(c => principal.roles.some(g =>
+    g.role === "COOPERATIVE_ADMIN" && (!g.cooperative_id || g.cooperative_id === c.id)));
+  const proposalScope = scopes.find(c => c.id === policyScope)?.id ?? scopes[0]?.id ?? "";
+  const mixedAccounts = new Set(accountData.map((item) =>
+    [item.cooperative_id, item.denomination, item.contour].join("/"),
+  )).size > 1;
+  const activeReserved = mixedAccounts ? null : commitmentData
     .filter((item) => item.status === "ACTIVE")
     .reduce(
       (sum, item) => decimalSubtract(
@@ -227,7 +254,7 @@ export default function RiskView({ principal }: { principal: Principal }) {
       ),
       "0",
     );
-  const availableShares = accountData.reduce((sum, item) => {
+  const availableShares = mixedAccounts ? null : accountData.reduce((sum, item) => {
     const reserved = commitmentData
       .filter((commitment) => commitment.account_id === item.id && commitment.status === "ACTIVE")
       .reduce(
@@ -256,6 +283,8 @@ export default function RiskView({ principal }: { principal: Principal }) {
     ["liability", "Ответственность", ShieldAlert],
     ["compensation", t("risk.compensation.tab"), HandCoins],
   ];
+  if (canSeeLiquidity(principal)) sections.splice(2, 0, ["liquidity", t("liquidity.tab"), Banknote],
+    ["reserve", t("reserve.tab"), Landmark]);
 
   return (
     <div className="view-stack risk-view">
@@ -281,8 +310,8 @@ export default function RiskView({ principal }: { principal: Principal }) {
 
       <section className="metric-grid risk-metrics" aria-label="Сводка риска">
         <article className="metric"><WalletCards size={19} /><span>Счетов</span><strong>{accountData.length}</strong></article>
-        <article className="metric"><Unlock size={19} /><span>Доступно</span><strong>{exact(availableShares)}</strong></article>
-        <article className="metric"><LockKeyhole size={19} /><span>Зарезервировано</span><strong>{exact(activeReserved)}</strong></article>
+        <article className="metric"><Unlock size={19} /><span>Доступно</span><strong>{availableShares === null ? "По счетам" : exact(availableShares)}</strong></article>
+        <article className="metric"><LockKeyhole size={19} /><span>Зарезервировано</span><strong>{activeReserved === null ? "По счетам" : exact(activeReserved)}</strong></article>
         <article className="metric"><UserCheck size={19} /><span>Ожидают принятия</span><strong>{commitmentData.filter((item) => item.status === "PROPOSED").length}</strong></article>
         <article className="metric"><GitBranch size={19} /><span>Связанные лица</span><strong>{relatedData.filter((item) => item.status === "ACTIVE").length}</strong></article>
         <article className="metric"><ShieldAlert size={19} /><span>Открытые случаи</span><strong>{liabilityData.filter((item) => item.status === "OPEN").length}</strong></article>
@@ -297,15 +326,26 @@ export default function RiskView({ principal }: { principal: Principal }) {
           members={memberData}
         />
       ) : null}
-      {section === "policies" ? (
+      {section === "reserve" && canSeeLiquidity(principal) && <ReservePanel
+        key={principal.user_id} principal={principal} policies={policyData} members={memberData}
+        cooperatives={cooperatives.data ?? []} />}
+      {section === "liquidity" && canSeeLiquidity(principal) && <LiquidityPanel
+        key={principal.user_id} principal={principal} policies={policyData} members={memberData}
+        cooperatives={cooperatives.data ?? []} />}
+      {section === "policies" ? <>
+        {scopes.length > 1 && <label>{t("liquidity.coop")}
+          <select value={proposalScope} onChange={e => setPolicyScope(e.target.value)}>
+            {scopes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>}
         <PolicyPanel
+          key={proposalScope}
           principal={principal}
-          cooperativeId={cooperativeId}
+          cooperativeId={proposalScope}
           policies={policyData}
           members={memberData}
           onDone={refresh}
         />
-      ) : null}
+      </> : null}
       {section === "accounts" ? (
         <AccountPanel
           principal={principal}
@@ -423,9 +463,19 @@ function PolicyPanel({
   members: InventoryMember[];
   onDone: () => Promise<unknown>;
 }) {
-  const canPropose = hasRole(principal, "COOPERATIVE_ADMIN");
+  const { t } = useTranslation();
+  const canPropose = !!cooperativeId && hasRole(principal, "COOPERATIVE_ADMIN");
   const canApprove = hasRole(principal, "RISK_ADMIN", "AUDITOR");
   const [denomination, setDenomination] = useState("SHARE");
+  const [tradeEnabled, setTradeEnabled] = useState(false);
+  const [dynamic, setDynamic] = useState(false);
+  const [days, setDays] = useState("");
+  const [weight, setWeight] = useState("");
+  const [until, setUntil] = useState("");
+  const [budgets, setBudgets] = useState<Record<string, string>>({});
+  const localMembers = members.filter(m => m.cooperative_id === cooperativeId);
+  const assigned = localMembers.filter(m => budgets[m.member_id]?.trim());
+  const [limits, setLimits] = useState({ debt: "", related_debt: "", receivables: "", related_receivables: "" });
   const [memberLimit, setMemberLimit] = useState("1000");
   const [relatedLimit, setRelatedLimit] = useState("2000");
   const [depth, setDepth] = useState("3");
@@ -441,6 +491,11 @@ function PolicyPanel({
       return proposeRiskPolicy({
         cooperative_id: cooperativeId,
         denomination,
+        ...(tradeEnabled ? { trade_limits: limits } : {}),
+        ...(tradeEnabled && dynamic ? { liquidity: {
+          horizon_days: Number(days), weight_bps: Number(weight), valid_until: new Date(until).toISOString(),
+          budgets: Object.fromEntries(assigned.map(m => [m.member_id, budgets[m.member_id]!.replace(",", ".")])),
+        }} : {}),
         max_member_exposure: memberLimit,
         max_related_exposure: relatedLimit,
         max_guarantee_chain_depth: Number(depth),
@@ -453,6 +508,8 @@ function PolicyPanel({
     onSuccess: async () => {
       setReference("");
       setFile(null);
+      setDynamic(false);
+      setBudgets({});
       await onDone();
     },
   });
@@ -473,15 +530,42 @@ function PolicyPanel({
       {canPropose ? <section className="panel risk-command">
         <div className="panel-heading"><h2>Новая политика лимитов</h2><span>двойной контроль</span></div>
         <form className="risk-form policy-form" onSubmit={(event) => { event.preventDefault(); propose.mutate(); }}>
-          <label>Единица пая<input value={denomination} pattern="[A-Za-z0-9._-]+" onChange={(event) => setDenomination(event.target.value)} required /></label>
+          <label>Код единицы<input value={denomination} pattern="[A-Za-z0-9._-]+" onChange={(event) => { setDenomination(event.target.value); setBudgets({}); }} required /></label>
           <label>Лимит участника<input inputMode="decimal" value={memberLimit} onChange={(event) => setMemberLimit(event.target.value)} required /></label>
           <label>Лимит группы<input inputMode="decimal" value={relatedLimit} onChange={(event) => setRelatedLimit(event.target.value)} required /></label>
+          <label className="span-two"><input type="checkbox" checked={tradeEnabled} onChange={(event) => setTradeEnabled(event.target.checked)} />Установить лимиты отсрочки</label>
+          {tradeEnabled ? (Object.keys(tradeLabels) as Array<keyof typeof tradeLabels>).map((key) =>
+            <label key={key}>{tradeLabels[key]}<input inputMode="decimal" required value={limits[key]}
+              onChange={(event) => setLimits({ ...limits, [key]: event.target.value })} /></label>
+          ) : <small className="span-two">Без этих лимитов новые сделки с отсрочкой в данной единице недоступны.</small>}
+          {tradeEnabled && <label className="span-two"><input type="checkbox" checked={dynamic}
+            onChange={e => setDynamic(e.target.checked)} />{t("liquidity.enable")}</label>}
+          {policies.some(p => p.status === "ACTIVE" && p.cooperative_id === cooperativeId &&
+            p.denomination === denomination.toUpperCase() && p.terms_payload?.liquidity) && (!tradeEnabled || !dynamic) &&
+            <p className="form-error span-two">{t("liquidity.replace")}</p>}
+          {tradeEnabled && dynamic && <fieldset className="liquidity-draft">
+            <legend>{t("liquidity.title")} · {denomination}</legend>
+            <p>{t("liquidity.instructions")}</p>
+            <div className="liquidity-fields">
+              <label>{t("liquidity.days")}<input type="number" min={1} max={90} required value={days} onChange={e => setDays(e.target.value)} /></label>
+              <label>{t("liquidity.weight")}<input type="number" min={1} max={10000} required value={weight} onChange={e => setWeight(e.target.value)} /></label>
+              <label>{t("liquidity.until")}<input type="datetime-local" required value={until} onChange={e => setUntil(e.target.value)} /></label>
+            </div>
+            <p>{t("liquidity.count", { count: assigned.length, total: localMembers.length })}</p>
+            <div className="liquidity-fields liquidity-budgets">
+              {localMembers.map(m => <label key={m.member_id}>{m.display_name} · {m.member_number}
+                <input aria-label={t("liquidity.forMember", { name: m.display_name, number: m.member_number })}
+                  value={budgets[m.member_id] ?? ""} inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?"
+                  onChange={e => setBudgets({ ...budgets, [m.member_id]: e.target.value })} />
+              </label>)}
+            </div>
+          </fieldset>}
           <label>Глубина поручительств<input type="number" min={1} max={20} value={depth} onChange={(event) => setDepth(event.target.value)} required /></label>
           <label className="span-two">Защищенная часть<input value={protectedRule} onChange={(event) => setProtectedRule(event.target.value)} required /></label>
           <label className="span-two">Связанные лица<input value={relatedRule} onChange={(event) => setRelatedRule(event.target.value)} required /></label>
           <label>Решение органа<input value={reference} onChange={(event) => setReference(event.target.value)} required /></label>
           <EvidenceInput file={file} onChange={setFile} />
-          <button className="primary-button" disabled={propose.isPending}><Plus size={16} />Предложить</button>
+          <button className="primary-button" disabled={propose.isPending || (tradeEnabled && dynamic && !assigned.length)}><Plus size={16} />Предложить</button>
         </form>
         {propose.isError ? <ErrorLine error={propose.error} /> : null}
       </section> : null}
@@ -489,10 +573,10 @@ function PolicyPanel({
         <div className="panel-heading"><h2>Политики</h2><span>{policies.length}</span></div>
         <div className="table-wrap">
           <table className="risk-table">
-            <thead><tr><th>Версия</th><th>Лимит участника</th><th>Лимит группы</th><th>Цепочка</th><th>Инициатор</th><th>Статус</th><th>Решение</th></tr></thead>
+            <thead><tr><th>Версия</th><th>Лимит участника</th><th>Лимит группы</th><th>Отсрочка</th><th>Цепочка</th><th>Инициатор</th><th>Статус</th><th>Решение</th></tr></thead>
             <tbody>{policies.map((policy) => {
               const independent = principal.member_id !== policy.proposed_by_member_id;
-              return <tr key={policy.id}><td><strong>{policy.denomination} · v{policy.policy_version}</strong><small>{policy.terms_hash.slice(0, 22)}</small></td><td>{exact(policy.max_member_exposure)}</td><td>{exact(policy.max_related_exposure)}</td><td>{policy.max_guarantee_chain_depth}</td><td>{memberName(members, policy.proposed_by_member_id)}</td><td><Status value={policy.status} /></td><td>{canApprove && policy.status === "PROPOSED" && independent ? <div className="inline-decision"><input aria-label="Основание утверждения" type="file" accept={evidenceAccept} onChange={(event) => setApprovalFiles((current) => ({ ...current, [policy.id]: event.target.files?.[0] ?? null }))} /><button className="compact-command" disabled={!approvalFiles[policy.id] || approve.isPending} onClick={() => approve.mutate(policy)}><Check size={14} />Утвердить</button></div> : <span className="muted-value">{policy.approved_at ? formatLocalDateTime(policy.approved_at) : "—"}</span>}</td></tr>;
+              return <tr key={policy.id}><td><strong>{policy.denomination} · v{policy.policy_version}</strong><small>{policy.terms_hash.slice(0, 22)}</small></td><td>{exact(policy.max_member_exposure)}</td><td>{exact(policy.max_related_exposure)}</td><td><PolicyLimits policy={policy} /></td><td>{policy.max_guarantee_chain_depth}</td><td>{memberName(members, policy.proposed_by_member_id)}</td><td><Status value={policy.status} /></td><td>{canApprove && policy.status === "PROPOSED" && independent ? <div className="inline-decision"><input aria-label="Основание утверждения" type="file" accept={evidenceAccept} onChange={(event) => setApprovalFiles((current) => ({ ...current, [policy.id]: event.target.files?.[0] ?? null }))} /><button className="compact-command" disabled={!approvalFiles[policy.id] || approve.isPending} onClick={() => approve.mutate(policy)}><Check size={14} />Утвердить</button></div> : <span className="muted-value">{policy.approved_at ? formatLocalDateTime(policy.approved_at) : "—"}</span>}</td></tr>;
             })}</tbody>
           </table>
         </div>
@@ -692,7 +776,7 @@ function CommitmentPanel({
   });
   const types = account?.contour === "ROLE"
     ? [["ROLE_BOND", "Ответственность роли"]]
-    : [["DIRECT_OBLIGATION", "Прямое обязательство"], ["GUARANTEE", "Поручительство"], ["CREDIT_LIMIT", "Кредитный лимит"]];
+    : [["DIRECT_OBLIGATION", "Прямое обязательство"], ["GUARANTEE", "Поручительство"], ["CREDIT_LIMIT", "Обеспечение кредитной линии"]];
   return (
     <>
       {canOperate ? <section className="panel risk-command">
@@ -722,9 +806,11 @@ function CommitmentPanel({
       </section> : null}
       <section className="panel">
         <div className="panel-heading"><h2>Резервы и поручительства</h2><span>{commitments.length}</span></div>
-        <div className="table-wrap"><table className="risk-table commitment-table"><thead><tr><th>Владелец</th><th>Тип и риск</th><th>Резерв</th><th>Ущерб</th><th>Срок</th><th>Условия</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{commitments.map((item) => {
+        <div className="table-wrap"><table className="risk-table commitment-table"><thead><tr><th>Владелец</th><th>Тип и риск</th><th>Остаток резерва</th><th>Предел убытка</th><th>Срок</th><th>Условия</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{commitments.map((item) => {
           const isOwner = principal.member_id === item.owner_member_id;
-          return <tr key={item.id}><td><strong>{memberName(members, item.owner_member_id)}</strong><small>{item.terms_hash.slice(0, 21)} · v{item.version}</small></td><td>{commitmentNames[item.commitment_type] ?? item.commitment_type}<small>{item.risk_type} · {item.risk_id.slice(0, 8)}</small></td><td><strong>{exact(item.amount_reserved)}</strong></td><td>{exact(item.max_loss)}<small>{exact(item.coverage_ratio)} доля</small></td><td>{formatLocalDateTime(item.expires_at)}</td><td><details><summary>Условия</summary><p>{item.trigger_conditions}</p><p>{item.exclusions}</p></details></td><td><Status value={item.status} /></td><td>{item.status === "PROPOSED" && isOwner ? <button className="compact-command" disabled={accept.isPending} onClick={() => accept.mutate(item)}><BadgeCheck size={14} />Принять</button> : canOperate && item.status === "ACTIVE" ? <div className="inline-decision"><input aria-label="Основание освобождения" placeholder="Причина" value={releaseReasons[item.id] ?? ""} onChange={(event) => setReleaseReasons((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Файл освобождения" type="file" accept={evidenceAccept} onChange={(event) => setReleaseFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} /><button className="compact-command" disabled={!releaseFiles[item.id] || (releaseReasons[item.id]?.length ?? 0) < 2 || release.isPending} onClick={() => release.mutate(item)}><Unlock size={14} />Освободить</button></div> : <span className="muted-value">—</span>}</td></tr>;
+          const executed = item.executed_amount ?? "0";
+          const held = item.status === "ACTIVE" ? decimalSubtract(item.amount_reserved, executed) : "0";
+          return <tr key={item.id}><td><strong>{memberName(members, item.owner_member_id)}</strong><small>{item.terms_hash.slice(0, 21)} · v{item.version}</small></td><td>{commitmentNames[item.commitment_type] ?? item.commitment_type}<small>{item.risk_type} · {item.risk_id.slice(0, 8)}</small></td><td><strong>{exact(held)}</strong><small>По условиям · {exact(item.amount_reserved)}</small></td><td>{exact(item.max_loss)}<small>Исполнено · {exact(executed)}</small><small>{exact(item.coverage_ratio)} доля</small></td><td>{formatLocalDateTime(item.expires_at)}</td><td><details><summary>Условия</summary><p>{item.trigger_conditions}</p><p>{item.exclusions}</p></details></td><td><Status value={item.status} /></td><td>{item.status === "PROPOSED" && isOwner ? <button className="compact-command" disabled={accept.isPending} onClick={() => accept.mutate(item)}><BadgeCheck size={14} />Принять</button> : canOperate && item.status === "ACTIVE" ? <div className="inline-decision"><input aria-label="Основание освобождения" placeholder="Причина" value={releaseReasons[item.id] ?? ""} onChange={(event) => setReleaseReasons((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Файл освобождения" type="file" accept={evidenceAccept} onChange={(event) => setReleaseFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} /><button className="compact-command" disabled={!releaseFiles[item.id] || (releaseReasons[item.id]?.length ?? 0) < 2 || release.isPending} onClick={() => release.mutate(item)}><Unlock size={14} />Освободить</button></div> : <span className="muted-value">—</span>}</td></tr>;
         })}</tbody></table></div>
         {accept.isError ? <ErrorLine error={accept.error} /> : null}
         {release.isError ? <ErrorLine error={release.error} /> : null}

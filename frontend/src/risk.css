@@ -1,4 +1,21 @@
 .risk-view { width: min(1480px, 100%); }
+.liquidity-review, .liquidity-draft { display: grid; min-width: 0; gap: 14px; padding: 16px; }
+.liquidity-draft { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 6px; }
+.liquidity-review p, .liquidity-draft p { margin: 0; font-size: 14px; line-height: 1.5; }
+.liquidity-fields, .liquidity-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(195px,100%), 1fr)); gap: 12px; margin: 0; }
+.liquidity-budgets { max-height: 245px; overflow: auto; padding: 4px; }
+.liquidity-review form, .liquidity-panel .panel-heading { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.liquidity-mode, .liquidity-stats div { background: #eff6f3; padding: 12px; border-radius: 6px; }
+.liquidity-stats dt { font-size: 13px; }
+.liquidity-stats dd { margin: 6px 0 0; font-size: 21px; font-weight: 700; overflow-wrap: anywhere; }
+.liquidity-table { min-width: 1390px; font-variant-numeric: tabular-nums; }
+.liquidity-table input { width: 108px; }
+.liquidity-table [aria-invalid="true"] { outline: 2px solid #942f19; }
+.liquidity-cash { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 6px; }
+.liquidity-cash h3 { margin: 0; font-size: 16px; }
+.liquidity-cash button { justify-self: start; }
+.liquidity-table .liquidity-alert { color: #942f19; background: #fff0e7; font-weight: 700; }
+.liquidity-panel select, .liquidity-panel label { max-width: 100%; }
 .risk-metrics { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .risk-metrics .metric strong { min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .risk-command { background: #fff; }
@@ -65,3 +82,58 @@ html[data-theme="dark"] .form-hint.warning { color: #f4d87a; }
   .exposure-preview { grid-template-columns: minmax(0, 1fr); }
   .exposure-preview > div { border-right: 0; border-bottom: 1px solid rgba(23, 32, 29, .12); }
 }
+
+.reserve-panel { min-width: 0; overflow-wrap: anywhere; }
+.reserve-panel .liquidity-review > h3 { margin: 4px 0 0; }
+.reserve-panel summary { cursor: pointer; color: var(--green); font-weight: 650; }
+.reserve-panel details[open] > summary { margin-bottom: 12px; }
+.reserve-panel details > article + article { margin-top: 10px; }
+.reserve-panel .reserve-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.reserve-panel .reserve-check { display: flex; align-items: center; gap: 8px; }
+.reserve-panel .reserve-check input { min-height: 17px; width: 17px; height: 17px; flex-shrink: 0; }
+.reserve-panel form input[type="file"] { max-width: 100%; padding: 8px; }
+.reserve-panel form label { flex: 1 1 170px; min-width: 0; }
+.reserve-panel form label:has(input[type="file"]) { flex-basis: 245px; }
+.reserve-panel form input, .reserve-panel form select { min-width: 0; width: 100%; }
+.reserve-panel .table-wrap { min-width: 0; overflow-x: auto; }
+.reserve-panel .liquidity-stats { font-variant-numeric: tabular-nums; }
+.reserve-panel .liquidity-stats div { display: flex; flex-direction: column; justify-content: space-between; }
+
+.reserve-panel .panel-heading { padding-block: 12px; }
+.reserve-panel .liquidity-mode, .reserve-panel .liquidity-stats div { background: var(--green-soft); }
+.reserve-panel .liquidity-stats dt { color: var(--ink); }
+.reserve-panel .liquidity-stats dd { color: var(--green); }
+@media (max-width: 620px) {
+  .reserve-panel .liquidity-stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .reserve-panel .liquidity-stats div { padding: 10px; }
+  .reserve-panel .liquidity-stats dt { font-size: 12px; }
+  .reserve-panel .liquidity-stats dd { font-size: 18px; }
+  .reserve-panel .liquidity-review { padding: 12px; }
+}
+
+.reserve-panel .reserve-shortfall { border-left: 3px solid var(--amber); padding: 8px 12px; background: var(--amber-soft); }
+
+.reserve-panel .reserve-rule-options {
+  flex: 1 0 100%; display: grid; gap: 12px; min-width: 0;
+  margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 6px;
+}
+.reserve-panel .reserve-rule-options .reserve-check { justify-content: start; color: var(--ink); }
+.reserve-panel .reserve-rule-options input[type="checkbox"] { width: 18px; }
+.reserve-forecast .liquidity-stats div:last-child { border-left: 3px solid var(--green); }
+.reserve-limits, .reserve-sequence { display: grid; gap: 8px; min-width: 0; }
+.reserve-limits { padding: 12px; border-left: 3px solid var(--green); background: var(--canvas); }
+.reserve-sequence table { width: 100%; min-width: 850px; font-variant-numeric: tabular-nums; }
+.reserve-sequence td, .reserve-sequence th { text-align: right; padding: 10px 8px; white-space: normal; }
+.reserve-sequence th { font-size: 12px; }
+.reserve-sequence td { font-size: 14px; }
+.reserve-sequence .remaining { background: var(--amber-soft); color: var(--amber); font-weight: 700; }
+
+.reserve-sequence .distress-shock { display: block; color: var(--amber); font-size: 11px; }
+.reserve-sequence table tr > th:first-child {
+  position: sticky; left: 0; background: var(--green-soft); white-space: nowrap; min-width: 74px;
+}
+.reserve-sequence table th, .debt-summary table th { overflow-wrap: normal; word-break: normal; }
+.reserve-sequence table td { white-space: nowrap; }
+.debt-summary table { width: 100%; font-variant-numeric: tabular-nums; min-width: 600px; }
+.debt-summary table th, .debt-summary table td { padding: 9px 6px; text-align: right; }
+.debt-summary table th:first-child { text-align: left; }

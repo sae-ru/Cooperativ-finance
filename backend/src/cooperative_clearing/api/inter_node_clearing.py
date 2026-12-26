@@ -234,7 +234,19 @@ async def _run_command(
     operation: str,
     payload: object,
     action: CommandAction,
+    decision: CommandAction | None = None,
 ) -> CommandEnvelope:
+    # Commit the decision, journal and a separate idempotency result together.
+    # A failed network phase may be retried without reconstructing a decision.
+    if decision is not None:
+        await _run_command(
+            database=database,
+            principal=principal,
+            idempotency_key=idempotency_key,
+            operation=operation + ".decision",
+            payload=payload,
+            action=decision,
+        )
     async with database.session() as session:
         record = await IdempotencyRepository(session).begin(
             actor_user_id=principal.user_id,
@@ -398,6 +410,13 @@ def _coordinator_endpoint(
         database: DatabaseDependency,
         settings: SettingsDependency,
     ) -> CommandEnvelope:
+        async def decision(session: AsyncSession) -> dict[str, object]:
+            await federation_actor(session, principal, roles)
+            result = await FederatedClearingCoordinator(settings).decide_commit(
+                session, cycle_id=cycle_id
+            )
+            return _coordinator_response(result)
+
         async def action(session: AsyncSession) -> dict[str, object]:
             actor = await federation_actor(session, principal, roles)
             coordinator = FederatedClearingCoordinator(settings)
@@ -413,11 +432,7 @@ def _coordinator_endpoint(
                 result = await coordinator.collect_approvals(
                     session, cycle_id=cycle_id, actor=actor
                 )
-            elif path == "commit":
-                result = await coordinator.certify_and_apply(
-                    session, cycle_id=cycle_id, actor=actor
-                )
-            elif path == "recover":
+            elif path in {"recover", "commit"}:
                 result = await coordinator.recover(session, cycle_id=cycle_id, actor=actor)
             else:
                 raise federation_error("FEDERATED_OPERATION_INVALID", 500)
@@ -428,6 +443,7 @@ def _coordinator_endpoint(
             principal=principal,
             idempotency_key=idempotency_key,
             operation=f"federated-clearing.cycle.{path}",
+            decision=decision if path == "commit" else None,
             payload={"cycle_id": str(cycle_id)},
             action=action,
         )
@@ -518,15 +534,22 @@ async def release_cycle(
     database: DatabaseDependency,
     settings: SettingsDependency,
 ) -> CommandEnvelope:
-    async def action(session: AsyncSession) -> dict[str, object]:
+    async def decision(session: AsyncSession) -> dict[str, object]:
         await federation_actor(session, principal, FINALIZER_ROLES)
         await require_step_up(
             session,
             principal,
             operation="FEDERATED_CLEARING_RELEASE",
         )
-        result = await FederatedClearingCoordinator(settings).release(
+        result = await FederatedClearingCoordinator(settings).decide_release(
             session, cycle_id=cycle_id, expired=payload.expired
+        )
+        return _coordinator_response(result)
+
+    async def action(session: AsyncSession) -> dict[str, object]:
+        actor = await federation_actor(session, principal, FINALIZER_ROLES)
+        result = await FederatedClearingCoordinator(settings).recover(
+            session, cycle_id=cycle_id, actor=actor
         )
         return _coordinator_response(result)
 
@@ -535,6 +558,7 @@ async def release_cycle(
         principal=principal,
         idempotency_key=idempotency_key,
         operation="federated-clearing.cycle.release",
+        decision=decision,
         payload={"cycle_id": str(cycle_id), **payload.model_dump(mode="json")},
         action=action,
     )

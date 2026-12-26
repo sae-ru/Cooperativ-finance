@@ -461,7 +461,7 @@ function ParticipantExchangeView() {
   const amount = (value: string, unit: string) => {
     const locale = document.documentElement.lang.startsWith("en") ? "en-US" : "ru-RU";
     const formatted = formatDecimal(value, locale, { maximumFractionDigits: 4 });
-    return `${formatted} ${unit === "COOP" ? t("market.sharesUnit") : unit}`;
+    return `${formatted} ${unit}`;
   };
   const refresh = async () => {
     await Promise.all([
@@ -495,7 +495,7 @@ function ParticipantExchangeView() {
         return <article className="participant-exchange-row" key={intent.id}>
           <div className="participant-exchange-product"><PackageCheck size={24} /><div><span>{t("participantDeals.receiving")}</span><strong>{productName}</strong><small>{amount(intent.quantity, intent.unit_code)} · {intent.delivery_address_text ?? intent.destination_region}</small></div></div>
           <div><span>{t("participantDeals.seller")}</span><strong>{intent.seller_ref ?? intent.seller_node_code ?? "—"}</strong><small>{intent.seller_node_code ?? intent.buyer_node_code}</small></div>
-          <div><span>{t("participantDeals.total")}</span><strong>{amount(breakdown.landed_cost ?? intent.max_landed_cost, "COOP")}</strong><small>{formatLocalDateTime(intent.committed_at ?? intent.created_at)}</small></div>
+          <div><span>{t("participantDeals.total")}</span><strong>{amount(breakdown.landed_cost ?? intent.max_landed_cost, intent.valuation_unit ?? "")}</strong><small>{formatLocalDateTime(intent.committed_at ?? intent.created_at)}</small></div>
           <span className={`status ${kind}`}>{t(`market.intent.${intent.status}`)}</span>
         </article>;
       })}

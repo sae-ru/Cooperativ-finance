@@ -111,7 +111,7 @@ describe("FederatedClearingView", () => {
       policy_version: 1,
       valuation_unit: "DEMO",
       algorithm_id: "FEDERATED_NETTING",
-      algorithm_version: "1.0.0",
+      algorithm_version: "1.1.0",
       decimal_scale: 2,
       rounding_mode: "DOWN",
       minimum_operation: "0.01",

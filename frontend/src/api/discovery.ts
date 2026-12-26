@@ -1,5 +1,14 @@
 import { decimalIsPositive } from "../shared/decimal";
 import { commandHeaders, request, requestDirect } from "./admin";
+import type { components } from "./schema";
+
+export type PurchaseAlternative = components["schemas"]["PurchaseAlternative"];
+
+export function getReciprocalOffers(filters: SearchFilters) {
+  return request<PurchaseAlternative[]>("/api/v1/federation/catalog/reciprocity", {
+    method: "POST", body: JSON.stringify(filters), cache: "no-store",
+  });
+}
 
 export type SearchMode = "DIRECT" | "INDEXED" | "CACHED_OFFLINE";
 
@@ -169,6 +178,7 @@ export type PurchaseIntent = {
   delivery_instructions: string | null;
   max_landed_cost: string;
   landed_cost_breakdown: Record<string, unknown>;
+  valuation_unit?: string | null;
   cost_status: string;
   summary_hash: string;
   status: string;

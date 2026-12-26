@@ -2,14 +2,14 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from typing import cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from cooperative_clearing.modules.clearing.domain.engine import RoundingMode
+from cooperative_clearing.modules.clearing.domain.engine import CALCULATION_PRECISION, RoundingMode
 from cooperative_clearing.modules.federation.domain.federated_clearing import (
     FEDERATED_ALGORITHM_ID,
     FEDERATED_ALGORITHM_VERSION,
@@ -255,6 +255,8 @@ class InterNodeClearingService:
             ):
                 raise federation_error("FEDERATED_CYCLE_ID_CONFLICT", 409)
             return existing
+        if policy.algorithm_version != FEDERATED_ALGORITHM_VERSION or policy.status != "ACTIVE":
+            raise federation_error("FEDERATED_POLICY_NOT_ACTIVE", 409)
         code = _bounded_code(cycle_code, 80)
         event = await self.journal.append(
             session,
@@ -429,6 +431,8 @@ class InterNodeClearingService:
     ) -> FederatedClearingResult:
         cycle = await self._cycle(session, cycle_id)
         policy = await self._policy(session, cycle.policy_id)
+        if policy.algorithm_version != FEDERATED_ALGORITHM_VERSION:
+            raise federation_error("FEDERATED_ALGORITHM_VERSION_RETIRED", 409)
         snapshots = await self._all_snapshots(session, cycle)
         obligations = tuple(
             item
@@ -516,16 +520,19 @@ class InterNodeClearingService:
             ):
                 raise federation_error("FEDERATED_OBLIGATION_VERSION_CONFLICT", 409)
             versions[str(row.id)] = row.version
-            reserved_by_unit[row.unit_code] = (
-                reserved_by_unit.get(row.unit_code, Decimal(0)) + row.outstanding_amount
-            )
-            peer_code = (
-                row.creditor_node_code
-                if row.debtor_node_code == self.settings.node_code
-                else row.debtor_node_code
-            )
-            key = (peer_code, row.unit_code)
-            reserved_by_peer[key] = reserved_by_peer.get(key, Decimal(0)) + row.outstanding_amount
+            with localcontext(prec=CALCULATION_PRECISION):
+                reserved_by_unit[row.unit_code] = (
+                    reserved_by_unit.get(row.unit_code, Decimal(0)) + row.outstanding_amount
+                )
+                peer_code = (
+                    row.creditor_node_code
+                    if row.debtor_node_code == self.settings.node_code
+                    else row.debtor_node_code
+                )
+                key = (peer_code, row.unit_code)
+                reserved_by_peer[key] = (
+                    reserved_by_peer.get(key, Decimal(0)) + row.outstanding_amount
+                )
         exposures = await self._lock_exposures(session, reserved_by_peer)
         document = prepare_receipt_payload(
             cycle_id=str(cycle.id),
@@ -579,7 +586,8 @@ class InterNodeClearingService:
             row.updated_at = now
             row.version += 1
         for exposure, delta in exposures:
-            exposure.reserved_amount += delta
+            with localcontext(prec=CALCULATION_PRECISION):
+                exposure.reserved_amount += delta
             exposure.updated_event_id = event.event_id
             exposure.updated_at = now
             exposure.version += 1
@@ -604,6 +612,7 @@ class InterNodeClearingService:
         cycle_id: UUID,
         artifact: SignedArtifact,
         actor: ActorClaim,
+        certified_at: datetime | None = None,
     ) -> NodePrepareReceipt:
         cycle = await self._cycle(session, cycle_id, lock=True)
         node_code = _payload_node(artifact.payload)
@@ -625,7 +634,7 @@ class InterNodeClearingService:
             raise federation_error("FEDERATED_PREPARE_BINDING_INVALID", 422)
         _verify_payload_hash(artifact.payload, "receipt_hash")
         expires_at = _payload_datetime(artifact.payload, "expires_at")
-        if expires_at <= datetime.now(UTC):
+        if expires_at <= (certified_at or datetime.now(UTC)):
             raise federation_error("FEDERATED_PREPARE_EXPIRED", 409)
         event = await self.journal.append(
             session,
@@ -735,12 +744,14 @@ class InterNodeClearingService:
         if cycle.status != "PREPARED":
             raise federation_error("FEDERATED_CYCLE_NOT_PREPARED", 409)
         result = await self.calculate_preview(session, cycle_id=cycle.id)
-        if (
-            artifact.payload.get("cycle_id") != str(cycle.id)
-            or artifact.payload.get("input_hash") != result.clearing.input_hash
-            or artifact.payload.get("result_hash") != artifact.artifact_hash
-            or artifact.artifact_hash != result.result_hash
-        ):
+        expected = {
+            "cycle_id": str(cycle.id),
+            "coordinator_node_code": cycle.coordinator_node_code,
+            "policy_hash": (await self._policy(session, cycle.policy_id)).policy_hash,
+            **result.payload(),
+            "result_hash": result.result_hash,
+        }
+        if artifact.payload != expected or artifact.artifact_hash != result.result_hash:
             raise federation_error("FEDERATED_PROPOSAL_VERIFICATION_FAILED", 409)
         event = await self.journal.append(
             session,
@@ -829,6 +840,7 @@ class InterNodeClearingService:
         cycle_id: UUID,
         artifact: SignedArtifact,
         actor: ActorClaim,
+        certified_at: datetime | None = None,
     ) -> NodeClearingApproval:
         cycle = await self._cycle(session, cycle_id, lock=True)
         node_code = _payload_node(artifact.payload)
@@ -838,7 +850,7 @@ class InterNodeClearingService:
                 raise federation_error("FEDERATED_APPROVAL_CONFLICT", 409)
             return existing
         prepare = await self._prepare_receipt(session, cycle.id, node_code)
-        if prepare is None or prepare.expires_at <= datetime.now(UTC):
+        if prepare is None or prepare.expires_at <= (certified_at or datetime.now(UTC)):
             raise federation_error("FEDERATED_PREPARE_EXPIRED", 409)
         if (
             cycle.status not in {"PROPOSED", "VERIFYING"}
@@ -851,6 +863,8 @@ class InterNodeClearingService:
             raise federation_error("FEDERATED_APPROVAL_BINDING_INVALID", 422)
         _verify_payload_hash(artifact.payload, "approval_hash")
         approved_at = _payload_datetime(artifact.payload, "approved_at")
+        if approved_at >= prepare.expires_at:
+            raise federation_error("FEDERATED_PREPARE_EXPIRED", 409)
         event = await self.journal.append(
             session,
             event_type="federation.clearing_approval_accepted",
@@ -904,6 +918,8 @@ class InterNodeClearingService:
             raise federation_error("FEDERATED_PREPARE_EXPIRED", 409)
         now = datetime.now(UTC).replace(microsecond=0)
         policy = await self._policy(session, cycle.policy_id)
+        if policy.algorithm_version != FEDERATED_ALGORITHM_VERSION:
+            raise federation_error("FEDERATED_ALGORITHM_VERSION_RETIRED", 409)
         document = commit_certificate_payload(
             cycle_id=str(cycle.id),
             coordinator_node_code=cycle.coordinator_node_code,
@@ -991,7 +1007,13 @@ class InterNodeClearingService:
         approvals = await self._approval_map(session, cycle.id)
         if not set(required).issubset(prepares) or not set(required).issubset(approvals):
             raise federation_error("FEDERATED_CERTIFICATE_APPROVALS_INCOMPLETE", 409)
+        if cycle.status not in {"PROPOSED", "VERIFYING"}:
+            raise federation_error("FEDERATED_CYCLE_NOT_VERIFIED", 409)
+        certified_at = _payload_datetime(artifact.payload, "certified_at")
+        if any(prepares[code].expires_at <= certified_at for code in required):
+            raise federation_error("FEDERATED_PREPARE_EXPIRED", 409)
         expected = commit_certificate_payload(
+            algorithm_version=policy.algorithm_version,
             cycle_id=str(cycle.id),
             coordinator_node_code=cycle.coordinator_node_code,
             input_hash=_required_hash(cycle.input_hash),
@@ -1000,7 +1022,7 @@ class InterNodeClearingService:
             prepare_receipt_hashes={code: prepares[code].receipt_hash for code in required},
             approval_hashes={code: approvals[code].approval_hash for code in required},
             policy_hash=policy.policy_hash,
-            certified_at=_payload_datetime(artifact.payload, "certified_at"),
+            certified_at=certified_at,
         )
         if expected != artifact.payload or artifact.artifact_hash != expected["certificate_hash"]:
             raise federation_error("FEDERATED_CERTIFICATE_VERIFICATION_FAILED", 409)
@@ -1024,7 +1046,7 @@ class InterNodeClearingService:
             coordinator_signature=artifact.signature,
             signer_fingerprint=artifact.signer_fingerprint,
             created_event_id=event.event_id,
-            certified_at=_payload_datetime(artifact.payload, "certified_at"),
+            certified_at=certified_at,
         )
         session.add(row)
         cycle.certificate_hash = artifact.artifact_hash
@@ -1114,7 +1136,9 @@ class InterNodeClearingService:
                 or row.prepared_cycle_id != cycle.id
                 or row.prepared_input_hash != cycle.input_hash
                 or row.prepared_until is None
-                or row.prepared_until <= now
+                or row.prepared_until <= certificate.certified_at
+                or not amount.is_finite()
+                or amount < 0
                 or row.outstanding_amount < amount
             ):
                 raise federation_error("FEDERATED_LOCAL_APPLY_CONFLICT", 409)
@@ -1139,7 +1163,9 @@ class InterNodeClearingService:
                 applications.append(_application_payload(prior))
                 continue
             before = row.outstanding_amount
-            after = before - amount
+            with localcontext(prec=CALCULATION_PRECISION):
+                after = before - amount
+                cleared = row.cleared_amount + amount
             application = FederatedObligationApplication(
                 id=uuid4(),
                 cycle_id=cycle.id,
@@ -1154,7 +1180,7 @@ class InterNodeClearingService:
             )
             session.add(application)
             row.outstanding_amount = after
-            row.cleared_amount += amount
+            row.cleared_amount = cleared
             row.status = "CLEARED" if after == 0 else "PARTIALLY_CLEARED"
             row.prepared_cycle_id = None
             row.prepared_input_hash = None
@@ -1181,9 +1207,7 @@ class InterNodeClearingService:
             node_signature=signature,
             signer_fingerprint=self.signer.fingerprint,
             applied_count=len(applications),
-            applied_amount=sum(
-                (Decimal(str(item["cleared_amount"])) for item in applications), Decimal(0)
-            ),
+            applied_amount=_payload_decimal(document, "applied_amount"),
             accepted_event_id=event.event_id,
             applied_at=now,
         )
@@ -1197,6 +1221,7 @@ class InterNodeClearingService:
         *,
         cycle_id: UUID,
         expired: bool,
+        coordinator_decision: bool = False,
     ) -> FederatedClearingCycle:
         cycle = await self._cycle(session, cycle_id, lock=True)
         if cycle.certificate_hash is not None or cycle.status in {
@@ -1210,6 +1235,13 @@ class InterNodeClearingService:
             return cycle
         if cycle.status not in {"PREPARING_NODES", "PREPARED", "PROPOSED", "VERIFYING"}:
             raise federation_error("FEDERATED_PREPARE_NOT_RELEASABLE", 409)
+        if (
+            cycle.coordinator_node_code != self.settings.node_code
+            and not coordinator_decision
+            and await self._approval(session, cycle.id, self.settings.node_code) is not None
+        ):
+            # Only the coordinator knows whether a certificate already exists.
+            raise federation_error("FEDERATED_DECISION_PENDING", 409)
         rows = list(
             (
                 await session.execute(
@@ -1350,9 +1382,7 @@ class InterNodeClearingService:
             assurance=CommandAssurance(
                 on_behalf_of=actor_party(_actor_from_cycle(cycle)),
                 next_responsible=(),
-                approvers=tuple(
-                    node_party(code) for code in sorted(cycle.affected_node_codes)
-                ),
+                approvers=tuple(node_party(code) for code in sorted(cycle.affected_node_codes)),
                 exposure=ExposureClaim(
                     category=ExposureCategory.NODE,
                     effect=ExposureEffect.FINALIZE,
@@ -1389,7 +1419,7 @@ class InterNodeClearingService:
     ) -> FederatedClearingCycle:
         query = select(FederatedClearingCycle).where(FederatedClearingCycle.id == cycle_id)
         if lock:
-            query = query.with_for_update()
+            query = query.with_for_update().execution_options(populate_existing=True)
         row = (await session.execute(query)).scalar_one_or_none()
         if row is None:
             raise federation_error("FEDERATED_CYCLE_NOT_FOUND", 404)
@@ -1608,11 +1638,12 @@ class InterNodeClearingService:
             ).scalar_one_or_none()
             if exposure is None:
                 raise federation_error("FEDERATED_CLEARING_EXPOSURE_MISSING", 409)
-            if (
-                exposure.current_amount + exposure.reserved_amount + delta
-                > limit.max_clearing_position
-            ):
-                raise federation_error("FEDERATED_CLEARING_LIMIT_EXCEEDED", 409)
+            with localcontext(prec=CALCULATION_PRECISION):
+                if (
+                    exposure.current_amount + exposure.reserved_amount + delta
+                    > limit.max_clearing_position
+                ):
+                    raise federation_error("FEDERATED_CLEARING_LIMIT_EXCEEDED", 409)
             result.append((exposure, delta))
         return result
 
@@ -1628,7 +1659,8 @@ class InterNodeClearingService:
                 else item.debtor_node_code
             )
             key = (peer, item.unit_code)
-            reservations[key] = reservations.get(key, Decimal(0)) + item.amount
+            with localcontext(prec=CALCULATION_PRECISION):
+                reservations[key] = reservations.get(key, Decimal(0)) + item.amount
         for (node_code, unit), delta in sorted(reservations.items()):
             node = (
                 await session.execute(
@@ -1648,7 +1680,8 @@ class InterNodeClearingService:
             ).scalar_one()
             if exposure.reserved_amount < delta:
                 raise federation_error("FEDERATED_CLEARING_EXPOSURE_INCONSISTENT", 500)
-            exposure.reserved_amount -= delta
+            with localcontext(prec=CALCULATION_PRECISION):
+                exposure.reserved_amount -= delta
             exposure.updated_event_id = event_id
             exposure.updated_at = datetime.now(UTC)
             exposure.version += 1
@@ -1678,6 +1711,15 @@ async def expire_stale_federated_prepares(
                     NodePrepareReceipt.node_code == settings.node_code,
                     NodePrepareReceipt.expires_at <= now,
                     FederatedClearingCycle.certificate_hash.is_(None),
+                    or_(
+                        FederatedClearingCycle.coordinator_node_code == settings.node_code,
+                        ~select(NodeClearingApproval.id)
+                        .where(
+                            NodeClearingApproval.cycle_id == FederatedClearingCycle.id,
+                            NodeClearingApproval.node_code == settings.node_code,
+                        )
+                        .exists(),
+                    ),
                     FederatedClearingCycle.status.in_(
                         ["PREPARING_NODES", "PREPARED", "PROPOSED", "VERIFYING"]
                     ),
@@ -1841,7 +1883,7 @@ def _payload_decimal(payload: dict[str, object], key: str) -> Decimal:
         parsed = Decimal(str(value))
     except (InvalidOperation, ValueError) as exc:
         raise federation_error("FEDERATED_ARTIFACT_INVALID", 422) from exc
-    if parsed < 0:
+    if not parsed.is_finite() or parsed < 0:
         raise federation_error("FEDERATED_ARTIFACT_INVALID", 422)
     return parsed
 

@@ -13,10 +13,12 @@ import {
   getClearingInput,
   getClearingPolicies,
   getClearingPositions,
+  reviewPaymentDependencies,
   type ClearingCycle,
   type ClearingPolicy,
 } from "./api/clearing";
 import ClearingView from "./ClearingView";
+import i18n from "./i18n";
 
 vi.mock("./api/admin", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api/admin")>();
@@ -138,6 +140,37 @@ describe("ClearingView", () => {
       object_id: cycle.id,
       replayed: false,
     });
+  });
+
+  it("reviews a payment shock without approving or changing a clearing cycle", async () => {
+    await i18n.changeLanguage("ru");
+    const user = userEvent.setup();
+    vi.mocked(getClearingPolicies).mockResolvedValue([{ ...policy, algorithm_version: "1.1.0" }]);
+    vi.mocked(reviewPaymentDependencies).mockResolvedValue({
+      policy_id: policy.id, cooperative_id: cooperativeId, unit: "SIM",
+      as_of: "2030-01-01T12:00:00Z", through: "2030-01-15", buffer: "0", held: "8", unconfirmed: "10",
+      report: {
+        stopped_member_id: null, due: "145", delayed: "90", direct: "90", secondary: "55", indivisible: "55", affected: 1,
+        members: [{ member_id: operatorId, due: "55", expected: "90", opening_required: "0",
+          delayed: "0", direct: "0", missing_receipts: "90", secondary: "55", indivisible: "55",
+          first_shortfall: "2030-01-04", largest_missing_from: controllerId, largest_missing: "90" }],
+      },
+    });
+    renderView();
+    await user.click(await screen.findByRole("button", { name: "Риск неплатежей" }));
+    expect(await screen.findByText(/Первый риск с 2030-01-04/)).toBeInTheDocument();
+    expect(screen.getByText("Контролер · 90")).toBeInTheDocument();
+    expect(screen.getByText(/Из них только целиком — 55/)).toBeInTheDocument();
+    const amount = screen.getByLabelText("Дополнительный запас у каждого");
+    await user.clear(amount);
+    await user.type(amount, "2,75");
+    expect(screen.queryByText(/Первый риск с/)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Дополнительная остановка"), "largest");
+    await user.click(screen.getByRole("button", { name: "Пересчитать" }));
+    await waitFor(() => expect(reviewPaymentDependencies).toHaveBeenLastCalledWith(policy.id, {
+      horizon_days: 14, buffer: "2.75", stop_member: null, stop_largest: true,
+    }));
+    expect(approveClearingPreview).not.toHaveBeenCalled();
   });
 
   it("shows hashes and lets an independent controller approve the exact preview", async () => {

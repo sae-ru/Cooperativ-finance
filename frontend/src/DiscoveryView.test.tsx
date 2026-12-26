@@ -196,6 +196,27 @@ describe("DiscoveryView", () => {
     });
   });
 
+  it("keeps personal comparisons optional and never starts an order from a hint", async () => {
+    const user = userEvent.setup();
+    vi.mocked(discovery.getReciprocalOffers).mockResolvedValue([{
+      offer_record_id: candidate.offer.record_id, quote_record_id: candidate.quote!.record_id,
+      unit: "COOP", landed_cost: "65.000", additional_offset: "12.35", remaining_cost: "52.65",
+      supplier_orders_28d: 2, local_orders_28d: 2, policy_version: 1,
+      as_of: "2026-05-15T12:00:00Z", valid_until: "2099-05-16T12:00:00Z",
+    }]);
+    renderView({ ...principal, roles: [{ role: "EXCHANGE_PARTICIPANT", assignment_id: "a", cooperative_id: "c" }] });
+    const toggle = await screen.findByRole("checkbox", { name: "Check my claims against suppliers" });
+    expect(discovery.getReciprocalOffers).not.toHaveBeenCalled();
+    await user.click(toggle);
+    expect(await screen.findByText(/Additional offset up to 12.35 COOP/)).toBeInTheDocument();
+    expect(screen.getByText(/Remaining cost at this offset 52.65 COOP/)).toBeInTheDocument();
+    expect(screen.getByText(/All these orders went to one supplier/)).toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.queryByText(/Additional offset/)).not.toBeInTheDocument();
+    expect(discovery.createPurchaseIntent).not.toHaveBeenCalled();
+    expect(discovery.reservePurchase).not.toHaveBeenCalled();
+  });
+
   it("searches, exposes the landed-cost formula, and starts purchase preparation", async () => {
     const user = userEvent.setup();
     renderView();
@@ -203,11 +224,11 @@ describe("DiscoveryView", () => {
     expect(screen.getByRole("heading", { name: "What do you need?" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Cabbage", level: 3 })).toBeInTheDocument();
     expect(screen.getByText("Signed snapshot")).toBeInTheDocument();
-    await user.click(screen.getByText("Share breakdown"));
+    await user.click(screen.getByText("Cost breakdown"));
     expect(screen.getByText("Transport")).toBeInTheDocument();
-    expect(screen.getByText("65 shares")).toBeInTheDocument();
+    expect(screen.getByText("65 COOP")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Get for shares" }));
+    await user.click(screen.getByRole("button", { name: "Reserve" }));
     expect(screen.getByRole("heading", { name: "Where should it be delivered?" })).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: /^Exact delivery address/ }), "12 Farm Road, Barn 2");
     await user.type(screen.getByRole("textbox", { name: "Person receiving the cargo" }), "John Buyer");
@@ -251,7 +272,7 @@ describe("DiscoveryView", () => {
 
     expect(await screen.findByRole("heading", { name: "Cabbage", level: 3 })).toBeInTheDocument();
     expect(await screen.findByText("14 Home Road")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Get for shares" }));
+    await user.click(screen.getByRole("button", { name: "Reserve" }));
     expect(screen.getByRole("combobox", { name: /^Saved delivery point/ })).toHaveValue(home.id);
     expect(screen.getByRole("textbox", { name: /^Exact delivery address/ })).toHaveValue("14 Home Road");
     await user.click(screen.getByRole("button", { name: "Continue with this address" }));
@@ -446,7 +467,7 @@ describe("DiscoveryView", () => {
         pickup_contact_phone: "+1 555 010 2000",
         pickup_instructions: "Call at the gate",
         unit_price: "4.00",
-        available_until: "2026-08-05",
+        available_until: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
         image_evidence_id: null,
       },
       attachment: null,

@@ -2,10 +2,10 @@
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cooperative_clearing.modules.audit.infrastructure.repository import AuditRepository
@@ -30,12 +30,19 @@ from cooperative_clearing.modules.risk.application.common import (
     risk_owner_actor,
     risk_role_actor,
 )
+from cooperative_clearing.modules.risk.application.exposure import (
+    active_reservations,
+    check_commitment_terms,
+    lock_cooperative,
+)
 from cooperative_clearing.modules.risk.domain.types import (
     AccountStatus,
     CommitmentStatus,
+    CommitmentType,
     CompensationStatus,
     LiabilityStatus,
     ShareContour,
+    ensure_contour_supports,
     exact_amount,
     risk_error,
 )
@@ -103,9 +110,7 @@ class CompensationService:
         self._version(liability.version, expected_liability_version)
         if liability.status != LiabilityStatus.ASSESSED.value or liability.assessed_loss is None:
             raise risk_error("COMPENSATION_LIABILITY_NOT_ASSESSED", 409)
-        actor = risk_role_actor(
-            principal, liability.cooperative_id, COMPENSATION_OPERATOR_ROLES
-        )
+        actor = risk_role_actor(principal, liability.cooperative_id, COMPENSATION_OPERATOR_ROLES)
         await self._eligible_member(session, liability.cooperative_id, actor.person_id)
 
         commitment = await session.get(
@@ -114,12 +119,7 @@ class CompensationService:
         if commitment is None:
             raise risk_error("COMMITMENT_NOT_FOUND", 500)
         self._version(commitment.version, expected_commitment_version)
-        if commitment.status not in {
-            CommitmentStatus.ACTIVE.value,
-            CommitmentStatus.RELEASED.value,
-        }:
-            raise risk_error("COMPENSATION_COMMITMENT_NOT_EXECUTABLE", 409)
-
+        await lock_cooperative(session, liability.cooperative_id)
         accounts = await self._locked_accounts(
             session, commitment.account_id, destination_account_id
         )
@@ -136,6 +136,8 @@ class CompensationService:
         if trust_case is None or decision is None:
             raise risk_error("COMPENSATION_DECISION_NOT_FOUND", 404)
         final_loss = await self._final_loss(session, liability, trust_case, decision)
+        authorized_at = datetime.now(UTC)
+        self._validate_source(commitment, liability, source, destination, authorized_at)
         recipient_member_id = trust_case.claimant_member_id
         if destination.member_id != recipient_member_id:
             raise risk_error("COMPENSATION_RECIPIENT_ACCOUNT_MISMATCH", 409)
@@ -158,10 +160,10 @@ class CompensationService:
         await self._eligible_member(session, liability.cooperative_id, recipient_member_id)
 
         compensation_amount = exact_amount(amount)
-        remaining_execution = min(
-            commitment.max_loss - commitment.executed_amount,
-            commitment.amount_reserved - commitment.executed_amount,
-        )
+        with localcontext(prec=80):
+            remaining_execution = (
+                min(commitment.max_loss, commitment.amount_reserved) - commitment.executed_amount
+            )
         if (
             compensation_amount > liability.assessed_loss
             or compensation_amount > final_loss
@@ -169,7 +171,6 @@ class CompensationService:
         ):
             raise risk_error("COMPENSATION_AMOUNT_EXCEEDS_BOUND", 409)
 
-        await self._lock_cooperative(session, liability.cooperative_id)
         existing = await session.scalar(
             select(CompensationTransfer.id).where(
                 CompensationTransfer.liability_case_id == liability.id,
@@ -183,9 +184,10 @@ class CompensationService:
         )
         if existing is not None:
             raise risk_error("COMPENSATION_ALREADY_ACTIVE", 409)
-        await self._ensure_account_capacity(
-            session, source, commitment, compensation_amount
+        prior = await self._check_shared_loss(
+            session, commitment, source.denomination, final_loss, compensation_amount
         )
+        await self._ensure_account_capacity(session, source)
         evidence = await EvidenceService.require_ready(
             session, liability.cooperative_id, evidence_ids, required=True
         )
@@ -209,6 +211,12 @@ class CompensationService:
                 "responsible_member_id": str(liability.responsible_member_id),
                 "recipient_member_id": str(recipient_member_id),
                 "denomination": source.denomination,
+                "risk_id": str(commitment.risk_id),
+                "prior_compensation": decimal_text(prior),
+                "consent_event_id": str(commitment.accepted_event_id),
+                "terms_hash": commitment.terms_hash,
+                "max_loss": decimal_text(commitment.max_loss),
+                "expires_at": commitment.expires_at.isoformat(),
                 "final_decision_loss": decimal_text(final_loss),
                 "assessed_loss": decimal_text(liability.assessed_loss),
                 "protected_amount": decimal_text(source.protected_amount),
@@ -237,11 +245,13 @@ class CompensationService:
                 evidence_refs=tuple(refs),
             ),
         )
-        source.executed_not_settled += compensation_amount
+        with localcontext(prec=80):
+            source.executed_not_settled += compensation_amount
         source.last_event_id = event.event_id
         source.updated_at = datetime.now(UTC)
         source.version += 1
-        commitment.executed_amount += compensation_amount
+        with localcontext(prec=80):
+            commitment.executed_amount += compensation_amount
         commitment.version += 1
         session.add(
             CompensationTransfer(
@@ -264,6 +274,7 @@ class CompensationService:
                 authorized_by_member_id=actor.person_id,
                 authorized_role_assignment_id=actor.role_assignment_id,
                 authorized_event_id=event.event_id,
+                authorized_at=authorized_at,
                 source_account_version_before=source_version_before,
                 destination_account_version_at_authorization=destination_version,
                 commitment_version_before=commitment_version_before,
@@ -304,10 +315,24 @@ class CompensationService:
         self._version(transfer.version, expected_version)
         if transfer.status != CompensationStatus.PENDING_ACCEPTANCE.value:
             raise risk_error("COMPENSATION_NOT_PENDING", 409)
-        actor = risk_owner_actor(
-            principal, transfer.cooperative_id, transfer.recipient_member_id
-        )
+        actor = risk_owner_actor(principal, transfer.cooperative_id, transfer.recipient_member_id)
         await self._eligible_member(session, transfer.cooperative_id, actor.person_id)
+        liability = await session.get(
+            LiabilityCase, transfer.liability_case_id, with_for_update=True
+        )
+        commitment = await session.get(
+            ExposureCommitment, transfer.commitment_id, with_for_update=True
+        )
+        if (
+            liability is None
+            or commitment is None
+            or liability.status != LiabilityStatus.ASSESSED.value
+            or liability.assessed_loss is None
+            or liability.assessed_loss < transfer.amount
+            or commitment.executed_amount < transfer.amount
+        ):
+            raise risk_error("COMPENSATION_RESERVATION_BROKEN", 409)
+        await lock_cooperative(session, transfer.cooperative_id)
         accounts = await self._locked_accounts(
             session, transfer.source_account_id, transfer.destination_account_id
         )
@@ -317,10 +342,30 @@ class CompensationService:
             raise risk_error("COMPENSATION_ACCOUNT_NOT_FOUND", 404)
         if source.executed_not_settled < transfer.amount or source.balance < transfer.amount:
             raise risk_error("COMPENSATION_RESERVATION_BROKEN", 409)
+        self._validate_accounts(liability, source, destination)
+        self._validate_source(commitment, liability, source, destination, transfer.authorized_at)
+        trust_case = await session.get(TrustCase, transfer.trust_case_id)
+        decision = await session.get(ArbitrationDecision, transfer.trust_decision_id)
+        if (
+            trust_case is None
+            or decision is None
+            or trust_case.claimant_member_id != transfer.recipient_member_id
+            or destination.member_id != transfer.recipient_member_id
+            or source.denomination != transfer.denomination
+            or transfer.cooperative_id != source.cooperative_id
+            or transfer.responsible_member_id != source.member_id
+        ):
+            raise risk_error("COMPENSATION_DECISION_SOURCE_MISMATCH", 409)
+        final_loss = await self._final_loss(session, liability, trust_case, decision)
+        await self._check_shared_loss(
+            session, commitment, source.denomination, final_loss, Decimal(0)
+        )
+        await self._ensure_account_capacity(session, source)
         source_before = source.balance
         destination_before = destination.balance
-        source_after = exact_amount(source_before - transfer.amount, allow_zero=True)
-        destination_after = exact_amount(destination_before + transfer.amount, allow_zero=True)
+        with localcontext(prec=80):
+            source_after = exact_amount(source_before - transfer.amount, allow_zero=True)
+            destination_after = exact_amount(destination_before + transfer.amount, allow_zero=True)
         evidence_refs = (
             {
                 "event_id": str(transfer.authorized_event_id),
@@ -363,7 +408,8 @@ class CompensationService:
         )
         now = datetime.now(UTC)
         source.balance = source_after
-        source.executed_not_settled -= transfer.amount
+        with localcontext(prec=80):
+            source.executed_not_settled -= transfer.amount
         source.last_event_id = event.event_id
         source.updated_at = now
         source.version += 1
@@ -383,11 +429,6 @@ class CompensationService:
         transfer.accepted_at = now
         transfer.updated_at = now
         transfer.version += 1
-        liability = await session.get(
-            LiabilityCase, transfer.liability_case_id, with_for_update=True
-        )
-        if liability is None:
-            raise risk_error("LIABILITY_CASE_NOT_FOUND", 500)
         liability.status = LiabilityStatus.CLOSED.value
         liability.version += 1
         await self._audit(
@@ -430,21 +471,18 @@ class CompensationService:
         self._version(transfer.version, expected_version)
         if transfer.status != CompensationStatus.PENDING_ACCEPTANCE.value:
             raise risk_error("COMPENSATION_NOT_PENDING", 409)
-        actor = risk_role_actor(
-            principal, transfer.cooperative_id, COMPENSATION_OPERATOR_ROLES
-        )
+        actor = risk_role_actor(principal, transfer.cooperative_id, COMPENSATION_OPERATOR_ROLES)
         if actor.person_id in {
             transfer.authorized_by_member_id,
             transfer.responsible_member_id,
             transfer.recipient_member_id,
         }:
             raise risk_error("COMPENSATION_VOIDER_NOT_INDEPENDENT", 403)
-        source = await session.get(
-            ShareAccount, transfer.source_account_id, with_for_update=True
-        )
         commitment = await session.get(
             ExposureCommitment, transfer.commitment_id, with_for_update=True
         )
+        await lock_cooperative(session, transfer.cooperative_id)
+        source = await session.get(ShareAccount, transfer.source_account_id, with_for_update=True)
         if source is None or commitment is None:
             raise risk_error("COMPENSATION_ACCOUNT_NOT_FOUND", 404)
         if (
@@ -493,11 +531,13 @@ class CompensationService:
             ),
         )
         now = datetime.now(UTC)
-        source.executed_not_settled -= transfer.amount
+        with localcontext(prec=80):
+            source.executed_not_settled -= transfer.amount
         source.last_event_id = event.event_id
         source.updated_at = now
         source.version += 1
-        commitment.executed_amount -= transfer.amount
+        with localcontext(prec=80):
+            commitment.executed_amount -= transfer.amount
         commitment.version += 1
         transfer.status = CompensationStatus.VOIDED.value
         transfer.voided_by_user_id = principal.user_id
@@ -540,9 +580,7 @@ class CompensationService:
             raise risk_error("COMPENSATION_DECISION_SOURCE_MISMATCH", 409)
         now = datetime.now(UTC)
         if decision.stage == "ORIGINAL":
-            appeal = await session.scalar(
-                select(Appeal.id).where(Appeal.case_id == trust_case.id)
-            )
+            appeal = await session.scalar(select(Appeal.id).where(Appeal.case_id == trust_case.id))
             if (
                 trust_case.status != "DECIDED"
                 or trust_case.appeal_until is None
@@ -561,11 +599,7 @@ class CompensationService:
                     Appeal.status == "DECIDED",
                 )
             )
-            if (
-                trust_case.status != "CLOSED"
-                or appeal is None
-                or decision.outcome != "AFFIRMED"
-            ):
+            if trust_case.status != "CLOSED" or appeal is None or decision.outcome != "AFFIRMED":
                 raise risk_error("COMPENSATION_DECISION_NOT_FINAL", 409)
         else:
             raise risk_error("COMPENSATION_DECISION_NOT_FINAL", 409)
@@ -599,37 +633,85 @@ class CompensationService:
             raise risk_error("COMPENSATION_SOURCE_ACCOUNT_MISMATCH", 409)
 
     @staticmethod
-    async def _ensure_account_capacity(
-        session: AsyncSession,
-        source: ShareAccount,
+    def _validate_source(
         commitment: ExposureCommitment,
-        amount: Decimal,
+        liability: LiabilityCase,
+        source: ShareAccount,
+        destination: ShareAccount,
+        at: datetime,
     ) -> None:
-        reserved = await session.scalar(
+        check_commitment_terms(commitment)
+        ensure_contour_supports(
+            ShareContour(source.contour), CommitmentType(commitment.commitment_type)
+        )
+        if (
+            commitment.status != CommitmentStatus.ACTIVE.value
+            or commitment.accepted_event_id is None
+            or commitment.accepted_at is None
+            or commitment.accepted_at > at
+            or not commitment.starts_at <= at < commitment.expires_at
+            or commitment.account_id != source.id
+            or commitment.owner_member_id != source.member_id
+            or commitment.cooperative_id != liability.cooperative_id
+            or liability.commitment_id != commitment.id
+            or commitment.beneficiary_member_id not in {None, destination.member_id}
+        ):
+            raise risk_error("COMPENSATION_COMMITMENT_NOT_EXECUTABLE", 409)
+
+    @staticmethod
+    async def _check_shared_loss(
+        session: AsyncSession,
+        commitment: ExposureCommitment,
+        denomination: str,
+        final_loss: Decimal,
+        amount: Decimal,
+    ) -> Decimal:
+        # A second guarantee or a different case number must not recreate the same damage.
+        rows = await session.execute(
             select(
-                func.coalesce(
-                    func.sum(
-                        ExposureCommitment.amount_reserved
-                        - ExposureCommitment.executed_amount
-                    ),
-                    0,
-                )
-            ).where(
-                ExposureCommitment.account_id == source.id,
-                ExposureCommitment.status == CommitmentStatus.ACTIVE.value,
+                CompensationTransfer.denomination,
+                func.sum(CompensationTransfer.amount),
+                func.min(ArbitrationDecision.established_loss),
+            )
+            .join(ExposureCommitment, ExposureCommitment.id == CompensationTransfer.commitment_id)
+            .join(
+                ArbitrationDecision,
+                ArbitrationDecision.id == CompensationTransfer.trust_decision_id,
+            )
+            .where(
+                CompensationTransfer.cooperative_id == commitment.cooperative_id,
+                ExposureCommitment.risk_id == commitment.risk_id,
+                CompensationTransfer.status.in_(("PENDING_ACCEPTANCE", "SETTLED")),
+            )
+            .group_by(CompensationTransfer.denomination)
+        )
+        prior = Decimal(0)
+        for unit, used, bound in rows:
+            if unit != denomination or bound is None:
+                raise risk_error("COMPENSATION_SHARED_LOSS_REVIEW_REQUIRED", 409)
+            prior = Decimal(used)
+            final_loss = min(final_loss, bound)
+        with localcontext(prec=80):
+            if prior + amount > final_loss:
+                raise risk_error("COMPENSATION_SHARED_LOSS_EXCEEDED", 409)
+        return prior
+
+    @staticmethod
+    async def _ensure_account_capacity(session: AsyncSession, source: ShareAccount) -> None:
+        # Authorization moves an amount from reserved to pending. Settlement
+        # reduces pending and balance equally. Neither can eat the protected part.
+        reserved = (await active_reservations(session, [source.id])).get(source.id, Decimal(0))
+        pending = await session.scalar(
+            select(func.coalesce(func.sum(CompensationTransfer.amount), 0)).where(
+                CompensationTransfer.source_account_id == source.id,
+                CompensationTransfer.status == "PENDING_ACCEPTANCE",
             )
         )
-        reserved_after = Decimal(reserved or 0)
-        if commitment.status == CommitmentStatus.ACTIVE.value:
-            reserved_after -= amount
-        protected_after = (
-            source.protected_amount
-            + source.executed_not_settled
-            + amount
-            + reserved_after
-        )
-        if protected_after > source.balance:
-            raise risk_error("COMPENSATION_ACCOUNT_AVAILABLE_EXCEEDED", 409)
+        if pending != source.executed_not_settled:
+            raise risk_error("COMPENSATION_RESERVATION_BROKEN", 409)
+        with localcontext(prec=80):
+            if source.protected_amount + source.executed_not_settled + reserved > source.balance:
+                raise risk_error("COMPENSATION_ACCOUNT_AVAILABLE_EXCEEDED", 409)
 
     @staticmethod
     async def _locked_accounts(
@@ -659,13 +741,6 @@ class CompensationService:
         )
         if member is None or member.status != "ACTIVE" or membership is None:
             raise risk_error("MEMBER_NOT_ELIGIBLE", 409)
-
-    @staticmethod
-    async def _lock_cooperative(session: AsyncSession, cooperative_id: UUID) -> None:
-        await session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
-            {"key": f"cooperative-clearing:risk:{cooperative_id}"},
-        )
 
     @staticmethod
     def _version(current: int, expected: int) -> None:

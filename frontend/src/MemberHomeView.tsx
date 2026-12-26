@@ -28,7 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AdminApiError } from "./api/admin";
@@ -59,7 +59,7 @@ import "./member.css";
 
 function formatAmount(value: string, unit?: string | null): string {
   const locale = document.documentElement.lang.startsWith("en") ? "en-US" : "ru-RU";
-  const formatted = formatDecimal(value, locale, { maximumFractionDigits: 4 });
+  const formatted = formatDecimal(value, locale, { maximumFractionDigits: 12 });
   return unit ? `${formatted} ${unit}` : formatted;
 }
 function BalanceValue({ value, unit }: { value: string; unit: string }) {
@@ -294,6 +294,7 @@ function AddressBookSection({ cooperativeId, contactName }: { cooperativeId: str
 export default function MemberHomeView({ onNavigate }: { onNavigate: (view: "discovery" | "exchange", section?: "search" | "sell" | "intents") => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const [accountId, setAccountId] = useState("");
   const dashboard = useQuery({ queryKey: ["participant-dashboard"], queryFn: getParticipantDashboard });
   const revoke = useMutation({
     mutationFn: (offer: ParticipantOffer) => revokeOwnOffer(offer, t("member.offers.revokeReason")),
@@ -310,7 +311,6 @@ export default function MemberHomeView({ onNavigate }: { onNavigate: (view: "dis
 
   const data = dashboard.data;
   const cooperative = data.memberships.find((item) => item.membership_status === "ACTIVE") ?? data.memberships[0];
-  const sharesUnit = data.shares.denomination ?? t("market.sharesUnit");
   const activeOffers = data.offers.filter((item) => item.status === "ACTIVE");
   const activeObligations = data.obligations.filter((item) => !["FULFILLED", "CLOSED"].includes(item.status));
   const sourceCount = data.shares.accounts.reduce((total, account) => total + account.sources.length, 0);
@@ -319,6 +319,8 @@ export default function MemberHomeView({ onNavigate }: { onNavigate: (view: "dis
     (a, b) => contourOrder.indexOf(a.contour) - contourOrder.indexOf(b.contour),
   );
 
+  const selectedAccount = accounts.find((account) => account.id === accountId) ?? accounts[0];
+  const sharesUnit = selectedAccount?.denomination ?? t("market.sharesUnit");
   return <div className="view-stack member-home-view">
     <header className="member-heading">
       <div className="member-avatar"><UserRound size={28} /></div>
@@ -327,14 +329,35 @@ export default function MemberHomeView({ onNavigate }: { onNavigate: (view: "dis
     </header>
 
     <section className="member-balance-band" aria-labelledby="member-balance-title">
-      <div className="member-balance-primary"><span id="member-balance-title">{t("member.shares.available")}</span><strong><BalanceValue value={data.shares.available} unit={sharesUnit} /></strong><small>{t("member.shares.availableHint")}</small></div>
+      <div className="member-balance-primary">
+        {accounts.length > 1 && <select
+          aria-label={t("member.shares.byAccount")}
+          value={selectedAccount?.id}
+          onChange={(event) => setAccountId(event.target.value)}
+        >
+          {accounts.map((account) => <option key={account.id} value={account.id}>
+            {[t(`member.contour.${account.contour}`), account.denomination,
+              data.memberships.length > 1 && data.memberships.find((item) => item.cooperative_id === account.cooperative_id)?.cooperative_name,
+            ].filter(Boolean).join(" · ")}
+          </option>)}
+        </select>}
+        <span id="member-balance-title">{t("member.shares.available")}</span>
+        <strong><BalanceValue value={selectedAccount?.available ?? "0"} unit={sharesUnit} /></strong>
+        <small>{t("member.shares.availableHint")}</small>
+      </div>
       <dl>
-        <div><dt><WalletCards size={18} />{t("member.shares.total")}</dt><dd><BalanceValue value={data.shares.total_balance} unit={sharesUnit} /></dd></div>
-        <div><dt><LockKeyhole size={18} />{t("member.shares.reserved")}</dt><dd><BalanceValue value={data.shares.reserved} unit={sharesUnit} /></dd></div>
-        <div><dt><ShieldCheck size={18} />{t("member.shares.protected")}</dt><dd><BalanceValue value={data.shares.protected} unit={sharesUnit} /></dd></div>
-        <div><dt><CircleDollarSign size={18} />{t("member.earned")}</dt><dd><BalanceValue value={data.exchange_position.earned_settled} unit={sharesUnit} /></dd></div>
-        <div><dt><Clock3 size={18} />{t("member.expected")}</dt><dd><BalanceValue value={data.exchange_position.expected_incoming} unit={sharesUnit} /></dd></div>
-        <div><dt><CircleArrowOutUpRight size={18} />{t("member.due")}</dt><dd><BalanceValue value={data.exchange_position.expected_outgoing} unit={sharesUnit} /></dd></div>
+        <div><dt><WalletCards size={18} />{t("member.shares.total")}</dt><dd><BalanceValue value={selectedAccount?.balance ?? "0"} unit={sharesUnit} /></dd></div>
+        <div><dt><LockKeyhole size={18} />{t("member.shares.reserved")}</dt><dd><BalanceValue value={selectedAccount?.reserved ?? "0"} unit={sharesUnit} /></dd></div>
+        <div><dt><ShieldCheck size={18} />{t("member.shares.protected")}</dt><dd><BalanceValue value={selectedAccount?.protected ?? "0"} unit={sharesUnit} /></dd></div>
+        {data.exchange_positions.map((position) => {
+          const owner = data.memberships.find((item) => item.cooperative_id === position.cooperative_id);
+          const unit = [position.unit_code, data.memberships.length > 1 && owner?.cooperative_name].filter(Boolean).join(" · ");
+          return <Fragment key={position.unit_id}>
+            <div><dt><CircleDollarSign size={18} />{t("member.earned")}</dt><dd><BalanceValue value={position.earned_settled} unit={unit} /></dd></div>
+            <div><dt><Clock3 size={18} />{t("member.expected")}</dt><dd><BalanceValue value={position.expected_incoming} unit={unit} /></dd></div>
+            <div><dt><CircleArrowOutUpRight size={18} />{t("member.due")}</dt><dd><BalanceValue value={position.expected_outgoing} unit={unit} /></dd></div>
+          </Fragment>;
+        })}
       </dl>
     </section>
 
@@ -354,7 +377,7 @@ export default function MemberHomeView({ onNavigate }: { onNavigate: (view: "dis
       <div className="member-section-heading"><div><h2 id="member-offers-title">{t("member.offers.title")}</h2><p>{t("member.offers.subtitle")}</p></div><button className="member-primary-command" onClick={() => onNavigate("discovery", "sell")}><PackagePlus size={18} />{t("member.offers.add")}</button></div>
       {!data.offers.length ? <div className="member-empty"><Store size={25} /><strong>{t("member.offers.empty")}</strong><button onClick={() => onNavigate("discovery", "sell")}>{t("member.offers.addFirst")}</button></div> : <div className="member-offer-grid">{data.offers.map((offer) => { const title = offerTitle(offer, t); return <article className={offer.status !== "ACTIVE" ? "inactive" : ""} key={offer.record_id}>
         <OfferImage offer={offer} title={title} />
-        <div className="member-offer-body"><div className="member-offer-top"><span>{t(offer.kind === "SERVICE" ? "market.service" : "market.product")}</span><span className={`status ${offer.status === "ACTIVE" ? "good" : "warn"}`}>{t(`member.offers.status.${offer.status}`)}</span></div><h3>{title}</h3><p>{formatAmount(offer.quantity_available, t(`units.${offer.unit_code.toLowerCase()}`, { defaultValue: offer.unit_code }))}</p><div className="member-offer-price"><strong>{formatAmount(offer.unit_price, t("market.sharesUnit"))}</strong><span>/ {t(`units.${offer.unit_code.toLowerCase()}`, { defaultValue: offer.unit_code })}</span></div>{offer.pickup_address_text ? <small className="member-offer-address"><MapPin size={14} />{t("member.offers.pickupAt")} {offer.pickup_address_text}</small> : null}<small>{t("member.offers.until")} {formatLocalDateTime(offer.availability_until)}</small>{offer.status === "ACTIVE" ? <button className="icon-button member-offer-remove" title={t("member.offers.revoke")} onClick={() => revoke.mutate(offer)} disabled={revoke.isPending}><Trash2 size={17} /></button> : null}</div>
+        <div className="member-offer-body"><div className="member-offer-top"><span>{t(offer.kind === "SERVICE" ? "market.service" : "market.product")}</span><span className={`status ${offer.status === "ACTIVE" ? "good" : "warn"}`}>{t(`member.offers.status.${offer.status}`)}</span></div><h3>{title}</h3><p>{formatAmount(offer.quantity_available, t(`units.${offer.unit_code.toLowerCase()}`, { defaultValue: offer.unit_code }))}</p><div className="member-offer-price"><strong>{formatAmount(offer.unit_price, offer.valuation_unit)}</strong><span>/ {t(`units.${offer.unit_code.toLowerCase()}`, { defaultValue: offer.unit_code })}</span></div>{offer.pickup_address_text ? <small className="member-offer-address"><MapPin size={14} />{t("member.offers.pickupAt")} {offer.pickup_address_text}</small> : null}<small>{t("member.offers.until")} {formatLocalDateTime(offer.availability_until)}</small>{offer.status === "ACTIVE" ? <button className="icon-button member-offer-remove" title={t("member.offers.revoke")} onClick={() => revoke.mutate(offer)} disabled={revoke.isPending}><Trash2 size={17} /></button> : null}</div>
       </article>; })}</div>}
       {revoke.isError ? <p className="form-error">{errorText(revoke.error)}</p> : null}
       <p className="member-section-foot">{t("member.offers.activeCount", { count: activeOffers.length })}</p>
@@ -363,26 +386,84 @@ export default function MemberHomeView({ onNavigate }: { onNavigate: (view: "dis
     <div className="member-two-columns member-activity-grid">
       <section className="member-section" aria-labelledby="member-purchases-title">
         <div className="member-section-heading"><div><h2 id="member-purchases-title">{t("member.activity.purchases")}</h2><p>{t("member.activity.purchasesHint")}</p></div><History size={22} /></div>
-        {!data.purchases.length ? <div className="member-empty compact"><History size={22} /><span>{t("member.activity.noPurchases")}</span></div> : <div className="member-history-list">{data.purchases.slice(0, 6).map((item) => <article key={item.id}><div><span className="member-history-kind">{t("member.activity.received")}</span><strong>{item.description}</strong><small>{formatAmount(item.quantity, localizedUnit(item.unit_code, t))}</small></div><div><span className={`status ${item.status === "COMMITTED" ? "good" : "warn"}`}>{t(`member.activity.status.${item.status}`)}</span><b>{formatAmount(item.landed_cost, sharesUnit)}</b><small>{formatLocalDateTime(item.committed_at ?? item.created_at)}</small></div></article>)}</div>}
+        {!data.purchases.length ? <div className="member-empty compact"><History size={22} /><span>{t("member.activity.noPurchases")}</span></div> : <div className="member-history-list">{data.purchases.slice(0, 6).map((item) => <article key={item.id}><div><span className="member-history-kind">{t("member.activity.received")}</span><strong>{item.description}</strong><small>{formatAmount(item.quantity, localizedUnit(item.unit_code, t))}</small></div><div><span className={`status ${item.status === "COMMITTED" ? "good" : "warn"}`}>{t(`member.activity.status.${item.status}`)}</span><b>{formatAmount(item.landed_cost, item.valuation_unit)}</b><small>{formatLocalDateTime(item.committed_at ?? item.created_at)}</small></div></article>)}</div>}
       </section>
 
       <section className="member-section" aria-labelledby="member-sales-title">
         <div className="member-section-heading"><div><h2 id="member-sales-title">{t("member.activity.sales")}</h2><p>{t("member.activity.salesHint")}</p></div><Store size={22} /></div>
-        {!data.sales.length ? <div className="member-empty compact"><Store size={22} /><span>{t("member.activity.noSales")}</span></div> : <div className="member-history-list">{data.sales.slice(0, 6).map((item) => <article key={item.id}><div><span className="member-history-kind">{t("member.activity.ordered")}</span><strong>{item.description}</strong><small>{formatAmount(item.quantity, localizedUnit(item.unit_code, t))}</small>{item.delivery_address_text ? <small className="member-history-address"><MapPin size={13} />{t("member.activity.deliverTo")} {item.delivery_address_text}</small> : null}</div><div><span className={`status ${item.status === "COMMITTED" ? "good" : "warn"}`}>{t(`member.activity.status.${item.status}`)}</span><b>{formatAmount(item.goods_value, sharesUnit)}</b><small>{formatLocalDateTime(item.committed_at ?? item.created_at)}</small></div></article>)}</div>}
+        {!data.sales.length ? <div className="member-empty compact"><Store size={22} /><span>{t("member.activity.noSales")}</span></div> : <div className="member-history-list">{data.sales.slice(0, 6).map((item) => <article key={item.id}><div><span className="member-history-kind">{t("member.activity.ordered")}</span><strong>{item.description}</strong><small>{formatAmount(item.quantity, localizedUnit(item.unit_code, t))}</small>{item.delivery_address_text ? <small className="member-history-address"><MapPin size={13} />{t("member.activity.deliverTo")} {item.delivery_address_text}</small> : null}</div><div><span className={`status ${item.status === "COMMITTED" ? "good" : "warn"}`}>{t(`member.activity.status.${item.status}`)}</span><b>{formatAmount(item.goods_value, item.valuation_unit)}</b><small>{formatLocalDateTime(item.committed_at ?? item.created_at)}</small></div></article>)}</div>}
       </section>
     </div>
 
+    {Boolean(data.trade_positions?.length) && <section className="member-section">
+      <h2>{t("member.settlement.trade")}</h2>
+      <p>{t("member.settlement.tradeHint")}</p>
+      <div className="member-responsibility-list">
+        {data.trade_positions?.map((line) => <article key={line.policy_id}>
+          <strong>{data.memberships.find((m) => m.cooperative_id === line.cooperative_id)?.cooperative_name} · {line.unit}</strong>
+          <dl>{(["debt", "debt_limit", "debt_available", "receivables", "receivables_limit", "receivables_available"] as const).map((key) =>
+            <div key={key}><dt>{t(`member.settlement.${key}`)}</dt><dd>{formatAmount(line[key], line.unit)}</dd></div>
+          )}</dl>
+          {line.valid_until && <>
+            <p>{t("liquidity.personal", { until: formatLocalDateTime(line.valid_until) })} · {t("liquidity." + line.liquidity_reason)}</p>
+            <dl>{(["static_debt_limit", "liquidity_budget", "liquidity_required", "liquidity_deduction"] as const).map(key =>
+              <div key={key}><dt>{t("liquidity." + key)}</dt><dd>{formatAmount(line[key] ?? "0", line.unit)}</dd></div>
+            )}</dl>
+          </>}
+        </article>)}
+      </div>
+    </section>}
     <section className="member-section" aria-labelledby="member-responsibility-title">
       <div className="member-section-heading"><div><h2 id="member-responsibility-title">{t("member.responsibility.title")}</h2><p>{t("member.responsibility.subtitle")}</p></div><ClipboardList size={22} /></div>
       {!activeObligations.length && !data.commitments.length ? <div className="member-empty compact"><BadgeCheck size={22} /><span>{t("member.responsibility.empty")}</span></div> : <div className="member-responsibility-list">
-        {activeObligations.slice(0, 8).map((obligation) => <article key={obligation.id}><div className="member-responsibility-heading"><span className={obligation.direction === "OWE" ? "owe" : "receive"}>{t(`member.responsibility.direction.${obligation.direction}`)}</span><span className="status warn">{t(`member.responsibility.status.${obligation.status}`)}</span></div><strong>{obligationTitle(obligation, data.purchases, data.sales, t)}</strong><dl><div><dt>{t("member.responsibility.remaining")}</dt><dd>{formatAmount(remainingAmount(obligation.quantity_total, obligation.quantity_fulfilled, obligation.quantity_cleared), localizedUnit(obligation.unit_code, t))}</dd></div><div><dt>{t("member.responsibility.dueAt")}</dt><dd>{formatLocalDateTime(obligation.due_at)}</dd></div></dl>{obligation.clearing_allowed ? <small>{t("member.responsibility.clearingAllowed")}</small> : null}</article>)}
-        {data.commitments.map((commitment) => <article key={commitment.id}><div className="member-responsibility-heading"><span className="owe">{t(`member.responsibility.type.${commitment.type}`)}</span><span className="status warn">{t(`member.responsibility.commitmentStatus.${commitment.status}`)}</span></div><strong>{t("member.responsibility.shareExposure")}</strong><dl><div><dt>{t("member.responsibility.reserved")}</dt><dd>{formatAmount(commitment.amount_reserved, sharesUnit)}</dd></div><div><dt>{t("member.responsibility.expiresAt")}</dt><dd>{formatLocalDateTime(commitment.expires_at)}</dd></div></dl></article>)}
+        {activeObligations.map((obligation) => {
+          const info = obligation.settlement;
+          const unit = localizedUnit(obligation.unit_code, t);
+          const outgoing = obligation.direction === "OWE";
+          const counterparty = outgoing
+            ? obligation.creditor_name ?? obligation.creditor_member_id
+            : obligation.debtor_name ?? obligation.debtor_member_id;
+          return <article key={obligation.id}>
+            <div className="member-responsibility-heading">
+              <span className={outgoing ? "owe" : "receive"}>{t(`member.responsibility.direction.${obligation.direction}`)}</span>
+              <span className="status warn">{t(`member.responsibility.status.${obligation.status}`)}</span>
+            </div>
+            <strong>{obligationTitle(obligation, data.purchases, data.sales, t)}</strong>
+            <small>{t(outgoing ? "member.settlement.creditor" : "member.settlement.debtor")} · {counterparty}</small>
+            <dl>
+              {info ? (["recognized", "conditional", "settled", "outstanding", "exposure", "limit", "eligible_amount"] as const).map((key) =>
+                info[key] != null && <div key={key}><dt>{t(`member.settlement.${key}`)}</dt><dd>{formatAmount(info[key], unit)}</dd></div>
+              ) : <>
+                <div><dt>{t("member.settlement.accepted")}</dt><dd>{formatAmount(obligation.quantity_fulfilled, unit)}</dd></div>
+                <div><dt>{t("member.responsibility.remaining")}</dt><dd>{formatAmount(remainingAmount(obligation.quantity_total, obligation.quantity_fulfilled, obligation.quantity_cleared), unit)}</dd></div>
+              </>}
+              <div><dt>{t("member.responsibility.dueAt")}</dt><dd>{formatLocalDateTime(obligation.due_at)}</dd></div>
+            </dl>
+            {info && <small>{info.reason
+              ? t(`member.settlement.reason.${info.reason}`, { defaultValue: t("member.settlement.reason.REVIEW_REQUIRED") })
+              : t("member.settlement.permitted", { version: info.policy_version })}</small>}
+          </article>;
+        })}
+        {data.commitments.map((commitment) => {
+          const proposed = commitment.status === "PROPOSED";
+          const executed = commitment.executed_amount ?? "0";
+          return <article key={commitment.id}>
+            <div className="member-responsibility-heading"><span className="owe">{t(`member.responsibility.type.${commitment.type}`)}</span><span className="status warn">{t(`member.responsibility.commitmentStatus.${commitment.status}`)}</span></div>
+            <strong>{t("member.responsibility.shareExposure")}</strong>
+            <dl>
+              <div><dt>{t(proposed ? "member.settlement.proposed" : "member.responsibility.reserved")}</dt><dd>{formatAmount(decimalSubtract(commitment.amount_reserved, executed), commitment.denomination)}</dd></div>
+              <div><dt>{t("member.settlement.loss")}</dt><dd>{formatAmount(decimalSubtract(commitment.max_loss, executed), commitment.denomination)}</dd></div>
+              <div><dt>{t("member.responsibility.expiresAt")}</dt><dd>{formatLocalDateTime(commitment.expires_at)}</dd></div>
+            </dl>
+            <small>{commitment.release_condition}</small>
+          </article>;
+        })}
       </div>}
     </section>
     <div className="member-two-columns">
       <section className="member-section" aria-labelledby="share-contours-title">
         <div className="member-section-heading"><div><h2 id="share-contours-title">{t("member.shares.contours")}</h2><p>{t("member.shares.contoursHint")}</p></div><WalletCards size={22} /></div>
-        {!accounts.length ? <div className="member-empty compact"><WalletCards size={22} /><span>{t("member.shares.noContours")}</span></div> : <div className="member-account-list">{accounts.map((account) => <details key={account.id} open={accounts.length === 1}><summary><span><strong>{t(`member.contour.${account.contour}`)}</strong><small>{account.denomination}</small></span><b>{formatAmount(account.balance, account.denomination)}</b></summary><dl><div><dt>{t("member.shares.available")}</dt><dd>{formatAmount(account.available, account.denomination)}</dd></div><div><dt>{t("member.shares.protected")}</dt><dd>{formatAmount(account.protected, account.denomination)}</dd></div><div><dt>{t("member.shares.reserved")}</dt><dd>{formatAmount(account.reserved, account.denomination)}</dd></div><div><dt>{t("member.shares.policy")}</dt><dd>{account.policy ? `v${account.policy.version} · ${account.policy.terms_hash.slice(7, 19)}` : "—"}</dd></div><div><dt>{t("member.shares.maxExposure")}</dt><dd>{account.policy ? formatAmount(account.policy.max_member_exposure, account.denomination) : "—"}</dd></div></dl>{account.sources.map((source) => <p key={source.event_id}><strong>{t("member.shares.source")}</strong> {source.source_reference} · {formatAmount(source.amount, account.denomination)} · {formatLocalDateTime(source.created_at)}</p>)}</details>)}</div>}
+        {!accounts.length ? <div className="member-empty compact"><WalletCards size={22} /><span>{t("member.shares.noContours")}</span></div> : <div className="member-account-list">{accounts.map((account) => <details key={account.id} open={accounts.length === 1}><summary><span><strong>{t(`member.contour.${account.contour}`)}</strong><small>{[account.denomination, data.memberships.length > 1 && data.memberships.find((item) => item.cooperative_id === account.cooperative_id)?.cooperative_name].filter(Boolean).join(" · ")}</small></span><b>{formatAmount(account.balance, account.denomination)}</b></summary><dl><div><dt>{t("member.shares.available")}</dt><dd>{formatAmount(account.available, account.denomination)}</dd></div><div><dt>{t("member.shares.protected")}</dt><dd>{formatAmount(account.protected, account.denomination)}</dd></div><div><dt>{t("member.shares.reserved")}</dt><dd>{formatAmount(account.reserved, account.denomination)}</dd></div><div><dt>{t("member.shares.policy")}</dt><dd>{account.policy ? `v${account.policy.version} · ${account.policy.terms_hash.slice(7, 19)}` : "—"}</dd></div><div><dt>{t("member.shares.maxExposure")}</dt><dd>{account.policy ? formatAmount(account.policy.max_member_exposure, account.denomination) : "—"}</dd></div></dl>{account.sources.map((source) => <p key={source.event_id}><strong>{t("member.shares.source")}</strong> {source.source_reference} · {formatAmount(source.amount, account.denomination)} · {formatLocalDateTime(source.created_at)}</p>)}</details>)}</div>}
       </section>
 
       <section className="member-section" aria-labelledby="profile-title">

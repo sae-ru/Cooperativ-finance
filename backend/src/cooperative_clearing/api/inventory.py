@@ -34,6 +34,8 @@ from cooperative_clearing.modules.inventory.application.catalog import (
 from cooperative_clearing.modules.inventory.application.common import InventoryCommandResult
 from cooperative_clearing.modules.inventory.application.evidence import (
     EVIDENCE_ROLES,
+    RESERVE_EVIDENCE_KIND,
+    RESERVE_ROLES,
     EvidenceService,
     evidence_roles,
 )
@@ -555,6 +557,16 @@ async def download_evidence_content(
                 status_code=404,
             )
         _ensure_scope(principal, evidence.cooperative_id)
+        if evidence.kind == RESERVE_EVIDENCE_KIND and not any(
+            (grant.role in RESERVE_ROLES and grant.cooperative_id == evidence.cooperative_id)
+            or (grant.role == RoleCode.AUDITOR and grant.cooperative_id is None)
+            for grant in principal.roles
+        ):
+            raise DomainError(
+                code="AUTHORIZATION_DENIED",
+                message_key="errors.auth.authorization_denied",
+                status_code=403,
+            )
         content = EvidenceService(settings).read_content(evidence)
         await AuditRepository(session).record(
             action="EVIDENCE_BLOB_READ",
@@ -572,6 +584,7 @@ async def download_evidence_content(
         content=content,
         media_type=evidence.mime_type,
         headers={
+            "Cache-Control": "private, no-store",
             "Content-Disposition": f"attachment; filename*=UTF-8''{download_name}",
             "X-Content-Type-Options": "nosniff",
         },

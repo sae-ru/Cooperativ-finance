@@ -1,7 +1,7 @@
 """Pure validation, compatibility, and bounded-exposure rules for peer nodes."""
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from enum import StrEnum
 
 from cooperative_clearing.shared.domain.errors import DomainError
@@ -113,17 +113,16 @@ def bounded_amount(value: Decimal | str, *, allow_zero: bool = True) -> Decimal:
         amount = Decimal(value)
     except (InvalidOperation, ValueError) as exc:
         raise federation_error("AMOUNT_INVALID", 422) from exc
-    significant_amount = amount.normalize() if amount != 0 else Decimal(0)
-    exponent = significant_amount.as_tuple().exponent
     if (
         not amount.is_finite()
         or amount < 0
         or (not allow_zero and amount == 0)
-        or not isinstance(exponent, int)
-        or exponent < -12
         or (amount != 0 and amount.adjusted() > 25)
     ):
         raise federation_error("AMOUNT_INVALID", 422)
+    with localcontext(prec=80):
+        if amount != amount.quantize(Decimal("0.000000000001")):
+            raise federation_error("AMOUNT_INVALID", 422)
     return amount
 
 
@@ -138,7 +137,8 @@ def preview_exposure(
     reserved_value = bounded_amount(reserved)
     delta_value = bounded_amount(delta, allow_zero=False)
     limit_value = bounded_amount(limit, allow_zero=False)
-    after = current_value + reserved_value + delta_value
+    with localcontext(prec=80):
+        after = current_value + reserved_value + delta_value
     if after > limit_value:
         raise federation_error("NODE_EXPOSURE_LIMIT_EXCEEDED")
     return ExposurePreview(current_value, reserved_value, delta_value, after, limit_value)

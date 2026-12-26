@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, false, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -20,6 +20,10 @@ from cooperative_clearing.api.dependencies import (
 from cooperative_clearing.api.identity_schemas import CommandEnvelope
 from cooperative_clearing.api.identity_schemas import CommandResult as ApiCommandResult
 from cooperative_clearing.modules.clearing.application.common import ClearingCommandResult
+from cooperative_clearing.modules.clearing.application.early_warning import (
+    PaymentReview,
+    payment_review,
+)
 from cooperative_clearing.modules.clearing.application.service import ClearingService
 from cooperative_clearing.modules.clearing.domain.engine import RoundingMode, clearing_error
 from cooperative_clearing.modules.clearing.domain.verifier import verify_proof_payload
@@ -54,6 +58,9 @@ SCOPED_ADMIN_ROLES = {
 
 
 class PolicyProposeRequest(BaseModel):
+    maximum_per_obligation: Decimal | None = Field(
+        default=None, ge=0, max_digits=38, decimal_places=12
+    )
     cooperative_id: UUID
     valuation_unit_id: UUID
     decimal_scale: int = Field(ge=0, le=12)
@@ -68,6 +75,14 @@ class PolicyProposeRequest(BaseModel):
 
 class VersionRequest(BaseModel):
     expected_version: int = Field(ge=1)
+
+
+class PaymentReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    horizon_days: int = Field(ge=0, le=90)
+    buffer: Decimal = Field(ge=0, max_digits=38, decimal_places=12)
+    stop_largest: bool = False
+    stop_member: UUID | None = None
 
 
 class CycleCreateRequest(BaseModel):
@@ -109,6 +124,7 @@ class ProofVerifyRequest(BaseModel):
 
 
 class ClearingPolicyResponse(BaseModel):
+    maximum_per_obligation: Decimal | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -418,6 +434,38 @@ async def list_policies(
     async with database.session() as session:
         items = list((await session.execute(statement.limit(500))).scalars())
     return Collection(data=items, request_id=get_request_id())
+
+
+@router.post(
+    "/policies/{policy_id}/payment-dependencies", response_model=ObjectEnvelope[PaymentReview]
+)
+async def review_payment_dependencies(
+    policy_id: UUID,
+    payload: PaymentReviewRequest,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> ObjectEnvelope[PaymentReview]:
+    _require_readable(principal)
+    response.headers["Cache-Control"] = "private, no-store"
+    global_audit = any(
+        grant.role == RoleCode.AUDITOR and grant.cooperative_id is None for grant in principal.roles
+    )
+    scopes = {
+        grant.cooperative_id
+        for grant in principal.roles
+        if grant.role
+        in {RoleCode.RISK_ADMIN, RoleCode.CLEARING_CONTROLLER, RoleCode.COOPERATIVE_ADMIN}
+        and grant.cooperative_id is not None
+    }
+    if not scopes and not global_audit:
+        raise clearing_error("AUTHORIZATION_DENIED", 403)
+    async with database.read_snapshot() as session:
+        policy = await session.get(ClearingPolicy, policy_id)
+        if policy is None or (not global_audit and policy.cooperative_id not in scopes):
+            raise clearing_error("POLICY_NOT_FOUND", 404)
+        data = await payment_review(session, policy, **payload.model_dump())
+    return ObjectEnvelope(data=data, request_id=get_request_id())
 
 
 @router.get("/cycles", response_model=Collection[CycleResponse])

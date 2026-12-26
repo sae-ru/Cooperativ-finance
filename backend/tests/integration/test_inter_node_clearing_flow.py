@@ -5,6 +5,7 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Self
 from uuid import UUID, uuid4
 
 import pytest
@@ -25,6 +26,7 @@ from cooperative_clearing.modules.federation.domain.federated_clearing import (
     FederatedObligationInput,
     apply_receipt_payload,
     approval_payload,
+    commit_certificate_payload,
     prepare_receipt_payload,
     snapshot_payload,
 )
@@ -50,6 +52,7 @@ from cooperative_clearing.modules.journal.domain.crypto import (
     payload_hash,
 )
 from cooperative_clearing.shared.core.config import Settings
+from cooperative_clearing.shared.domain.errors import DomainError
 from cooperative_clearing.shared.infrastructure.database import Database
 
 
@@ -168,10 +171,9 @@ async def test_two_node_clearing_certifies_applies_and_reconciles() -> None:
                 participant_node_codes=(settings.node_code, peer_code),
             )
             local_snapshot = await service.create_local_snapshot(session, cycle_id=cycle.id)
-            assert all(
-                item["unit_code"] == policy.valuation_unit
-                for item in local_snapshot.snapshot_payload["obligations"]
-            )
+            obligations = local_snapshot.snapshot_payload["obligations"]
+            assert isinstance(obligations, list)
+            assert all(item["unit_code"] == policy.valuation_unit for item in obligations)
             remote_obligation = FederatedObligationInput(
                 obligation_id=str(uuid4()),
                 home_node_code=peer_code,
@@ -334,8 +336,10 @@ async def test_two_node_clearing_certifies_applies_and_reconciles() -> None:
 
 
 @pytest.mark.integration
-async def test_expired_prepare_unlocks_obligations_and_bilateral_exposure(
+@pytest.mark.parametrize("decision", ["unsigned", "commit", "cancel"])
+async def test_expired_prepare_respects_signed_decision(
     monkeypatch: pytest.MonkeyPatch,
+    decision: str,
 ) -> None:
     suffix = uuid4().hex[:12]
     settings = Settings(
@@ -359,10 +363,9 @@ async def test_expired_prepare_unlocks_obligations_and_bilateral_exposure(
         current = initial_now
 
         @classmethod
-        def now(cls, tz: object = None) -> datetime:
-            if tz is None:
-                return cls.current.replace(tzinfo=None)
-            return cls.current
+        def now(cls, tz: object = None) -> Self:
+            value = cls.current if tz is not None else cls.current.replace(tzinfo=None)
+            return cls.fromisoformat(value.isoformat())
 
     try:
         monkeypatch.setattr(
@@ -397,17 +400,16 @@ async def test_expired_prepare_unlocks_obligations_and_bilateral_exposure(
                 actor=actor,
                 cycle_id=cycle_id,
                 cycle_code=f"EXPIRY-{suffix}",
-                coordinator_node_code=settings.node_code,
+                coordinator_node_code=peer_code,
                 policy=policy,
                 period_start=initial_now - timedelta(days=1),
                 period_end=initial_now + timedelta(minutes=1),
                 participant_node_codes=(settings.node_code, peer_code),
             )
             local_snapshot = await service.create_local_snapshot(session, cycle_id=cycle.id)
-            assert all(
-                item["unit_code"] == policy.valuation_unit
-                for item in local_snapshot.snapshot_payload["obligations"]
-            )
+            obligations = local_snapshot.snapshot_payload["obligations"]
+            assert isinstance(obligations, list)
+            assert all(item["unit_code"] == policy.valuation_unit for item in obligations)
             remote_obligation = FederatedObligationInput(
                 obligation_id=str(uuid4()),
                 home_node_code=peer_code,
@@ -445,6 +447,37 @@ async def test_expired_prepare_unlocks_obligations_and_bilateral_exposure(
                 snapshot_hash=local_snapshot.snapshot_hash,
             )
             assert receipt.expires_at > ControlledDateTime.current
+            if decision != "unsigned":
+                proposal = {
+                    "cycle_id": str(cycle.id),
+                    "coordinator_node_code": peer_code,
+                    "policy_hash": policy.policy_hash,
+                    **preview.payload(),
+                    "result_hash": preview.result_hash,
+                }
+                with pytest.raises(DomainError, match="FEDERATED_PROPOSAL_VERIFICATION_FAILED"):
+                    await service.accept_proposal(
+                        session,
+                        cycle_id=cycle_id,
+                        actor=actor,
+                        artifact=_signed({**proposal, "entries": []}, "result_hash", peer_signer),
+                    )
+                await service.accept_proposal(
+                    session,
+                    cycle_id=cycle_id,
+                    actor=actor,
+                    artifact=_signed(proposal, "result_hash", peer_signer),
+                )
+                controller = _principal(
+                    settings, "security", "demo-member-elena", RoleCode.CLEARING_CONTROLLER
+                )
+                controller_actor = await federation_actor(
+                    session, controller, {RoleCode.CLEARING_CONTROLLER}
+                )
+                approved = await service.approve_local(
+                    session, cycle_id=cycle_id, actor=controller_actor
+                )
+
             await session.commit()
 
         ControlledDateTime.current = initial_now + timedelta(hours=1)
@@ -456,7 +489,7 @@ async def test_expired_prepare_unlocks_obligations_and_bilateral_exposure(
                 session, settings=settings, batch_size=10
             )
             await session.commit()
-            assert expired.released_cycles == 1
+            assert expired.released_cycles == int(decision == "unsigned")
             assert repeated.released_cycles == 0
 
         async with database.session() as session:
@@ -482,13 +515,92 @@ async def test_expired_prepare_unlocks_obligations_and_bilateral_exposure(
                 )
             ).scalar_one()
 
-            assert persisted_cycle is not None and persisted_cycle.status == "PREPARE_EXPIRED"
-            assert persisted_cycle.certificate_hash is None
+            assert persisted_cycle is not None and persisted_cycle.certificate_hash is None
             assert persisted_obligation is not None
-            assert persisted_obligation.status == "CONFIRMED"
-            assert persisted_obligation.prepared_cycle_id is None
             assert persisted_receipt.expires_at < ControlledDateTime.current
-            assert exposure.reserved_amount == Decimal(0)
+            if decision == "unsigned":
+                assert persisted_cycle.status == "PREPARE_EXPIRED"
+                assert persisted_obligation.status == "CONFIRMED"
+                assert persisted_obligation.prepared_cycle_id is None
+                assert exposure.reserved_amount == 0
+                return
+            assert persisted_obligation.status == "PREPARED"
+            assert persisted_obligation.prepared_cycle_id == cycle_id
+            assert exposure.reserved_amount > 0
+            with pytest.raises(DomainError, match="FEDERATED_DECISION_PENDING"):
+                await service.release_local_prepare(session, cycle_id=cycle_id, expired=True)
+            if decision == "cancel":
+                await service.release_local_prepare(
+                    session, cycle_id=cycle_id, expired=False, coordinator_decision=True
+                )
+                assert persisted_cycle.status == "REJECTED"
+                assert exposure.reserved_amount == 0
+                await session.commit()
+                return
+
+            # Certificate issued while the two reservations were valid, delivered an hour later.
+            certified_at = initial_now + timedelta(seconds=2)
+            remote_preparation = prepare_receipt_payload(
+                cycle_id=str(cycle_id),
+                node_code=peer_code,
+                input_hash=preview.clearing.input_hash,
+                snapshot_hash=str(remote_payload["snapshot_hash"]),
+                obligation_versions={remote_obligation.obligation_id: 1},
+                reserved_by_unit={"DEMO": remote_obligation.amount},
+                expires_at=receipt.expires_at,
+            )
+            remote_approval = approval_payload(
+                cycle_id=str(cycle_id),
+                node_code=peer_code,
+                input_hash=preview.clearing.input_hash,
+                result_hash=preview.result_hash,
+                prepare_receipt_hash=str(remote_preparation["receipt_hash"]),
+                approved_at=initial_now + timedelta(seconds=1),
+            )
+            await service.accept_prepare_receipt(
+                session,
+                cycle_id=cycle_id,
+                actor=actor,
+                certified_at=certified_at,
+                artifact=_signed(remote_preparation, "receipt_hash", peer_signer),
+            )
+            await service.accept_approval(
+                session,
+                cycle_id=cycle_id,
+                actor=actor,
+                certified_at=certified_at,
+                artifact=_signed(remote_approval, "approval_hash", peer_signer),
+            )
+            document = commit_certificate_payload(
+                cycle_id=str(cycle_id),
+                coordinator_node_code=peer_code,
+                input_hash=preview.clearing.input_hash,
+                result_hash=preview.result_hash,
+                required_node_codes=preview.affected_node_codes,
+                policy_hash=policy.policy_hash,
+                prepare_receipt_hashes={
+                    settings.node_code: receipt.receipt_hash,
+                    peer_code: str(remote_preparation["receipt_hash"]),
+                },
+                approval_hashes={
+                    settings.node_code: approved.approval_hash,
+                    peer_code: str(remote_approval["approval_hash"]),
+                },
+                certified_at=certified_at,
+            )
+            artifact = _signed(document, "certificate_hash", peer_signer)
+            await service.accept_certificate(
+                session, cycle_id=cycle_id, actor=actor, artifact=artifact
+            )
+            first = await service.apply_local(session, cycle_id=cycle_id)
+            assert first.applied_amount > 0 and exposure.reserved_amount == 0
+            await session.commit()
+        async with database.session() as session:
+            await service.accept_certificate(
+                session, cycle_id=cycle_id, actor=actor, artifact=artifact
+            )
+            repeated_apply = await service.apply_local(session, cycle_id=cycle_id)
+            assert repeated_apply.id == first.id
     finally:
         await database.dispose()
 

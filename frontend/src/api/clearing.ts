@@ -1,4 +1,14 @@
 import { commandHeaders, request } from "./admin";
+import type { components } from "./schema";
+
+export type PaymentReview = components["schemas"]["PaymentReview"];
+export type PaymentScenario = components["schemas"]["PaymentReviewRequest"];
+
+export function reviewPaymentDependencies(policyId: string, scenario: PaymentScenario) {
+  return request<PaymentReview>(`/api/v1/clearing/policies/${policyId}/payment-dependencies`, {
+    method: "POST", body: JSON.stringify(scenario), cache: "no-store",
+  });
+}
 
 export type ClearingPolicy = {
   id: string;
@@ -10,6 +20,7 @@ export type ClearingPolicy = {
   decimal_scale: number;
   rounding_mode: "DOWN" | "HALF_EVEN";
   minimum_operation: string;
+  maximum_per_obligation?: string | null;
   max_iterations: number;
   max_cycle_length: number;
   dispute_window_seconds: number;
@@ -192,6 +203,7 @@ export const proposeClearingPolicy = (payload: {
   decimal_scale: number;
   rounding_mode: "DOWN" | "HALF_EVEN";
   minimum_operation: string;
+  maximum_per_obligation?: string | null;
   max_iterations: number;
   max_cycle_length: number;
   dispute_window_seconds: number;

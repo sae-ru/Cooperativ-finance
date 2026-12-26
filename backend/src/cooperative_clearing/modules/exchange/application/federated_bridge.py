@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -39,6 +39,7 @@ from cooperative_clearing.modules.journal.application.service import (
 )
 from cooperative_clearing.modules.journal.domain.crypto import payload_hash
 from cooperative_clearing.modules.journal.infrastructure.models import SignedEvent
+from cooperative_clearing.modules.risk.application.exposure import lock_cooperative
 from cooperative_clearing.shared.core.config import Settings
 
 
@@ -80,6 +81,8 @@ class FederatedPurchaseBridge:
         if intent.status != "COMMITTED" or intent.committed_event_id is None:
             raise exchange_error("PURCHASE_NOT_COMMITTED", 409)
 
+        # Readers of pending orders and open obligations must not miss the handover.
+        await lock_cooperative(session, intent.cooperative_id)
         existing = (
             await session.execute(select(Deal).where(Deal.source_purchase_intent_id == intent.id))
         ).scalar_one_or_none()
@@ -122,9 +125,9 @@ class FederatedPurchaseBridge:
         cooperative_id = await self._common_cooperative(
             session, {party.member_id for party in parties}
         )
-        if any(
-            party.role_cooperative_id not in {None, cooperative_id} for party in parties
-        ):
+        if cooperative_id != intent.cooperative_id:
+            raise exchange_error("PURCHASE_PARTY_ROLE_SCOPE_MISMATCH", 409)
+        if any(party.role_cooperative_id not in {None, cooperative_id} for party in parties):
             raise exchange_error("PURCHASE_PARTY_ROLE_SCOPE_MISMATCH", 409)
         goods_unit = await self._unit(session, cooperative_id, intent.unit_code)
         valuation_unit = await self._valuation_unit(session, cooperative_id, offer.valuation_unit)
@@ -134,8 +137,10 @@ class FederatedPurchaseBridge:
         mandatory_cost = self._amount(breakdown, "mandatory_cost")
         logistics_cost = self._amount(breakdown, "logistics_cost")
         landed_cost = self._amount(breakdown, "landed_cost")
-        if goods_cost + mandatory_cost + logistics_cost != landed_cost:
-            raise exchange_error("PURCHASE_VALUATION_INCONSISTENT", 409)
+        with localcontext(prec=80):
+            seller_amount = goods_cost + mandatory_cost
+            if seller_amount + logistics_cost != landed_cost:
+                raise exchange_error("PURCHASE_VALUATION_INCONSISTENT", 409)
 
         offer_kind = str(offer.handling_requirements.get("offer_kind", "PRODUCT")).upper()
         if offer_kind not in {"PRODUCT", "SERVICE"}:
@@ -175,11 +180,11 @@ class FederatedPurchaseBridge:
                 subject_type="OTHER",
                 subject_id=None,
                 description=f"Exchange value for {offer.description}, including mandatory fees",
-                quality_criteria="Confirmed goods fulfillment or accepted clearing entry",
+                quality_criteria="Recipient acceptance of the linked supply",
                 fulfillment_place=intent.delivery_address_text or intent.destination_region,
                 due_at=offer.fulfillment_deadline,
                 unit_id=valuation_unit.id,
-                quantity=goods_cost + mandatory_cost,
+                quantity=seller_amount,
                 partial_allowed=True,
                 evidence_required=False,
                 confirmation_method="Clearing certificate or settlement record",
@@ -222,6 +227,12 @@ class FederatedPurchaseBridge:
                 "valuation": {
                     "display_unit": offer.valuation_unit,
                     "ledger_unit": valuation_unit.code,
+                    "source_sequence": 1,
+                    "seller_sequence": 2,
+                    "delivery_sequence": 3 if logistics_cost > 0 else None,
+                    "unit_price": str(offer.unit_price),
+                    "mandatory_fee_per_unit": str(offer.mandatory_fee_per_unit),
+                    "delivery_cost_status": quote.cost_status,
                     "goods_cost": str(goods_cost),
                     "mandatory_cost": str(mandatory_cost),
                     "logistics_cost": str(logistics_cost),
@@ -566,17 +577,12 @@ class FederatedPurchaseBridge:
     ) -> UnitOfMeasure:
         unit = (
             await session.execute(
-                select(UnitOfMeasure)
-                .where(
+                select(UnitOfMeasure).where(
                     UnitOfMeasure.cooperative_id == cooperative_id,
                     UnitOfMeasure.status == "ACTIVE",
-                    (
-                        (UnitOfMeasure.code == display_code.upper())
-                        | (UnitOfMeasure.dimension == "VALUATION")
-                    ),
+                    UnitOfMeasure.code == display_code.upper(),
+                    UnitOfMeasure.dimension == "VALUATION",
                 )
-                .order_by((UnitOfMeasure.code == display_code.upper()).desc(), UnitOfMeasure.code)
-                .limit(1)
             )
         ).scalar_one_or_none()
         if unit is None:

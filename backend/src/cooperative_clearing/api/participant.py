@@ -1,13 +1,13 @@
 """Plain-language member dashboard assembled from authoritative read models."""
 
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from cooperative_clearing.api.auth import _request_uuid
@@ -17,6 +17,7 @@ from cooperative_clearing.api.dependencies import (
     SettingsDependency,
 )
 from cooperative_clearing.api.identity_schemas import CommandEnvelope, CommandResult
+from cooperative_clearing.modules.clearing.application.participant import participant_settlements
 from cooperative_clearing.modules.exchange.infrastructure.models import Deal, Obligation
 from cooperative_clearing.modules.federation.infrastructure.discovery_models import (
     FederatedOffer,
@@ -36,6 +37,8 @@ from cooperative_clearing.modules.identity.infrastructure.models import (
     UserAccount,
 )
 from cooperative_clearing.modules.inventory.infrastructure.models import UnitOfMeasure
+from cooperative_clearing.modules.risk.application.exposure import active_reservations
+from cooperative_clearing.modules.risk.application.trade import trade_positions
 from cooperative_clearing.modules.risk.infrastructure.models import (
     ExposureCommitment,
     RiskPolicy,
@@ -249,9 +252,11 @@ async def archive_participant_address(
 async def participant_dashboard(
     principal: PrincipalDependency,
     database: DatabaseDependency,
+    response: Response,
 ) -> ParticipantEnvelope:
     member_id = _require_member(principal)
-    async with database.session() as session:
+    response.headers["Cache-Control"] = "private, no-store"
+    async with database.read_snapshot() as session:
         member = await session.get(Member, member_id)
         user = await session.get(UserAccount, principal.user_id)
         if member is None or user is None or user.member_id != member.id:
@@ -280,24 +285,7 @@ async def participant_dashboard(
             ).scalars()
         )
         account_ids = [account.id for account in accounts]
-        reserved_by_account: dict[UUID, Decimal] = {}
-        if account_ids:
-            reserved_by_account = {
-                account_id: Decimal(amount)
-                for account_id, amount in (
-                    await session.execute(
-                        select(
-                            ExposureCommitment.account_id,
-                            func.coalesce(func.sum(ExposureCommitment.amount_reserved), 0),
-                        )
-                        .where(
-                            ExposureCommitment.account_id.in_(account_ids),
-                            ExposureCommitment.status.in_(("PROPOSED", "ACTIVE")),
-                        )
-                        .group_by(ExposureCommitment.account_id)
-                    )
-                ).all()
-            }
+        reserved_by_account = await active_reservations(session, list(account_ids))
         contributions = (
             list(
                 (
@@ -358,6 +346,37 @@ async def participant_dashboard(
                 )
             ).all()
         )
+        # Contract totals include amounts still awaiting acceptance. Never sum
+        # different valuation units or derive a balance from the detail page.
+        incoming = Obligation.creditor_member_id == member_id
+        outgoing = Obligation.debtor_member_id == member_id
+        settled = Obligation.quantity_fulfilled + Obligation.quantity_cleared
+        outstanding = Obligation.quantity_total - settled
+        groups = await session.execute(
+            select(
+                Obligation.cooperative_id,
+                UnitOfMeasure.code,
+                UnitOfMeasure.id,
+                func.sum(case((incoming, settled), else_=0)),
+                func.sum(case((incoming, outstanding), else_=0)),
+                func.sum(case((outgoing, outstanding), else_=0)),
+            )
+            .join(UnitOfMeasure, UnitOfMeasure.id == Obligation.unit_id)
+            .where(UnitOfMeasure.dimension == "VALUATION", or_(incoming, outgoing))
+            .group_by(Obligation.cooperative_id, UnitOfMeasure.code, UnitOfMeasure.id)
+            .order_by(Obligation.cooperative_id, UnitOfMeasure.code, UnitOfMeasure.id)
+        )
+        positions = [
+            {
+                "cooperative_id": str(coop),
+                "unit_code": code,
+                "unit_id": str(unit_id),
+                "earned_settled": _decimal(earned),
+                "expected_incoming": _decimal(receivable),
+                "expected_outgoing": _decimal(payable),
+            }
+            for coop, code, unit_id, earned, receivable, payable in groups
+        ]
         obligation_rows = list(
             (
                 await session.execute(
@@ -370,11 +389,33 @@ async def participant_dashboard(
                             Obligation.creditor_member_id == member_id,
                         )
                     )
-                    .order_by(Obligation.due_at, Obligation.id)
+                    .order_by(
+                        Obligation.status.in_(("FULFILLED", "CLOSED")),
+                        Obligation.due_at,
+                        Obligation.id,
+                    )
                     .limit(200)
                 )
             ).all()
         )
+        names = {
+            key: value
+            for key, value in await session.execute(
+                select(Member.id, Member.display_name).where(
+                    Member.id.in_(
+                        {
+                            key
+                            for row, _, _ in obligation_rows
+                            for key in (row.debtor_member_id, row.creditor_member_id)
+                        }
+                    )
+                )
+            )
+        }
+        settlements = await participant_settlements(
+            session, [(row, unit) for row, unit, _ in obligation_rows]
+        )
+        credit = await trade_positions(session, cooperative_ids, member_id)
         commitments = list(
             (
                 await session.execute(
@@ -400,16 +441,15 @@ async def participant_dashboard(
         )
 
     account_views: list[dict[str, object]] = []
-    total_available = Decimal(0)
-    total_balance = Decimal(0)
-    total_reserved = Decimal(0)
-    total_protected = Decimal(0)
-    denominations = {account.denomination for account in accounts}
+    # A share contour is a distinct purpose, even when denominations match.
+    multiple_accounts = len(accounts) > 1
+    account_units = {account.id: account.denomination for account in accounts}
     for account in accounts:
         reserved = reserved_by_account.get(account.id, Decimal(0))
-        available = (
-            account.balance - account.protected_amount - reserved - account.executed_not_settled
-        )
+        with localcontext(prec=80):
+            available = (
+                account.balance - account.protected_amount - reserved - account.executed_not_settled
+            )
         policy = policies.get(account.opening_policy_id)
         account_views.append(
             {
@@ -440,25 +480,14 @@ async def participant_dashboard(
                 "sources": contribution_sources.get(account.id, []),
             }
         )
-        total_balance += account.balance
-        total_available += available
-        total_reserved += reserved
-        total_protected += account.protected_amount
+    single = account_views[0] if len(account_views) == 1 else {}
 
-    earned = Decimal(0)
-    expected_incoming = Decimal(0)
-    expected_outgoing = Decimal(0)
+    def account_amount(field: str) -> object:
+        return None if multiple_accounts else single.get(field, "0")
+
     obligation_views: list[dict[str, object]] = []
     for obligation, unit, deal in obligation_rows:
-        settled = obligation.quantity_fulfilled + obligation.quantity_cleared
-        outstanding = obligation.quantity_total - settled
         direction = "OWE" if obligation.debtor_member_id == member_id else "RECEIVE"
-        if unit.dimension == "VALUATION":
-            if direction == "RECEIVE":
-                earned += settled
-                expected_incoming += outstanding
-            else:
-                expected_outgoing += outstanding
         obligation_views.append(
             {
                 "id": str(obligation.id),
@@ -466,6 +495,9 @@ async def participant_dashboard(
                 "cooperative_id": str(obligation.cooperative_id),
                 "debtor_member_id": str(obligation.debtor_member_id),
                 "creditor_member_id": str(obligation.creditor_member_id),
+                "creditor_name": names.get(obligation.creditor_member_id),
+                "debtor_name": names.get(obligation.debtor_member_id),
+                "settlement": settlements.get(obligation.id),
                 "source_purchase_intent_id": (
                     str(deal.source_purchase_intent_id)
                     if deal.source_purchase_intent_id is not None
@@ -543,19 +575,15 @@ async def participant_dashboard(
                 for membership, cooperative in membership_rows
             ],
             "shares": {
-                "denomination": next(iter(denominations)) if len(denominations) == 1 else None,
-                "total_balance": _decimal(total_balance),
-                "available": _decimal(total_available),
-                "protected": _decimal(total_protected),
-                "reserved": _decimal(total_reserved),
+                "denomination": single.get("denomination"),
+                "total_balance": account_amount("balance"),
+                "available": account_amount("available"),
+                "protected": account_amount("protected"),
+                "reserved": account_amount("reserved"),
                 "accounts": account_views,
                 "account_missing": not account_views,
             },
-            "exchange_position": {
-                "earned_settled": _decimal(earned),
-                "expected_incoming": _decimal(expected_incoming),
-                "expected_outgoing": _decimal(expected_outgoing),
-            },
+            "exchange_positions": positions,
             "offers": [offer_view(offer) for offer in own_offers],
             "purchases": [
                 {
@@ -564,6 +592,7 @@ async def participant_dashboard(
                     "description": offer.description,
                     "quantity": _decimal(intent.quantity),
                     "unit_code": intent.unit_code,
+                    "valuation_unit": offer.valuation_unit,
                     "landed_cost": str(
                         intent.landed_cost_breakdown.get("landed_cost", intent.max_landed_cost)
                     ),
@@ -579,6 +608,7 @@ async def participant_dashboard(
                     "description": offer.description,
                     "quantity": _decimal(intent.quantity),
                     "unit_code": intent.unit_code,
+                    "valuation_unit": offer.valuation_unit,
                     "goods_value": str(intent.landed_cost_breakdown.get("goods_cost", "0")),
                     "delivery_address_text": intent.delivery_address_text,
                     "delivery_contact_name": intent.delivery_contact_name,
@@ -590,13 +620,16 @@ async def participant_dashboard(
                 for intent, offer in sales
             ],
             "obligations": obligation_views,
+            "trade_positions": credit,
             "commitments": [
                 {
                     "id": str(item.id),
                     "type": item.commitment_type,
                     "risk_type": item.risk_type,
+                    "denomination": account_units.get(item.account_id),
                     "amount_reserved": _decimal(item.amount_reserved),
                     "max_loss": _decimal(item.max_loss),
+                    "executed_amount": _decimal(item.executed_amount),
                     "status": item.status,
                     "expires_at": item.expires_at,
                     "release_condition": item.release_condition,

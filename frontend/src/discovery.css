@@ -782,3 +782,15 @@
 .destination-query > small svg { flex: 0 0 auto; color: var(--green); }
 .saved-address-select select { width: 100%; min-height: 40px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; }
 .saved-address-select > small { color: var(--muted); font-size: 8px; line-height: 1.4; }
+.market-reciprocity { margin-bottom: 16px; }
+.market-reciprocity label { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; cursor: pointer; }
+.market-reciprocity input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); }
+.market-reciprocity p { color: var(--muted); margin: 6px 0 0; line-height: 1.5; font-size: 13px; }
+.market-pair {
+  display: grid; gap: 4px; padding: 12px; margin-block: 8px; overflow-wrap: anywhere;
+  border-radius: 8px; background: color-mix(in srgb, var(--green) 8%, transparent);
+  line-height: 1.45; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.market-pair strong { color: var(--green); }
+.market-pair .pair-dependence { color: var(--amber); }
+.market-pair small { color: var(--muted); font-size: 12px; }

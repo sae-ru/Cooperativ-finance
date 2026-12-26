@@ -1,7 +1,7 @@
 """State machines and exact-quantity rules for physical inventory."""
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from enum import StrEnum
 
 from cooperative_clearing.shared.domain.errors import DomainError
@@ -68,7 +68,8 @@ class AttestationOutcome:
 
 def exact_quantity(value: Decimal, *, allow_zero: bool = False) -> Decimal:
     try:
-        normalized = value.quantize(QUANTITY_QUANTUM)
+        with localcontext(prec=80):
+            normalized = value.quantize(QUANTITY_QUANTUM)
     except InvalidOperation as exc:
         raise _error("INVENTORY_QUANTITY_INVALID") from exc
     minimum = Decimal("0") if allow_zero else QUANTITY_QUANTUM
@@ -124,12 +125,14 @@ def ensure_can_offer_custody(status: LotStatus) -> None:
 
 def ensure_unit_scale(value: Decimal, scale: int) -> None:
     quantum = Decimal(1).scaleb(-scale)
-    if value != value.quantize(quantum):
-        raise _error("INVENTORY_UNIT_SCALE_EXCEEDED")
+    with localcontext(prec=80):
+        if value != value.quantize(quantum):
+            raise _error("INVENTORY_UNIT_SCALE_EXCEEDED")
 
 
 def decimal_text(value: Decimal) -> str:
-    return format(value.quantize(QUANTITY_QUANTUM), "f")
+    with localcontext(prec=80):
+        return format(value.quantize(QUANTITY_QUANTUM), "f")
 
 
 def _error(code: str, status_code: int = 422) -> DomainError:

@@ -1,7 +1,7 @@
 """State machines and exact-quantity invariants for local exchange."""
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from enum import StrEnum
 
 from cooperative_clearing.modules.inventory.domain.types import exact_quantity
@@ -79,13 +79,15 @@ class ObligationAmounts:
             or cleared != self.cleared
         ):
             raise exchange_error("OBLIGATION_QUANTITY_INVALID")
-        if submitted + fulfilled + cleared > total:
-            raise exchange_error("OBLIGATION_QUANTITY_EXCEEDED", 409)
+        with localcontext(prec=80):
+            if submitted + fulfilled + cleared > total:
+                raise exchange_error("OBLIGATION_QUANTITY_EXCEEDED", 409)
         return self
 
     @property
     def remaining(self) -> Decimal:
-        return self.total - self.submitted - self.fulfilled - self.cleared
+        with localcontext(prec=80):
+            return self.total - self.submitted - self.fulfilled - self.cleared
 
     def submit(self, quantity: Decimal, *, partial_allowed: bool) -> "ObligationAmounts":
         amount = exact_quantity(quantity)
@@ -93,12 +95,13 @@ class ObligationAmounts:
             raise exchange_error("FULFILLMENT_EXCEEDS_REMAINING", 409)
         if not partial_allowed and amount != self.remaining:
             raise exchange_error("PARTIAL_FULFILLMENT_FORBIDDEN", 409)
-        return ObligationAmounts(
-            total=self.total,
-            submitted=self.submitted + amount,
-            fulfilled=self.fulfilled,
-            cleared=self.cleared,
-        ).validate()
+        with localcontext(prec=80):
+            return ObligationAmounts(
+                total=self.total,
+                submitted=self.submitted + amount,
+                fulfilled=self.fulfilled,
+                cleared=self.cleared,
+            ).validate()
 
     def accept(
         self,
@@ -111,17 +114,18 @@ class ObligationAmounts:
             raise exchange_error("SUBMITTED_QUANTITY_INCONSISTENT", 409)
         if accepted > submitted:
             raise exchange_error("ACCEPTED_QUANTITY_EXCEEDED", 409)
-        return ObligationAmounts(
-            total=self.total,
-            submitted=self.submitted - submitted,
-            fulfilled=self.fulfilled + accepted,
-            cleared=self.cleared,
-        ).validate()
+        with localcontext(prec=80):
+            return ObligationAmounts(
+                total=self.total,
+                submitted=self.submitted - submitted,
+                fulfilled=self.fulfilled + accepted,
+                cleared=self.cleared,
+            ).validate()
 
 
 def obligation_status_for(amounts: ObligationAmounts, *, overdue: bool) -> ObligationStatus:
     amounts.validate()
-    if amounts.cleared > 0 and amounts.remaining == 0:
+    if amounts.cleared > 0 and amounts.submitted == 0 and amounts.remaining == 0:
         return ObligationStatus.CLOSED
     if amounts.fulfilled == amounts.total:
         return ObligationStatus.FULFILLED

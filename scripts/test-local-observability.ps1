@@ -19,7 +19,7 @@ $destinationRoot = if ($env:COOP_OBSERVABILITY_EVIDENCE_ROOT) {
 }
 $destination = Join-Path $destinationRoot "local-observability-$timestamp"
 $passwordFile = Join-Path $root "secrets\bootstrap_security_password"
-$expectedSchema = "0039_participant_address_events"
+$expectedSchema = "0041_liquidity_plans"
 $composeArgs = @(
     "compose",
     "--project-name", $Project,

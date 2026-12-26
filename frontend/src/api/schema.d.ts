@@ -1193,6 +1193,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clearing/policies/{policy_id}/payment-dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Payment Dependencies */
+        post: operations["review_payment_dependencies_api_v1_clearing_policies__policy_id__payment_dependencies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clearing/proofs/verify": {
         parameters: {
             query?: never;
@@ -2286,6 +2303,26 @@ export interface paths {
         put?: never;
         /** Verify Offer */
         post: operations["verify_offer_api_v1_federation_catalog_offers__record_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/federation/catalog/reciprocity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Catalog
+         * @description Recheck the search locally only. Never forward financial hints to peers.
+         */
+        post: operations["review_catalog_api_v1_federation_catalog_reciprocity_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4363,6 +4400,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risk/policies/{policy_id}/liquidity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liquidity Details */
+        get: operations["liquidity_details_api_v1_risk_policies__policy_id__liquidity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/reserve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reserve Details */
+        get: operations["reserve_details_api_v1_risk_policies__policy_id__reserve_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/reserve/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose Reserve */
+        post: operations["propose_reserve_api_v1_risk_policies__policy_id__reserve_proposals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/reserve/{proposal_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Reserve */
+        post: operations["decide_reserve_api_v1_risk_policies__policy_id__reserve__proposal_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/risk/related-links": {
         parameters: {
             query?: never;
@@ -5658,6 +5763,28 @@ export interface components {
             /** Package Hash */
             package_hash: string;
         };
+        /** AdaptiveRules */
+        "AdaptiveRules-Input": {
+            /** Future Waves */
+            future_waves: number;
+            /** Group Ceiling */
+            group_ceiling: number | string;
+            /** Member Ceiling */
+            member_ceiling: number | string;
+            /** Target Ceiling */
+            target_ceiling: number | string;
+        };
+        /** AdaptiveRules */
+        "AdaptiveRules-Output": {
+            /** Future Waves */
+            future_waves: number;
+            /** Group Ceiling */
+            group_ceiling: string;
+            /** Member Ceiling */
+            member_ceiling: string;
+            /** Target Ceiling */
+            target_ceiling: string;
+        };
         /** AdminOverviewResponse */
         AdminOverviewResponse: {
             /** Active Members */
@@ -5868,6 +5995,17 @@ export interface components {
             ready_cases: components["schemas"]["TrustCaseResponse"][];
             /** Submitted Appeals */
             submitted_appeals: components["schemas"]["TrustAppealResponse"][];
+        };
+        /** Arrears */
+        Arrears: {
+            /** Count */
+            count: number;
+            /** Members */
+            members: components["schemas"]["Debtor"][];
+            /** Over Horizon */
+            over_horizon: string;
+            /** Total */
+            total: string;
         };
         /**
          * AssignmentStatus
@@ -6267,6 +6405,8 @@ export interface components {
             max_cycle_length: number;
             /** Max Iterations */
             max_iterations: number;
+            /** Maximum Per Obligation */
+            maximum_per_obligation?: string | null;
             /** Minimum Operation */
             minimum_operation: string;
             /** Policy Version */
@@ -8036,6 +8176,19 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** Debtor */
+        Debtor: {
+            /** Amount */
+            amount: string;
+            /** Count */
+            count: number;
+            /** Member Id */
+            member_id: string;
+            /** Oldest Days */
+            oldest_days: number;
+            /** Over Horizon */
+            over_horizon: string;
+        };
         /** DecisionRequest */
         DecisionRequest: {
             /**
@@ -8101,6 +8254,60 @@ export interface components {
              * Format: uuid
              */
             recipient_member_id: string;
+        };
+        /** Dependency */
+        Dependency: {
+            /**
+             * Delayed
+             * @default 0
+             */
+            delayed: string;
+            /**
+             * Direct
+             * @default 0
+             */
+            direct: string;
+            /**
+             * Due
+             * @default 0
+             */
+            due: string;
+            /**
+             * Expected
+             * @default 0
+             */
+            expected: string;
+            /** First Shortfall */
+            first_shortfall?: string | null;
+            /**
+             * Indivisible
+             * @default 0
+             */
+            indivisible: string;
+            /**
+             * Largest Missing
+             * @default 0
+             */
+            largest_missing: string;
+            /** Largest Missing From */
+            largest_missing_from?: string | null;
+            /** Member Id */
+            member_id: string;
+            /**
+             * Missing Receipts
+             * @default 0
+             */
+            missing_receipts: string;
+            /**
+             * Opening Required
+             * @default 0
+             */
+            opening_required: string;
+            /**
+             * Secondary
+             * @default 0
+             */
+            secondary: string;
         };
         /** DiagnosticBundleRequest */
         DiagnosticBundleRequest: {
@@ -8206,6 +8413,69 @@ export interface components {
             /** Resolution Notes */
             resolution_notes: string;
         };
+        /** DistressPeriod */
+        DistressPeriod: {
+            /** Arrears */
+            arrears: string;
+            /** Before Support */
+            before_support: string;
+            /** Closing */
+            closing: string;
+            /** Closing Cash */
+            closing_cash: string;
+            /** Debtors */
+            debtors: number;
+            /** Deferred */
+            deferred: string;
+            /** During Recovery */
+            during_recovery: boolean;
+            /** Inflow */
+            inflow: string;
+            /** New Due */
+            new_due: string;
+            /** New Paid */
+            new_paid: string;
+            /** New Unpaid */
+            new_unpaid: string;
+            /** Old Paid */
+            old_paid: string;
+            /** Old Unpaid */
+            old_unpaid: string;
+            /** Oldest Days */
+            oldest_days: number;
+            /** Opening */
+            opening: string;
+            /** Opening Arrears */
+            opening_arrears: string;
+            /** Opening Cash */
+            opening_cash: string;
+            /** Paid */
+            paid: string;
+            /** Persistent Debtors */
+            persistent_debtors: number;
+            /** Settled Holds */
+            settled_holds: string;
+            /** Shock */
+            shock: boolean;
+        };
+        /** DistressReport */
+        DistressReport: {
+            final_arrears: components["schemas"]["Arrears"];
+            /** Longest Streak */
+            longest_streak: number;
+            /** Periods */
+            periods: components["schemas"]["DistressPeriod"][];
+            /** Periods To Restore */
+            periods_to_restore: string | null;
+            /** Refill */
+            refill: string;
+            /** Relapse During Recovery */
+            relapse_during_recovery: boolean;
+            /** Restoration Gap */
+            restoration_gap: string;
+            /** Restoration Target */
+            restoration_target: string;
+        };
         /** EligibleFulfillmentSourceResponse */
         EligibleFulfillmentSourceResponse: {
             /**
@@ -8257,6 +8527,8 @@ export interface components {
              * Format: uuid
              */
             member_id: string;
+            /** Need */
+            need?: number | string | null;
             /**
              * Weight
              * @default 1
@@ -8863,6 +9135,25 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Grant */
+        Grant: {
+            /** Amount */
+            amount: string;
+            /** Covered */
+            covered: string;
+            /** Gap */
+            gap: string;
+            /** Group Id */
+            group_id: string;
+            /** Member Id */
+            member_id: string;
+            /** Reason */
+            reason: string;
+            /** Sources */
+            sources: {
+                [key: string]: string;
+            };
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -9231,6 +9522,90 @@ export interface components {
             expected_version: number;
             /** Reason */
             reason: string;
+        };
+        /** LiquidityEnvelope */
+        LiquidityEnvelope: {
+            data: components["schemas"]["LiquidityReport"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** LiquidityLine */
+        LiquidityLine: {
+            /** Affected */
+            affected: number;
+            /** Available */
+            available: string;
+            /** Budget */
+            budget: string | null;
+            /** Ceiling */
+            ceiling: string;
+            /** Deduction */
+            deduction: string;
+            /** Delayed */
+            delayed: string;
+            /** Due */
+            due: string;
+            /** Excess */
+            excess: string;
+            /** Gross */
+            gross: string;
+            /** Impact */
+            impact: string;
+            /** Member Id */
+            member_id: string;
+            /** Opening */
+            opening: string;
+            /** Reason */
+            reason: string;
+            /** Required */
+            required: string;
+            /** Stressed */
+            stressed: string;
+        };
+        /** LiquidityReport */
+        LiquidityReport: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Held */
+            held: string;
+            /** Horizon Days */
+            horizon_days: number;
+            /** Members */
+            members: components["schemas"]["LiquidityLine"][];
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            /** Scale */
+            scale: number;
+            /** Unconfirmed */
+            unconfirmed: string;
+            /** Unit */
+            unit: string;
+            /** Valid Until */
+            valid_until: string | null;
+            /** Weight Bps */
+            weight_bps: number;
+        };
+        /** LiquidityRequest */
+        LiquidityRequest: {
+            /** Budgets */
+            budgets: {
+                [key: string]: number | string;
+            };
+            /** Horizon Days */
+            horizon_days: number;
+            /**
+             * Valid Until
+             * Format: date-time
+             */
+            valid_until: string;
+            /** Weight Bps */
+            weight_bps: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -10542,6 +10917,12 @@ export interface components {
             /** Request Id */
             request_id: string;
         };
+        /** ObjectEnvelope[PaymentReview] */
+        ObjectEnvelope_PaymentReview_: {
+            data: components["schemas"]["PaymentReview"];
+            /** Request Id */
+            request_id: string;
+        };
         /** ObjectEnvelope[ProofResponse] */
         ObjectEnvelope_ProofResponse_: {
             data: components["schemas"]["ProofResponse"];
@@ -11275,6 +11656,52 @@ export interface components {
             /** Request Id */
             request_id: string;
         };
+        /** PaymentReview */
+        PaymentReview: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Buffer */
+            buffer: string;
+            /**
+             * Cooperative Id
+             * Format: uuid
+             */
+            cooperative_id: string;
+            /** Held */
+            held: string;
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            report: components["schemas"]["WarningReport"];
+            /**
+             * Through
+             * Format: date
+             */
+            through: string;
+            /** Unconfirmed */
+            unconfirmed: string;
+            /** Unit */
+            unit: string;
+        };
+        /** PaymentReviewRequest */
+        PaymentReviewRequest: {
+            /** Buffer */
+            buffer: number | string;
+            /** Horizon Days */
+            horizon_days: number;
+            /**
+             * Stop Largest
+             * @default false
+             */
+            stop_largest: boolean;
+            /** Stop Member */
+            stop_member?: string | null;
+        };
         /** PeerMessageRequest */
         PeerMessageRequest: {
             /** Capability */
@@ -11543,6 +11970,15 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PortfolioPeak */
+        PortfolioPeak: {
+            /** Amount */
+            amount: string;
+            /** Groups */
+            groups: string[];
+            /** Scenarios */
+            scenarios: number;
+        };
         /** PositionResponse */
         PositionResponse: {
             /**
@@ -11753,6 +12189,43 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** PurchaseAlternative */
+        PurchaseAlternative: {
+            /** Additional Offset */
+            additional_offset: string;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Landed Cost */
+            landed_cost: string;
+            /** Local Orders 28D */
+            local_orders_28d: number;
+            /**
+             * Offer Record Id
+             * Format: uuid
+             */
+            offer_record_id: string;
+            /** Policy Version */
+            policy_version: number;
+            /**
+             * Quote Record Id
+             * Format: uuid
+             */
+            quote_record_id: string;
+            /** Remaining Cost */
+            remaining_cost: string;
+            /** Supplier Orders 28D */
+            supplier_orders_28d: number;
+            /** Unit */
+            unit: string;
+            /**
+             * Valid Until
+             * Format: date-time
+             */
+            valid_until: string;
+        };
         /** PurchaseCancelRequest */
         PurchaseCancelRequest: {
             /** Expected Version */
@@ -11955,6 +12428,8 @@ export interface components {
             status: string;
             /** Total Allocated */
             total_allocated: string;
+            /** Unallocated */
+            readonly unallocated: string;
             /** Version */
             version: number;
         };
@@ -11977,6 +12452,8 @@ export interface components {
                 [key: string]: unknown;
             };
             formula: components["schemas"]["RationFormula"];
+            /** Issue Step */
+            issue_step?: number | string | null;
             /**
              * Mandate Id
              * Format: uuid
@@ -11988,6 +12465,8 @@ export interface components {
             period_hours: number;
             /** Protected Minimum */
             protected_minimum: number | string;
+            /** Remainder Queue */
+            remainder_queue?: string[];
             /**
              * Target Id
              * Format: uuid
@@ -12043,6 +12522,10 @@ export interface components {
             target_id: string;
             /** Terms Hash */
             terms_hash: string;
+            /** Terms Payload */
+            terms_payload: {
+                [key: string]: unknown;
+            };
             /** Version */
             version: number;
         };
@@ -12078,6 +12561,13 @@ export interface components {
             signed_events: components["schemas"]["cooperative_clearing__api__inventory__HistoryEvent"][];
             unit: components["schemas"]["UnitResponse"];
             warehouse: components["schemas"]["WarehouseResponse"];
+        };
+        /** ReciprocityResponse */
+        ReciprocityResponse: {
+            /** Data */
+            data: components["schemas"]["PurchaseAlternative"][];
+            /** Request Id */
+            request_id: string;
         };
         /** RedemptionResponse */
         RedemptionResponse: {
@@ -12392,6 +12882,231 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ReserveAdjustment */
+        ReserveAdjustment: {
+            /** Above Ceiling */
+            above_ceiling: string;
+            /** Base Allocation */
+            base_allocation: string;
+            /** Base Secondary */
+            base_secondary: string;
+            /** Current Need */
+            current_need: string;
+            /** Effective Target */
+            effective_target: string;
+            /** Extra Allocation */
+            extra_allocation: string;
+            /** Future Buffer */
+            future_buffer: string;
+            /** Group Cap */
+            group_cap: string;
+            /** Member Cap */
+            member_cap: string;
+            /**
+             * Method
+             * @default adaptive-reserve-v1
+             */
+            method: string;
+            peak: components["schemas"]["PortfolioPeak"];
+            /** Raw Target */
+            raw_target: string;
+            /** State */
+            state: string;
+        };
+        /** ReserveDecision */
+        ReserveDecision: {
+            /** Approve */
+            approve: boolean;
+            /**
+             * Evidence Id
+             * Format: uuid
+             */
+            evidence_id: string;
+            /** Proposal Hash */
+            proposal_hash: string;
+        };
+        /** ReserveEntry */
+        ReserveEntry: {
+            /** Decision Evidence Id */
+            decision_evidence_id?: string | null;
+            /**
+             * Evidence Id
+             * Format: uuid
+             */
+            evidence_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Proof Hash */
+            proof_hash: string;
+            /** Proposal Hash */
+            proposal_hash: string;
+            /**
+             * Proposed At
+             * Format: date-time
+             */
+            proposed_at: string;
+            /**
+             * Proposer Id
+             * Format: uuid
+             */
+            proposer_id: string;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
+            /**
+             * Status
+             * @default PENDING
+             * @enum {string}
+             */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            terms: components["schemas"]["ReserveTerms"];
+        };
+        /** ReserveEnvelope */
+        ReserveEnvelope: {
+            data: components["schemas"]["ReserveReport"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** ReserveHold */
+        ReserveHold: {
+            /**
+             * Allocation Id
+             * Format: uuid
+             */
+            allocation_id: string;
+            /** Amount */
+            amount: string;
+            /**
+             * Member Id
+             * Format: uuid
+             */
+            member_id: string;
+        };
+        /** ReserveProposal */
+        ReserveProposal: {
+            /** Allocation Id */
+            allocation_id?: string | null;
+            /** Amount */
+            amount?: number | string | null;
+            /**
+             * Evidence Id
+             * Format: uuid
+             */
+            evidence_id: string;
+            /** Member Id */
+            member_id?: string | null;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "RULES" | "FUND" | "ALLOCATE" | "PAY" | "RELEASE";
+            /** Reference */
+            reference?: string | null;
+            rules?: components["schemas"]["ReserveRules-Input"] | null;
+            /** Snapshot Hash */
+            snapshot_hash?: string | null;
+        };
+        /** ReserveReport */
+        ReserveReport: {
+            adjustment?: components["schemas"]["ReserveAdjustment"] | null;
+            arrears?: components["schemas"]["Arrears"] | null;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Available */
+            available: string;
+            /** Balance */
+            balance: string;
+            /** Contributed */
+            contributed: string;
+            /** Contributions */
+            contributions: {
+                [key: string]: string;
+            };
+            /** Disputed Or Pending */
+            disputed_or_pending: string;
+            distress?: components["schemas"]["DistressReport"] | null;
+            /** Entries */
+            entries: components["schemas"]["ReserveEntry"][];
+            /** Held */
+            held: string;
+            /** Holds */
+            holds: components["schemas"]["ReserveHold"][];
+            /** Horizon Days */
+            horizon_days: number;
+            /** Members */
+            members: string[];
+            /** Missing */
+            missing: string;
+            outlook?: components["schemas"]["PortfolioPeak"] | null;
+            /** Paid */
+            paid: string;
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            rules: components["schemas"]["ReserveRules-Output"] | null;
+            /** Scale */
+            scale: number;
+            sequence?: components["schemas"]["ReserveSequence"] | null;
+            /** Snapshot Hash */
+            snapshot_hash: string | null;
+            /** Suggested */
+            suggested: {
+                [key: string]: string;
+            };
+            trial: components["schemas"]["ReserveTrial"];
+            /** Unconfirmed */
+            unconfirmed: string;
+            /** Unit */
+            unit: string;
+        };
+        /** ReserveRules */
+        "ReserveRules-Input": {
+            adaptive?: components["schemas"]["AdaptiveRules-Input"] | null;
+            /** Group Cap */
+            group_cap: number | string;
+            /** Horizon Days */
+            horizon_days: number;
+            /** Member Cap */
+            member_cap: number | string;
+            /** Protected Floor */
+            protected_floor: number | string;
+            /** Target */
+            target: number | string;
+        };
+        /** ReserveRules */
+        "ReserveRules-Output": {
+            adaptive?: components["schemas"]["AdaptiveRules-Output"] | null;
+            /** Group Cap */
+            group_cap: string;
+            /** Horizon Days */
+            horizon_days: number;
+            /** Member Cap */
+            member_cap: string;
+            /** Protected Floor */
+            protected_floor: string;
+            /** Target */
+            target: string;
+        };
+        /** ReserveSequence */
+        ReserveSequence: {
+            /** Periods To Restore */
+            periods_to_restore: string | null;
+            /** Refill */
+            refill: string;
+            /** Restoration Gap */
+            restoration_gap: string;
+            /** Restoration Target */
+            restoration_target: string;
+            /** Waves */
+            waves: components["schemas"]["ReserveWave"][];
+        };
         /** ReserveSnapshotCreateRequest */
         ReserveSnapshotCreateRequest: {
             /** Committed Quantity */
@@ -12544,6 +13259,98 @@ export interface components {
             version: number;
             /** Warning Coverage Days */
             warning_coverage_days: string;
+        };
+        /** ReserveTerms */
+        ReserveTerms: {
+            adjustment?: components["schemas"]["ReserveAdjustment"] | null;
+            /** Allocation Id */
+            allocation_id?: string | null;
+            /**
+             * Amount
+             * @default 0
+             */
+            amount: string;
+            /** Funding Target */
+            funding_target?: string | null;
+            /** Grants */
+            grants?: components["schemas"]["Grant"][];
+            /** Member Id */
+            member_id?: string | null;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "RULES" | "FUND" | "ALLOCATE" | "PAY" | "RELEASE";
+            /** Policy Hash */
+            policy_hash: string;
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            /** Reference Hash */
+            reference_hash?: string | null;
+            /** Rule Id */
+            rule_id: string | null;
+            rules?: components["schemas"]["ReserveRules-Output"] | null;
+            /** Snapshot Hash */
+            snapshot_hash?: string | null;
+        };
+        /** ReserveTrial */
+        ReserveTrial: {
+            /** Affected After */
+            affected_after: number;
+            /** Affected Before */
+            affected_before: number;
+            /** Allocated */
+            allocated: string;
+            /** Budget Shortfall */
+            budget_shortfall: string;
+            /** Cap Shortfall */
+            cap_shortfall: string;
+            /** Direct */
+            direct: string;
+            /** Excluded Need */
+            excluded_need: string;
+            /** Grants */
+            grants: components["schemas"]["Grant"][];
+            /** Need */
+            need: string;
+            /** Secondary After */
+            secondary_after: string;
+            /** Secondary Before */
+            secondary_before: string;
+            /** Secondary Paid */
+            secondary_paid: string;
+            /** Secondary Unfunded */
+            secondary_unfunded: string;
+            /** Stopped */
+            stopped: string[];
+        };
+        /** ReserveWave */
+        ReserveWave: {
+            /** Closing */
+            closing: string;
+            /** Direct */
+            direct: string;
+            /** Extra */
+            extra: string;
+            /** Group Cap */
+            group_cap: string;
+            /** Inflow */
+            inflow: string;
+            /** Member Cap */
+            member_cap: string;
+            /** Opening */
+            opening: string;
+            /** Paid */
+            paid: string;
+            /** Secondary After */
+            secondary_after: string;
+            /** Secondary Before */
+            secondary_before: string;
+            /** Settled Holds */
+            settled_holds: string;
         };
         /**
          * ResidueRule
@@ -13983,6 +14790,17 @@ export interface components {
             /** Secret */
             secret: string;
         };
+        /** TradeLimitsRequest */
+        TradeLimitsRequest: {
+            /** Debt */
+            debt: number | string;
+            /** Receivables */
+            receivables: number | string;
+            /** Related Debt */
+            related_debt: number | string;
+            /** Related Receivables */
+            related_receivables: number | string;
+        };
         /** TransferResponse */
         TransferResponse: {
             /**
@@ -14946,6 +15764,25 @@ export interface components {
             /** Storage Conditions */
             storage_conditions: string;
         };
+        /** WarningReport */
+        WarningReport: {
+            /** Affected */
+            affected: number;
+            /** Delayed */
+            delayed: string;
+            /** Direct */
+            direct: string;
+            /** Due */
+            due: string;
+            /** Indivisible */
+            indivisible: string;
+            /** Members */
+            members: components["schemas"]["Dependency"][];
+            /** Secondary */
+            secondary: string;
+            /** Stopped Member Id */
+            stopped_member_id: string | null;
+        };
         /** WorkerSummary */
         WorkerSummary: {
             /** Last Seen At */
@@ -15150,6 +15987,8 @@ export interface components {
             max_cycle_length: number;
             /** Max Iterations */
             max_iterations: number;
+            /** Maximum Per Obligation */
+            maximum_per_obligation?: number | string | null;
             /** Minimum Operation */
             minimum_operation: number | string;
             /** Required Approvals */
@@ -15755,6 +16594,7 @@ export interface components {
             denomination: string;
             /** Evidence Ids */
             evidence_ids: string[];
+            liquidity?: components["schemas"]["LiquidityRequest"] | null;
             /** Max Guarantee Chain Depth */
             max_guarantee_chain_depth: number;
             /** Max Member Exposure */
@@ -15765,6 +16605,7 @@ export interface components {
             protected_amount_rule: string;
             /** Related Party Rule */
             related_party_rule: string;
+            trade_limits?: components["schemas"]["TradeLimitsRequest"] | null;
         };
         /** AllocationResponse */
         cooperative_clearing__api__solidarity__AllocationResponse: {
@@ -18655,6 +19496,41 @@ export interface operations {
             };
         };
     };
+    review_payment_dependencies_api_v1_clearing_policies__policy_id__payment_dependencies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectEnvelope_PaymentReview_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     verify_proof_api_v1_clearing_proofs_verify_post: {
         parameters: {
             query?: never;
@@ -21094,6 +21970,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["cooperative_clearing__api__discovery__VerificationEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_catalog_api_v1_federation_catalog_reciprocity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReciprocityResponse"];
                 };
             };
             /** @description Validation Error */
@@ -25496,6 +26405,155 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PolicyApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cooperative_clearing__api__identity_schemas__CommandEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    liquidity_details_api_v1_risk_policies__policy_id__liquidity_get: {
+        parameters: {
+            query?: {
+                horizon_days?: number | null;
+                weight_bps?: number | null;
+                common_budget?: number | string | null;
+            };
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiquidityEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reserve_details_api_v1_risk_policies__policy_id__reserve_get: {
+        parameters: {
+            query?: {
+                stop?: string[] | null;
+                waves?: number;
+                freeze?: number;
+                relapse?: number;
+                pause_credit?: boolean;
+                cashless?: boolean;
+                refill?: number | string;
+            };
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_reserve_api_v1_risk_policies__policy_id__reserve_proposals_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cooperative_clearing__api__identity_schemas__CommandEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_reserve_api_v1_risk_policies__policy_id__reserve__proposal_id__decision_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                policy_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveDecision"];
             };
         };
         responses: {

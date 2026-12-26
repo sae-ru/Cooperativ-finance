@@ -2,8 +2,8 @@
 set -Eeuo pipefail
 
 root_dir="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-previous_revision="${COOP_MIGRATION_FROM:-0038_atomic_event_outbox}"
-expected_head="${COOP_MIGRATION_HEAD:-0039_participant_address_events}"
+previous_revision="${COOP_MIGRATION_FROM:-0040_clearing_allocations}"
+expected_head="${COOP_MIGRATION_HEAD:-0041_liquidity_plans}"
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 project="${COOP_MIGRATION_PROJECT:-coop-migration-${timestamp,,}}"
 report="${COOP_MIGRATION_REPORT:-$root_dir/evidence/migration-$timestamp.json}"
@@ -115,6 +115,10 @@ tables_after="$(psql_value "
   SELECT count(*)
   FROM information_schema.tables
   WHERE table_schema NOT IN ('pg_catalog', 'information_schema')")"
+liquidity_columns="$(psql_value "
+  SELECT count(*) FROM information_schema.columns
+  WHERE table_schema = 'risk' AND table_name = 'risk_policies'
+    AND column_name = 'liquidity_plan' AND data_type = 'jsonb'")"
 critical_tables="$(psql_value "
   SELECT count(*)
   FROM information_schema.tables
@@ -166,7 +170,8 @@ if [ "$identity_before" != "$identity_after" ] ||
   echo "Previous-release identity data changed during upgrade" >&2
   exit 1
 fi
-if [ "$critical_tables" != "1" ] ||
+if [ "$liquidity_columns" != "1" ] ||
+   [ "$critical_tables" != "1" ] ||
    [ "$executed_amount_columns" != "1" ] ||
    [ "$atomicity_trigger" != "1" ] ||
    [ "$outbox_event_constraint" != "1" ] ||
@@ -195,7 +200,26 @@ if [ "$identity_after" != "$identity_idempotent" ]; then
 fi
 
 accepted_events_before="$(psql_value "SELECT count(*) FROM journal.signed_events")"
-run_application coopctl seed-demo
+# Append signed business events compatible with both schemas before testing rollback.
+# A full demo activates the new algorithm and deliberately closes this rollback path.
+run_application python -c '
+import asyncio
+from cooperative_clearing.cli import (
+    Database, NodeRepository, Settings, seed_demo_catalog, seed_demo_identity,
+)
+async def probe():
+    settings = Settings()
+    database = Database.from_settings(settings)
+    try:
+        async with database.session() as session:
+            await NodeRepository(session).seed_demo(settings)
+            await seed_demo_identity(session, settings)
+            await seed_demo_catalog(session, settings)
+            await session.commit()
+    finally:
+        await database.dispose()
+asyncio.run(probe())
+'
 accepted_events_after="$(psql_value "SELECT count(*) FROM journal.signed_events")"
 accepted_hash_after="$(psql_value "SELECT event_hash FROM journal.signed_events ORDER BY local_sequence DESC LIMIT 1")"
 if [ "$accepted_events_after" -le "$accepted_events_before" ] || [ -z "$accepted_hash_after" ]; then
@@ -222,7 +246,7 @@ accepted_hash_downgrade="$(psql_value "SELECT event_hash FROM journal.signed_eve
 if [ "$actual_downgrade" != "$previous_revision" ] ||
    [ "$profile_downgrade" != "$profile_before" ] ||
    [ "$atomicity_downgrade" != "1" ] ||
-   [ "$address_event_downgrade" != "0" ] ||
+   [ "$address_event_downgrade" != "1" ] ||
    [ "$accepted_events_downgrade" != "$accepted_events_after" ] ||
    [ "$accepted_hash_downgrade" != "$accepted_hash_after" ]; then
   echo "Recovery downgrade did not preserve previous-release data" >&2
@@ -253,6 +277,29 @@ if [ "$actual_reupgrade" != "$expected_head" ] ||
   exit 1
 fi
 
+run_application coopctl seed-demo
+run_application coopctl audit-local-clearing
+if run_migration downgrade 0039_participant_address_events; then
+  echo "Downgrade accepted an unsupported clearing policy" >&2
+  exit 1
+fi
+if [ "$(psql_value "SELECT version_num FROM alembic_version")" != "$expected_head" ] ||
+   [ "$(psql_value "SELECT count(*) FROM exchange.clearing_policies WHERE algorithm_version='1.1.0'")" -lt 1 ]; then
+  echo "Failed downgrade changed a clearing policy or schema revision" >&2
+  exit 1
+fi
+run_application pytest -q tests/integration/test_liquidity_policy.py
+plan_count="$(psql_value "SELECT count(*) FROM risk.risk_policies WHERE liquidity_plan IS NOT NULL")"
+if [ "$plan_count" -lt 1 ] || run_migration downgrade 0040_clearing_allocations; then
+  echo "Expected signed liquidity plans to prevent downgrade" >&2
+  exit 1
+fi
+if [ "$(psql_value "SELECT version_num FROM alembic_version")" != "$expected_head" ] ||
+   [ "$(psql_value "SELECT count(*) FROM risk.risk_policies WHERE liquidity_plan IS NOT NULL")" != "$plan_count" ]; then
+  echo "Failed downgrade changed a signed liquidity plan or schema revision" >&2
+  exit 1
+fi
+
 mkdir -p "$(dirname -- "$report")"
 cat > "$report" <<EOF
 {
@@ -267,6 +314,7 @@ cat > "$report" <<EOF
   "tables_before": $tables_before,
   "tables_after": $tables_after,
   "critical_head_tables": $critical_tables,
+  "liquidity_plans_preserved": $plan_count,
   "executed_amount_columns": $executed_amount_columns,
   "atomicity_trigger": $atomicity_trigger,
   "outbox_event_constraint": $outbox_event_constraint,

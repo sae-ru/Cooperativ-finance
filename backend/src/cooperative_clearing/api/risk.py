@@ -7,8 +7,8 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Header, Query, Response
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, false, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +23,16 @@ from cooperative_clearing.api.identity_schemas import CommandResult as ApiComman
 from cooperative_clearing.modules.identity.domain.types import Principal, RoleCode
 from cooperative_clearing.modules.risk.application.common import RiskCommandResult
 from cooperative_clearing.modules.risk.application.compensation import CompensationService
+from cooperative_clearing.modules.risk.application.liquidity import LiquidityDraft, LiquidityReport
+from cooperative_clearing.modules.risk.application.reserve import (
+    Pool,
+    ReserveDecision,
+    ReserveProposal,
+    ReserveReport,
+    reserve_command,
+)
 from cooperative_clearing.modules.risk.application.service import RiskService
+from cooperative_clearing.modules.risk.application.trade import review_liquidity
 from cooperative_clearing.modules.risk.domain.types import (
     CommitmentType,
     ExposurePreview,
@@ -50,7 +59,38 @@ GLOBAL_READ_ROLES = {RoleCode.AUDITOR, RoleCode.SECURITY_ADMIN}
 SCOPED_READ_ROLES = {RoleCode.COOPERATIVE_ADMIN, RoleCode.RISK_ADMIN}
 
 
+class TradeLimitsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    debt: Decimal = Field(ge=0, max_digits=38, decimal_places=12)
+    receivables: Decimal = Field(ge=0, max_digits=38, decimal_places=12)
+    related_debt: Decimal = Field(ge=0, max_digits=38, decimal_places=12)
+    related_receivables: Decimal = Field(ge=0, max_digits=38, decimal_places=12)
+
+
+class LiquidityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    horizon_days: int = Field(ge=1, le=90)
+    weight_bps: int = Field(ge=1, le=10000)
+    valid_until: AwareDatetime
+    budgets: dict[UUID, Annotated[Decimal, Field(ge=0, max_digits=38, decimal_places=12)]] = Field(
+        min_length=1
+    )
+
+
+class ReserveEnvelope(BaseModel):
+    data: ReserveReport
+    request_id: str
+
+
+class LiquidityEnvelope(BaseModel):
+    data: LiquidityReport
+    request_id: str
+
+
 class PolicyProposeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    liquidity: LiquidityRequest | None = None
+    trade_limits: TradeLimitsRequest | None = None
     cooperative_id: UUID
     denomination: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9._-]+$")
     max_member_exposure: Decimal = Field(gt=0, max_digits=38, decimal_places=12)
@@ -178,6 +218,7 @@ class CompensationVoidRequest(BaseModel):
     reason: str = Field(min_length=2, max_length=4000)
     evidence_ids: list[UUID] = Field(min_length=1, max_length=20)
     expected_version: int = Field(ge=1)
+
 
 class PolicyResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -351,6 +392,7 @@ class CompensationResponse(BaseModel):
     updated_at: datetime
     version: int
 
+
 class ExposurePreviewResponse(BaseModel):
     account_available_before: Decimal
     account_available_after: Decimal
@@ -494,6 +536,7 @@ def _compensation_filter(principal: Principal) -> ColumnElement[bool] | None:
         )
     return or_(*conditions) if conditions else false()
 
+
 def _command(result: RiskCommandResult) -> CommandEnvelope:
     return CommandEnvelope(
         data=ApiCommandResult(
@@ -533,6 +576,126 @@ async def list_policies(
     async with database.session() as session:
         items = list((await session.execute(statement.limit(500))).scalars())
     return Collection(data=items, request_id=get_request_id())
+
+
+async def _private_policy(
+    session: AsyncSession, policy_id: UUID, principal: Principal, response: Response
+) -> RiskPolicy:
+    _require_readable(principal)
+    response.headers["Cache-Control"] = "private, no-store"
+    global_audit = _has_global_role(principal, {RoleCode.AUDITOR})
+    scopes = {
+        g.cooperative_id
+        for g in principal.roles
+        if g.role in SCOPED_READ_ROLES and g.cooperative_id is not None
+    }
+    if not scopes and not global_audit:
+        raise risk_error("AUTHORIZATION_DENIED", 403)
+    policy = await session.get(RiskPolicy, policy_id)
+    if policy is None or (not global_audit and policy.cooperative_id not in scopes):
+        raise risk_error("POLICY_NOT_FOUND", 404)
+    return policy
+
+
+@router.get("/policies/{policy_id}/reserve", response_model=ReserveEnvelope)
+async def reserve_details(
+    policy_id: UUID,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+    stop: Annotated[list[UUID] | None, Query(max_length=200)] = None,
+    waves: Annotated[int, Query(ge=1, le=12)] = 1,
+    freeze: Annotated[int, Query(ge=0, le=12)] = 0,
+    relapse: Annotated[int, Query(ge=0, le=12)] = 0,
+    pause_credit: bool = False,
+    cashless: bool = False,
+    refill: Annotated[Decimal, Query(ge=0, max_digits=38, decimal_places=12)] = Decimal(0),
+) -> ReserveEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        pool = await Pool.load(session, policy)
+        data = await pool.report(
+            session,
+            {str(m) for m in stop or []},
+            waves=waves,
+            refill=refill,
+            freeze=freeze,
+            relapse=relapse,
+            pause_credit=pause_credit,
+            cashless=cashless,
+        )
+    return ReserveEnvelope(data=data, request_id=get_request_id())
+
+
+@router.post(
+    "/policies/{policy_id}/reserve/proposals", response_model=CommandEnvelope, status_code=201
+)
+async def propose_reserve(
+    policy_id: UUID,
+    payload: ReserveProposal,
+    idempotency_key: IdempotencyKey,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+) -> CommandEnvelope:
+    async def action(session: AsyncSession) -> RiskCommandResult:
+        return await reserve_command(
+            session, settings, principal, policy_id, payload, None, idempotency_key, _request_uuid()
+        )
+
+    return await _commit_command(database, action)
+
+
+@router.post(
+    "/policies/{policy_id}/reserve/{proposal_id}/decision",
+    response_model=CommandEnvelope,
+    status_code=201,
+)
+async def decide_reserve(
+    policy_id: UUID,
+    proposal_id: UUID,
+    payload: ReserveDecision,
+    idempotency_key: IdempotencyKey,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+) -> CommandEnvelope:
+    async def action(session: AsyncSession) -> RiskCommandResult:
+        return await reserve_command(
+            session,
+            settings,
+            principal,
+            policy_id,
+            payload,
+            proposal_id,
+            idempotency_key,
+            _request_uuid(),
+        )
+
+    return await _commit_command(database, action)
+
+
+@router.get("/policies/{policy_id}/liquidity", response_model=LiquidityEnvelope)
+async def liquidity_details(
+    policy_id: UUID,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+    horizon_days: int | None = Query(None, ge=1, le=90),
+    weight_bps: int | None = Query(None, ge=1, le=10000),
+    common_budget: Annotated[Decimal | None, Query(ge=0, max_digits=38, decimal_places=12)] = None,
+) -> LiquidityEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        if (horizon_days is None) != (weight_bps is None) or (
+            common_budget is not None and horizon_days is None
+        ):
+            raise risk_error("LIQUIDITY_INVALID")
+        simulation = (
+            (horizon_days, weight_bps, common_budget) if horizon_days and weight_bps else None
+        )
+        data = await review_liquidity(session, policy, simulation)
+    return LiquidityEnvelope(data=data, request_id=get_request_id())
 
 
 @router.get("/accounts", response_model=Collection[AccountResponse])
@@ -653,6 +816,7 @@ async def list_compensations(
         items = list((await session.execute(statement.limit(500))).scalars())
     return Collection(data=items, request_id=get_request_id())
 
+
 @router.post("/exposure-previews", response_model=ExposurePreviewEnvelope)
 async def preview_exposure(
     payload: ExposurePreviewRequest,
@@ -690,7 +854,10 @@ async def propose_policy(
         return await RiskService(settings).propose_policy(
             session,
             principal=principal,
-            **payload.model_dump(),
+            **payload.model_dump(exclude={"liquidity"}),
+            liquidity=LiquidityDraft(**payload.liquidity.model_dump())
+            if payload.liquidity
+            else None,
             idempotency_key=idempotency_key,
             request_id=_request_uuid(),
         )
@@ -928,6 +1095,7 @@ async def assess_liability_case(
         )
 
     return await _commit_command(database, action)
+
 
 @router.post(
     "/liability-cases/{case_id}/compensations",

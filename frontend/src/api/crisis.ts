@@ -30,6 +30,7 @@ export type CrisisReview = {
 
 export type RationingRule = {
   id: string; mandate_id: string; target_id: string; policy_version: number; formula: string;
+  terms_payload?: { distribution?: { issue_step: string; remainder_queue: string[] } };
   eligibility_policy: Record<string, unknown>; protected_minimum: string; maximum_per_member: string; period_hours: number;
   terms_hash: string; status: string; proposed_by_member_id: string; approved_by_member_id: string | null;
   created_at: string; approved_at: string | null; version: number;
@@ -37,7 +38,7 @@ export type RationingRule = {
 
 export type RationingPlan = {
   id: string; rule_id: string; snapshot_id: string; available_input: string; eligible_count: number;
-  total_allocated: string; input_hash: string; allocations_hash: string; status: string; expires_at: string;
+  unallocated?: string; total_allocated: string; input_hash: string; allocations_hash: string; status: string; expires_at: string;
   proposed_by_member_id: string; confirmed_by_member_id: string | null; created_at: string; confirmed_at: string | null; version: number;
 };
 
@@ -103,7 +104,7 @@ export const closeCrisisMandate = (item: CrisisMandate, reconciliationNote: stri
 export const expireCrisisMandate = (item: CrisisMandate, reconciliationNote: string) => command(`/api/v1/crisis/mandates/${item.id}/expire`, { expected_version: item.version, reconciliation_note: reconciliationNote, corrective_actions: [] });
 export const proposeRationingRule = (payload: Record<string, unknown>) => command("/api/v1/crisis/rationing-rules", payload);
 export const approveRationingRule = (item: RationingRule) => command(`/api/v1/crisis/rationing-rules/${item.id}/approval`, { expected_version: item.version, terms_hash: item.terms_hash });
-export const previewRationingPlan = (ruleId: string, eligibleMembers: Array<{ member_id: string; weight: number }>) => command(`/api/v1/crisis/rationing-rules/${ruleId}/previews`, { eligible_members: eligibleMembers });
+export const previewRationingPlan = (ruleId: string, eligibleMembers: Array<{ member_id: string; weight: number; need?: string }>) => command(`/api/v1/crisis/rationing-rules/${ruleId}/previews`, { eligible_members: eligibleMembers });
 export const confirmRationingPlan = (item: RationingPlan) => command(`/api/v1/crisis/rationing-plans/${item.id}/confirmation`, { expected_version: item.version, allocations_hash: item.allocations_hash });
 export const cancelRationingPlan = (item: RationingPlan, rationale: string) => command(`/api/v1/crisis/rationing-plans/${item.id}/cancel`, { expected_version: item.version, rationale });
 export const issueRation = (allocationId: string, acknowledgement: string, evidenceIds: string[]) => command(`/api/v1/crisis/rationing-allocations/${allocationId}/issuance`, { acknowledgement, evidence_ids: evidenceIds });

@@ -8,7 +8,7 @@
 
 | Кто | Что делает |
 |---|---|
-| Фермер | предлагает 100 литров молока по 1,9 пая за литр |
+| Фермер | предлагает 100 литров молока по 1,9 COOP за литр |
 | Логист Елена Волкова | рассчитывает и выполняет перевозку |
 | Покупатель | заказывает 10 литров молока с доставкой |
 | Система | связывает подписанные резервы с одной сделкой и создаёт рейс |
@@ -41,7 +41,7 @@
 - предел личной ответственности;
 - срок действия расчёта.
 
-В примере перевозка оценена в 6 паёв, погрузка и разгрузка в 2 пая, а предел ответственности составляет 100 паёв.
+В примере перевозка оценена в 6 COOP, погрузка и разгрузка в 2 COOP, а предел ответственности составляет 100 COOP.
 
 ![Форма расчёта доставки](images/21-logistics-quote-form.png)
 
@@ -53,14 +53,14 @@
 
 Покупатель ищет 10 литров молока в тот же район. Карточка показывает уже не только цену товара, но и полный итог с доставкой:
 
-- молоко: 19 паёв;
-- перевозка и погрузка: 8 паёв;
-- обязательные сборы: 0,5 пая;
-- всего: 27,5 пая.
+- молоко: 19 COOP;
+- перевозка и погрузка: 8 COOP;
+- обязательные сборы: 0,5 COOP;
+- всего: 27,5 COOP.
 
 ![Полная оценка товара с доставкой](images/23-buyer-delivered-price.png)
 
-Покупатель нажимает **Получить за паи**. В отдельном окне оформления он указывает
+Покупатель нажимает **Зарезервировать**. В отдельном окне оформления он указывает
 точный адрес доставки, имя и телефон получателя, а также инструкции для въезда
 или разгрузки. Эти данные сохраняются в конкретном заказе, но не публикуются в
 поиске. Затем покупатель последовательно:
@@ -83,8 +83,8 @@
 После подтверждения система создаёт три связанных обязательства:
 
 1. фермер должен передать молоко покупателю;
-2. покупатель должен предоставить фермеру согласованный паевой эквивалент;
-3. покупатель должен предоставить логисту 8 паёв за перевозку.
+2. стоимость принятого молока учитывается в COOP в пользу фермера;
+3. для логиста предусмотрены 8 COOP. До самостоятельного подтверждения услуги эта сумма не включается в зачёт.
 
 Одновременно создаётся заказ логистики, связанный с товарным обязательством. Перевозчиком назначается не произвольный оператор, а участник, подписавший выбранный покупателем расчёт.
 
@@ -171,6 +171,6 @@
 
 This walkthrough was completed against the running demo on 24 July 2026. A carrier found a milk offer, published a signed delivery quote, and became the named carrier after the buyer committed the exchange.
 
-The buyer reserved goods and logistics separately and saw a delivered total of 27.5 shares. The system then created the goods, reciprocal-value, and carrier-value obligations plus a logistics order linked to the goods obligation.
+The buyer reserved goods and logistics separately and saw a delivered total of 27.5 COOP. The system then created the goods, reciprocal-value, and carrier-value obligations plus a logistics order linked to the goods obligation.
 
 Only the named carrier could accept the route, record pickup, and record delivery. Pickup and delivery required separate evidence files. The route status then became **Delivered**, but that did not close the goods obligation. The supplier separately recorded handover evidence, and the recipient recorded the quantity and condition actually received. Only the accepted quantity completed the goods obligation.

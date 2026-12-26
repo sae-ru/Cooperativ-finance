@@ -33,6 +33,8 @@ EVIDENCE_ROLES = {
     RoleCode.RISK_ADMIN,
     RoleCode.AUDITOR,
 }
+RESERVE_EVIDENCE_KIND = "RISK_RESERVE"
+RESERVE_ROLES = {RoleCode.COOPERATIVE_ADMIN, RoleCode.RISK_ADMIN}
 SOLIDARITY_EVIDENCE_KIND = "SOLIDARITY_AID"
 OFFER_IMAGE_EVIDENCE_KIND = "OFFER_IMAGE"
 PARTICIPANT_EVIDENCE_KINDS = {
@@ -53,6 +55,8 @@ ALLOWED_MIME_TYPES = {
 
 def evidence_roles(kind: str) -> set[RoleCode]:
     """Allow participants to upload evidence for their own bounded actions."""
+    if kind.strip().upper() == RESERVE_EVIDENCE_KIND:
+        return RESERVE_ROLES
     if kind.strip().upper() in PARTICIPANT_EVIDENCE_KINDS:
         return set(RoleCode)
     return EVIDENCE_ROLES

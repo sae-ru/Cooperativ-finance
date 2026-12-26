@@ -40,6 +40,7 @@ import {
   releaseFederatedCycle,
   type FederatedArtifact,
   type FederatedClearingCycle,
+  type FederatedClearingPolicy,
 } from "./api/federatedClearing";
 import { useSystemStatus } from "./features/system/use-system-status";
 import { userErrorMessage } from "./shared/api-error";
@@ -181,7 +182,7 @@ function CycleForm({
   policies,
   run,
 }: {
-  policies: Array<{ id: string; policy_code: string; status: string }>;
+  policies: FederatedClearingPolicy[];
   run: (action: () => Promise<unknown>) => void;
 }) {
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -201,7 +202,7 @@ function CycleForm({
   return <form className="fc-create-form" onSubmit={submit}>
     <strong><Waypoints size={16} /> Новый цикл</strong>
     <label>Код<input name="cycle_code" placeholder="REGION-WEEK-01" required /></label>
-    <label>Политика<select name="policy_id" required defaultValue=""><option value="">Выберите</option>{policies.filter((item) => item.status === "ACTIVE").map((item) => <option value={item.id} key={item.id}>{item.policy_code}</option>)}</select></label>
+    <label>Политика<select name="policy_id" required defaultValue=""><option value="">Выберите</option>{policies.filter((item) => item.status === "ACTIVE" && item.algorithm_version === "1.1.0").map((item) => <option value={item.id} key={item.id}>{item.policy_code}</option>)}</select></label>
     <label>Начало<input name="period_start" type="datetime-local" defaultValue={localDate(-7)} required /></label>
     <label>Конец<input name="period_end" type="datetime-local" defaultValue={localDate(0)} required /></label>
     <label className="fc-wide">Узлы через запятую<input name="nodes" placeholder="node-01, node-02, node-03" required /></label>
@@ -252,6 +253,9 @@ function WorkflowActions({
       : null}
     {finalizer && coordinator && ["COMMIT_CERTIFIED", "APPLYING", "COMMITTED_PENDING_APPLY"].includes(cycle.status)
       ? <button className="primary-button" disabled={pending} onClick={() => run(() => recoverFederatedCycle(cycle.id))}><ListRestart size={16} /> Довести применение</button>
+      : null}
+    {finalizer && coordinator && ["PREPARE_EXPIRED", "REJECTED", "CANCELLED"].includes(cycle.status)
+      ? <button disabled={pending} onClick={() => run(() => recoverFederatedCycle(cycle.id))}><ListRestart size={16} /> Повторить доставку отмены</button>
       : null}
     {finalizer && coordinator && preFinalStatuses.has(cycle.status)
       ? <button disabled={pending} onClick={() => run(() => releaseFederatedCycle(cycle.id))}><Ban size={16} /> Освободить</button>
@@ -316,7 +320,7 @@ export default function FederatedClearingView({ principal }: { principal: Princi
   const canOperate = hasRole(principal, "CLEARING_OPERATOR", "NODE_BUSINESS_OPERATOR");
   return <div className="view-stack fc-view">
     <header className="view-header">
-      <div><span className="eyebrow">FEDERATED_NETTING / 1.0.0</span><h1>Межузловой клиринг</h1><p>{localNodeCode} · {cycles.data?.length ?? 0} циклов</p></div>
+      <div><span className="eyebrow">FEDERATED_NETTING / 1.1.0</span><h1>Межузловой клиринг</h1><p>{localNodeCode} · {cycles.data?.length ?? 0} циклов</p></div>
       <button className="icon-button" title="Обновить" onClick={() => void refresh()}><RefreshCw size={18} /></button>
     </header>
 

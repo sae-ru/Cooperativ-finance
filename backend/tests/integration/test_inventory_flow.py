@@ -211,6 +211,8 @@ async def evidence(
     cooperative_id: UUID,
     content: bytes,
     name: str,
+    *,
+    kind: str = "ACT",
 ) -> UUID:
     digest = hashlib.sha256(content).hexdigest()
     service = EvidenceService(settings)
@@ -222,7 +224,7 @@ async def evidence(
             expected_sha256=digest,
             expected_size=len(content),
             mime_type="text/plain",
-            kind="ACT",
+            kind=kind,
             original_name=name,
             access_scope="COOPERATIVE",
             retention_until=None,

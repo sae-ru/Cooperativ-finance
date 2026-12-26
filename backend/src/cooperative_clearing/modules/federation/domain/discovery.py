@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from enum import StrEnum
 from uuid import UUID
 
@@ -75,26 +75,27 @@ def calculate_landed_cost(
         name: exact_discovery_amount(value, allow_zero=True)
         for name, value in quote_components.items()
     }
-    goods_cost = requested * price
-    logistics_cost = sum(
-        (
-            components.get(name, Decimal(0))
-            for name in ("transport", "handling", "transfer", "storage")
-        ),
-        Decimal(0),
-    )
-    mandatory_cost = requested * fee + sum(
-        (components.get(name, Decimal(0)) for name in ("taxes", "insurance", "risk_reserve")),
-        Decimal(0),
-    )
-    return LandedCost(
-        goods_cost=goods_cost,
-        logistics_cost=logistics_cost,
-        mandatory_cost=mandatory_cost,
-        landed_cost=goods_cost + logistics_cost + mandatory_cost,
-        status=quote_status,
-        components=components,
-    )
+    with localcontext(prec=80):
+        goods_cost = requested * price
+        logistics_cost = sum(
+            (
+                components.get(name, Decimal(0))
+                for name in ("transport", "handling", "transfer", "storage")
+            ),
+            Decimal(0),
+        )
+        mandatory_cost = requested * fee + sum(
+            (components.get(name, Decimal(0)) for name in ("taxes", "insurance", "risk_reserve")),
+            Decimal(0),
+        )
+        return LandedCost(
+            goods_cost=goods_cost,
+            logistics_cost=logistics_cost,
+            mandatory_cost=mandatory_cost,
+            landed_cost=bounded_amount(goods_cost + logistics_cost + mandatory_cost),
+            status=quote_status,
+            components=components,
+        )
 
 
 def freshness_status(

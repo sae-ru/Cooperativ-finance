@@ -216,45 +216,20 @@ class FederatedClearingCoordinator:
                 statuses.append(CoordinatorNodeStatus(node_code, "APPROVAL", exc.code))
         return CoordinatorResult(cycle.id, cycle.status, tuple(statuses))
 
-    async def certify_and_apply(
-        self,
-        session: AsyncSession,
-        *,
-        cycle_id: UUID,
-        actor: ActorClaim,
-    ) -> CoordinatorResult:
-        cycle = await self.service._cycle(session, cycle_id)
+    async def decide_commit(self, session: AsyncSession, *, cycle_id: UUID) -> CoordinatorResult:
+        """Persist the final decision in its own command before any network delivery."""
+        cycle = await self.service._cycle(session, cycle_id, lock=True)
         self._require_coordinator(cycle)
-        certificate = await self.service.certify(session, cycle_id=cycle.id)
-        commit_payload = await self._commit_payload(session, cycle, certificate)
-        statuses: list[CoordinatorNodeStatus] = []
-        for node_code in cycle.affected_node_codes:
-            try:
-                if node_code == self.settings.node_code:
-                    await self.service.apply_local(session, cycle_id=cycle.id)
-                else:
-                    node = await self._external_node(session, node_code)
-                    response, remote_certificate = await self.peer.exchange(
-                        session,
-                        node_id=node.id,
-                        operation=PeerOperation.CLEARING_COMMIT,
-                        payload=commit_payload,
-                    )
-                    artifact = _response_artifact(
-                        response, "apply_receipt", "receipt_hash", remote_certificate
-                    )
-                    await self.service.accept_apply_receipt(
-                        session, cycle_id=cycle.id, artifact=artifact, actor=actor
-                    )
-                statuses.append(CoordinatorNodeStatus(node_code, "APPLY", "OK"))
-            except DomainError as exc:
-                statuses.append(CoordinatorNodeStatus(node_code, "APPLY", exc.code))
-        if any(item.result_code != "OK" for item in statuses):
-            if cycle.status == "COMMIT_CERTIFIED":
-                await _set_pending_apply(session, cycle)
-        else:
-            await self.service.reconcile(session, cycle_id=cycle.id)
-        return CoordinatorResult(cycle.id, cycle.status, tuple(statuses))
+        await self.service.certify(session, cycle_id=cycle.id)
+        return CoordinatorResult(cycle.id, cycle.status, ())
+
+    async def decide_release(
+        self, session: AsyncSession, *, cycle_id: UUID, expired: bool
+    ) -> CoordinatorResult:
+        cycle = await self.service._cycle(session, cycle_id, lock=True)
+        self._require_coordinator(cycle)
+        await self.service.release_local_prepare(session, cycle_id=cycle.id, expired=expired)
+        return CoordinatorResult(cycle.id, cycle.status, ())
 
     async def recover(
         self,
@@ -263,8 +238,10 @@ class FederatedClearingCoordinator:
         cycle_id: UUID,
         actor: ActorClaim,
     ) -> CoordinatorResult:
-        cycle = await self.service._cycle(session, cycle_id)
+        cycle = await self.service._cycle(session, cycle_id, lock=True)
         self._require_coordinator(cycle)
+        if cycle.status in {"PREPARE_EXPIRED", "REJECTED", "CANCELLED"}:
+            return await self._deliver_release(session, cycle)
         if cycle.certificate_hash is None:
             return await self.collect_approvals(session, cycle_id=cycle.id, actor=actor)
         certificate = await self.service._certificate(session, cycle.id)
@@ -301,23 +278,20 @@ class FederatedClearingCoordinator:
                 statuses.append(CoordinatorNodeStatus(node_code, "RECOVERY", exc.code))
         if all(item.result_code in {"OK", "ALREADY_APPLIED"} for item in statuses):
             await self.service.reconcile(session, cycle_id=cycle.id)
-        elif cycle.status == "APPLYING":
+        elif cycle.status in {"APPLYING", "COMMIT_CERTIFIED"}:
             await _set_pending_apply(session, cycle)
         return CoordinatorResult(cycle.id, cycle.status, tuple(statuses))
 
-    async def release(
-        self, session: AsyncSession, *, cycle_id: UUID, expired: bool
+    async def _deliver_release(
+        self, session: AsyncSession, cycle: FederatedClearingCycle
     ) -> CoordinatorResult:
-        cycle = await self.service._cycle(session, cycle_id)
-        self._require_coordinator(cycle)
+        if cycle.certificate_hash is not None:
+            raise federation_error("FEDERATED_COMMIT_IS_FINAL", 409)
+        expired = cycle.status == "PREPARE_EXPIRED"
         statuses: list[CoordinatorNodeStatus] = []
         for node_code in cycle.participant_node_codes:
             try:
-                if node_code == self.settings.node_code:
-                    await self.service.release_local_prepare(
-                        session, cycle_id=cycle.id, expired=expired
-                    )
-                else:
+                if node_code != self.settings.node_code:
                     node = await self._external_node(session, node_code)
                     await self.peer.exchange(
                         session,
@@ -401,7 +375,9 @@ async def recover_pending_federated_cycles(
                 select(FederatedClearingCycle)
                 .where(
                     FederatedClearingCycle.coordinator_node_code == settings.node_code,
-                    FederatedClearingCycle.status == "COMMITTED_PENDING_APPLY",
+                    FederatedClearingCycle.status.in_(
+                        ("COMMIT_CERTIFIED", "APPLYING", "COMMITTED_PENDING_APPLY")
+                    ),
                     FederatedClearingCycle.updated_at <= cutoff,
                 )
                 .order_by(FederatedClearingCycle.updated_at, FederatedClearingCycle.id)

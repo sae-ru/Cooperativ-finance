@@ -92,6 +92,7 @@ export type ParticipantPurchase = {
   description: string;
   quantity: string;
   unit_code: string;
+  valuation_unit?: string;
   landed_cost: string;
   created_at: string;
   committed_at: string | null;
@@ -103,6 +104,7 @@ export type ParticipantSale = {
   description: string;
   quantity: string;
   unit_code: string;
+  valuation_unit?: string;
   goods_value: string;
   delivery_address_text: string | null;
   delivery_contact_name: string | null;
@@ -112,7 +114,38 @@ export type ParticipantSale = {
   committed_at: string | null;
 };
 
+export type TradePosition = {
+  static_debt_limit?: string;
+  liquidity_budget?: string;
+  liquidity_required?: string;
+  liquidity_deduction?: string;
+  liquidity_reason?: string;
+  valid_until?: string;
+  cooperative_id: string;
+  unit: string;
+  policy_id: string;
+  debt: string;
+  debt_limit: string;
+  debt_available: string;
+  receivables: string;
+  receivables_limit: string;
+  receivables_available: string;
+};
+
 export type ParticipantObligation = {
+  creditor_name?: string | null;
+  debtor_name?: string | null;
+  settlement?: {
+    recognized?: string;
+    conditional?: string;
+    settled?: string;
+    outstanding?: string;
+    exposure?: string;
+    eligible_amount: string;
+    reason: string | null;
+    limit?: string | null;
+    policy_version?: number | null;
+  } | null;
   id: string;
   deal_id: string;
   cooperative_id: string;
@@ -140,6 +173,15 @@ export type ParticipantObligation = {
   clearing_allowed: boolean;
 };
 
+export type ExchangePosition = {
+  cooperative_id: string;
+  unit_code: string;
+  unit_id: string;
+  earned_settled: string;
+  expected_incoming: string;
+  expected_outgoing: string;
+};
+
 export type ParticipantDashboard = {
   profile: {
     member_id: string;
@@ -152,18 +194,15 @@ export type ParticipantDashboard = {
   memberships: ParticipantMembership[];
   shares: {
     denomination: string | null;
-    total_balance: string;
-    available: string;
-    protected: string;
-    reserved: string;
+    total_balance: string | null;
+    available: string | null;
+    protected: string | null;
+    reserved: string | null;
     accounts: ParticipantShareAccount[];
     account_missing: boolean;
   };
-  exchange_position: {
-    earned_settled: string;
-    expected_incoming: string;
-    expected_outgoing: string;
-  };
+  exchange_positions: ExchangePosition[];
+  trade_positions?: TradePosition[];
   offers: ParticipantOffer[];
   purchases: ParticipantPurchase[];
   sales: ParticipantSale[];
@@ -172,7 +211,9 @@ export type ParticipantDashboard = {
     id: string;
     type: string;
     risk_type: string;
+    denomination: string | null;
     amount_reserved: string;
+    executed_amount?: string;
     max_loss: string;
     status: string;
     expires_at: string;

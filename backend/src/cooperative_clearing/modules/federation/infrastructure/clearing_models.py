@@ -29,7 +29,9 @@ class FederatedClearingPolicyRecord(Base):
     __table_args__ = (
         CheckConstraint("policy_version >= 1 AND version >= 1", name="versions_positive"),
         CheckConstraint("algorithm_id = 'FEDERATED_NETTING'", name="algorithm_allowed"),
-        CheckConstraint("algorithm_version = '1.0.0'", name="algorithm_version_allowed"),
+        CheckConstraint(
+            "algorithm_version IN ('1.0.0', '1.1.0')", name="algorithm_version_allowed"
+        ),
         CheckConstraint("decimal_scale BETWEEN 0 AND 12", name="decimal_scale_allowed"),
         CheckConstraint("rounding_mode IN ('DOWN','HALF_EVEN')", name="rounding_allowed"),
         CheckConstraint("minimum_operation >= 0", name="minimum_nonnegative"),

@@ -9,6 +9,9 @@
 | 5 Роли | `domain_model`, `gui_architecture` | 1 | authorization matrix |
 | 6 Бизнес-процессы | `user_scenarios` | 3-7, 18 | E2E vertical flows and participant marketplace |
 | 7 Кредит/паи/помощь/репутация | профильные policies | 6, 8, 9 | property + policy tests |
+| 7 и 16. Локальный коллективный резерв | [ADR-0020](decisions/ADR-0020-collective-reserve.md), [расчёт резерва](collective_reserve.md) | Risk, Clearing | [Точность и одновременный дефолт](../backend/tests/unit/test_collective_reserve.py), [права, два решения, гонка и смена политики](../backend/tests/integration/test_collective_reserve.py) |
+| 7 и 16. Размер резерва и повторные кризисы | [ADR-0021](decisions/ADR-0021-adaptive-reserve.md), [формулы и серии](adaptive_reserve.md) | Risk, Clearing | [Эталонный перебор, лимиты и восстановление](../backend/tests/unit/test_adaptive_reserve.py), [контроль цели и назначений в PostgreSQL](../backend/tests/integration/test_collective_reserve.py), [режим пробы](../frontend/src/RiskView.operations.test.tsx) |
+| 7, 16 и 18. Длительная просрочка | [ADR-0022](decisions/ADR-0022-prolonged-distress.md), [долги при восстановлении фонда](prolonged_distress.md) | Risk, Clearing | [Учёт остатков](../backend/tests/unit/test_distress.py), [проверка API](../backend/tests/integration/test_collective_reserve.py), [проверка панели](../frontend/src/RiskView.operations.test.tsx) |
 | 8 Резервы | `crisis_protocol` | 10 | [implemented Slice 10](implemented_slice_10.md) |
 | 9 Офлайн | `offline_protocol`, ADR-0005/0006 | 11 | [implemented Slice 11](implemented_slice_11.md) |
 | 10 Кризис | `crisis_protocol` | 10 | [implemented Slice 10](implemented_slice_10.md) |
@@ -16,10 +19,10 @@
 | 12 Объектная модель | `domain_model`, `data_model` | 1-11 | migrations/constraints |
 | 13 Архитектура | `architecture`, ADR | 0 | architecture tests |
 | 14 API/UI | `api`, `gui_architecture`, `design_system` | все, 18 | OpenAPI/E2E/a11y and participant browser path |
-| 15 NFR | deployment/observability/recovery | 0, 11, 12 | restore drill, capacity and RTO/RPO |
+| 15 NFR | deployment/observability/recovery | 0, 11, 12 | [Два профиля по 10 000 строк](../backend/tests/unit/test_clearing_stress.py), целевой узел и RTO/RPO требуют отдельных испытаний |
 | 16 Тестирование | `testing_strategy` | все | release gates |
 | 17 Приёмка | `production_readiness` | 12 | evidence pack |
-| 18 Пилот | `pilot_runbook` | 12 | six-month report |
+| 18 Пилот | [Порядок пилота](pilot_runbook.md), [ADR-0017](decisions/ADR-0017-clearing-stress.md), [ADR-0018](decisions/ADR-0018-demand-and-payment-dependencies.md), [ADR-0019](decisions/ADR-0019-liquidity.md) | 12 | [Ликвидность и динамические лимиты](liquidity_limits.md), [Модель устойчивости](clearing_stress.md), [встречный спрос и каскады](payment_dependencies.md), [проверка прав](../backend/tests/integration/test_payment_dependencies.py). Отдельно требуется отчёт за шесть календарных месяцев |
 | 19 Этапы | `development_plan` | 0-14 | completed slices |
 | 20 Репозиторий | `development_plan`, standards | 0 | scaffold layout |
 | 21 Порядок кода | `development_plan` | 0-14 | backlog dependencies |
@@ -35,7 +38,7 @@
 |---|---|
 | 1-5 | Identity slice, RBAC tests |
 | 6-16 | Inventory/rights, DB concurrency tests |
-| 17-27 | Deals/clearing, property and E2E tests |
+| 17-27 | [Клиринг 1.1.0](clearing_algorithm.md), [приёмка и зачёт](../backend/tests/integration/test_participant_marketplace_flow.py), [спор и конкурентная финализация](../backend/tests/integration/test_clearing_concurrency.py) |
 | 28-37 | Offline protocol and field drills |
 | 38-46 | Crisis/reserves policies and drills |
 | 47-57 | Security/audit/recovery evidence |
@@ -48,7 +51,7 @@
 | 132-145 | Admin console and operational clearing lifecycle |
 | 146-155 | Node onboarding, trust limits and bounded node liability |
 | 156-166 | Federated offers, logistics quotes and landed-cost search |
-| 167-175 | Inter-node prepare/commit/apply clearing protocol |
+| 167-175 | [Межузловой клиринг](inter_node_clearing.md) и [проверка задержанного сертификата](../backend/tests/integration/test_inter_node_clearing_flow.py) |
 
 ## Правило PR
 

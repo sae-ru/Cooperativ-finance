@@ -3,10 +3,10 @@
 import zlib
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import case, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cooperative_clearing.modules.crisis.application.common import (
@@ -19,13 +19,16 @@ from cooperative_clearing.modules.crisis.application.common import (
     evidence_payload,
     link_evidence,
 )
+from cooperative_clearing.modules.crisis.application.rationing import (
+    calculate,
+    distribution_terms,
+    verify_plan,
+)
 from cooperative_clearing.modules.crisis.domain.types import (
     CrisisCapability,
     CrisisType,
-    EligibleMember,
     QualityStatus,
     RationFormula,
-    allocate_rations,
     assess_reserve,
     crisis_error,
     normalize_code,
@@ -801,6 +804,8 @@ class CrisisService:
         target_id: UUID,
         formula: RationFormula,
         eligibility_policy: dict[str, object],
+        issue_step: Decimal | None = None,
+        remainder_queue: Sequence[UUID] = (),
         protected_minimum: Decimal,
         maximum_per_member: Decimal,
         period_hours: int,
@@ -816,7 +821,7 @@ class CrisisService:
         maximum = quantity(maximum_per_member)
         if protected > maximum or not 1 <= period_hours <= 720:
             raise crisis_error("RATION_POLICY_INVALID", 422)
-        command = {
+        command: dict[str, object] = {
             "mandate_id": str(mandate.id),
             "target_id": str(target.id),
             "formula": formula.value,
@@ -825,6 +830,10 @@ class CrisisService:
             "maximum_per_member": str(maximum),
             "period_hours": period_hours,
         }
+        if issue_step is not None:
+            command["issue_step"] = str(issue_step)
+        if remainder_queue:
+            command["remainder_queue"] = [str(item) for item in remainder_queue]
         record, replay = await begin_crisis_command(
             session, principal, "CRISIS_PROPOSE_RATIONING_RULE", idempotency_key, command
         )
@@ -842,7 +851,15 @@ class CrisisService:
             )
             + 1
         )
-        terms_payload = {**command, "policy_version": policy_version, "creates_debt": False}
+        distribution = await distribution_terms(
+            session, target, issue_step, remainder_queue, protected, maximum
+        )
+        terms_payload = {
+            **command,
+            "policy_version": policy_version,
+            "creates_debt": False,
+            "distribution": distribution,
+        }
         terms_hash = payload_hash(terms_payload)
         rule_id = uuid4()
         event = await self.journal.append(
@@ -922,7 +939,11 @@ class CrisisService:
         if replay is not None:
             return replay
         self._version(rule.version, expected_version)
-        if rule.status != "DRAFT" or rule.terms_hash != terms_hash:
+        if (
+            rule.status != "DRAFT"
+            or rule.terms_hash != terms_hash
+            or payload_hash(rule.terms_payload) != terms_hash
+        ):
             raise crisis_error("RATIONING_RULE_APPROVAL_INVALID")
         actor = await crisis_role_actor(
             session, principal, mandate.cooperative_id, CONTROLLER_ROLES
@@ -1034,6 +1055,7 @@ class CrisisService:
         principal: Principal,
         rule_id: UUID,
         eligible_members: Sequence[tuple[UUID, int]],
+        needs: dict[UUID, Decimal] | None = None,
         idempotency_key: str,
         request_id: UUID | None,
     ) -> CrisisCommandResult:
@@ -1042,13 +1064,22 @@ class CrisisService:
         self._require_effective_mandate(mandate, CrisisCapability.ENABLE_RATIONING)
         if rule.status != "ACTIVE":
             raise crisis_error("ACTIVE_RATIONING_RULE_REQUIRED")
-        command = {
-            "rule_id": str(rule.id),
-            "eligible_members": [
-                {"member_id": str(member_id), "weight": weight}
-                for member_id, weight in eligible_members
-            ],
-        }
+        needs = needs or {}
+        if not set(needs).issubset({key for key, _ in eligible_members}):
+            raise crisis_error("ELIGIBLE_MEMBERS_INVALID", 422)
+        population: list[dict[str, object]] = [
+            {
+                "member_id": str(member_id),
+                "weight": weight,
+                **(
+                    {"need": str(quantity(needs[member_id], allow_zero=True))}
+                    if member_id in needs
+                    else {}
+                ),
+            }
+            for member_id, weight in eligible_members
+        ]
+        command = {"rule_id": str(rule.id), "eligible_members": population}
         record, replay = await begin_crisis_command(
             session, principal, "CRISIS_PREVIEW_RATIONING_PLAN", idempotency_key, command
         )
@@ -1077,31 +1108,15 @@ class CrisisService:
         target = await self._target(session, rule.target_id, lock=False)
         self._require_fresh_snapshot(snapshot, target)
         reserved = await self._reserved_total(session, rule.target_id)
-        available = snapshot.available_quantity - reserved
+        with localcontext(prec=80):
+            available = snapshot.available_quantity - reserved
         if available < 0:
             raise crisis_error("RESERVE_OVERCOMMITTED")
-        shares = allocate_rations(
-            eligible=[
-                EligibleMember(str(member_id), weight) for member_id, weight in eligible_members
-            ],
-            available=available,
-            protected_minimum=rule.protected_minimum,
-            maximum_per_member=rule.maximum_per_member,
-            formula=RationFormula(rule.formula),
-        )
-        allocations_payload = [
-            {"member_id": item.member_id, "weight": item.weight, "quantity": str(item.quantity)}
-            for item in shares
-        ]
-        input_payload = {
-            **command,
-            "snapshot_id": str(snapshot.id),
-            "snapshot_hash": snapshot.snapshot_hash,
-            "available_input": str(available),
-            "rule_terms_hash": rule.terms_hash,
-        }
+        calculation = await calculate(session, rule, target, snapshot, available, population)
+        shares = calculation.shares
+        input_payload = calculation.inputs
         input_hash = payload_hash(input_payload)
-        allocations_hash = payload_hash(allocations_payload)
+        allocations_hash = calculation.allocations_hash
         plan_id = uuid4()
         expires_at = min(datetime.now(UTC) + timedelta(hours=rule.period_hours), mandate.expires_at)
         event = await self.journal.append(
@@ -1117,7 +1132,7 @@ class CrisisService:
                 "input_hash": input_hash,
                 "allocations_hash": allocations_hash,
                 "eligible_count": len(shares),
-                "total_allocated": str(sum((item.quantity for item in shares), Decimal(0))),
+                "total_allocated": str(calculation.total),
                 "expires_at": expires_at.isoformat(),
             },
             assurance=crisis_command_assurance(
@@ -1127,8 +1142,8 @@ class CrisisService:
                 subject_type="rationing_plan",
                 subject_id=plan_id,
                 command_record=record,
-                amount=sum((item.quantity for item in shares), Decimal(0)),
-                unit=target.unit_code,
+                amount=calculation.total or None,
+                unit=target.unit_code if calculation.total else None,
             ),
         )
         session.add(
@@ -1138,8 +1153,8 @@ class CrisisService:
                 snapshot_id=snapshot.id,
                 available_input=available,
                 eligible_count=len(shares),
-                total_allocated=sum((item.quantity for item in shares), Decimal(0)),
-                eligibility_snapshot=command["eligible_members"],
+                total_allocated=calculation.total,
+                eligibility_snapshot=population,
                 input_hash=input_hash,
                 allocations_hash=allocations_hash,
                 status="PREVIEWED",
@@ -1218,11 +1233,14 @@ class CrisisService:
         snapshot = await self._latest_snapshot(session, rule.target_id)
         target = await self._target(session, rule.target_id, lock=False)
         self._require_fresh_snapshot(snapshot, target)
-        available = snapshot.available_quantity - await self._reserved_total(
-            session, rule.target_id
-        )
-        if snapshot.id != plan.snapshot_id or plan.total_allocated > available:
+        reserved = await self._reserved_total(session, rule.target_id)
+        with localcontext(prec=80):
+            available = snapshot.available_quantity - reserved
+        if snapshot.id != plan.snapshot_id or plan.available_input != available:
             raise crisis_error("RATIONING_INPUT_STALE")
+        if not plan.total_allocated:
+            raise crisis_error("RATIONING_NO_WHOLE_ALLOCATION")
+        await verify_plan(session, rule, target, snapshot, plan)
         event = await self.journal.append(
             session,
             event_type="crisis.rationing_confirmed",
@@ -1245,8 +1263,8 @@ class CrisisService:
                 command_record=record,
                 next_member_ids=(plan.proposed_by_member_id,),
                 attester_member_ids=(plan.proposed_by_member_id,),
-                amount=plan.total_allocated,
-                unit=target.unit_code,
+                amount=plan.total_allocated or None,
+                unit=target.unit_code if plan.total_allocated else None,
             ),
         )
         plan.status = "CONFIRMED"
@@ -1259,7 +1277,7 @@ class CrisisService:
         await session.execute(
             update(RationingAllocation)
             .where(RationingAllocation.plan_id == plan.id, RationingAllocation.status == "PROPOSED")
-            .values(status="RESERVED")
+            .values(status=case((RationingAllocation.quantity > 0, "RESERVED"), else_="CANCELLED"))
         )
         await audit_crisis_action(
             session,
@@ -1335,8 +1353,8 @@ class CrisisService:
                 subject_id=plan.id,
                 command_record=record,
                 attester_member_ids=(plan.proposed_by_member_id,),
-                amount=plan.total_allocated,
-                unit=target.unit_code,
+                amount=plan.total_allocated or None,
+                unit=target.unit_code if plan.total_allocated else None,
             ),
         )
         await session.execute(
@@ -1389,8 +1407,22 @@ class CrisisService:
         )
         if replay is not None:
             return replay
-        if allocation.status != "RESERVED" or allocation.quantity <= 0:
+        if (
+            allocation.status != "RESERVED"
+            or allocation.quantity <= 0
+            or plan.status != "CONFIRMED"
+            or datetime.now(UTC) >= plan.expires_at
+        ):
             raise crisis_error("RESERVED_ALLOCATION_REQUIRED")
+        await self._lock_cooperative(session, mandate.cooperative_id)
+        snapshot = await self._latest_snapshot(session, target.id)
+        self._require_fresh_snapshot(snapshot, target)
+        if (
+            snapshot.id != plan.snapshot_id
+            or await self._reserved_total(session, target.id) > snapshot.available_quantity
+        ):
+            raise crisis_error("RATIONING_INPUT_STALE")
+        await verify_plan(session, rule, target, snapshot, plan)
         actor = await crisis_role_actor(session, principal, mandate.cooperative_id, OPERATOR_ROLES)
         if actor.person_id in {allocation.member_id, plan.confirmed_by_member_id}:
             raise crisis_error("INDEPENDENT_ISSUER_REQUIRED")

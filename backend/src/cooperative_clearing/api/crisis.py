@@ -2,12 +2,12 @@
 
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 from sqlalchemy import ColumnElement, false, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -121,6 +121,8 @@ class MandateCloseRequest(VersionRequest):
 
 
 class RationingRuleCreateRequest(BaseModel):
+    issue_step: Decimal | None = Field(default=None, gt=0, max_digits=38, decimal_places=12)
+    remainder_queue: list[UUID] = Field(default_factory=list, max_length=10000)
     mandate_id: UUID
     target_id: UUID
     formula: RationFormula
@@ -135,6 +137,7 @@ class RationingRuleApproveRequest(VersionRequest):
 
 
 class EligibleMemberRequest(BaseModel):
+    need: Decimal | None = Field(default=None, ge=0, max_digits=38, decimal_places=12)
     member_id: UUID
     weight: int = Field(default=1, ge=1, le=100)
 
@@ -255,6 +258,7 @@ class ReviewResponse(BaseModel):
 
 
 class RationingRuleResponse(BaseModel):
+    terms_payload: dict[str, object]
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     mandate_id: UUID
@@ -291,6 +295,11 @@ class RationingPlanResponse(BaseModel):
     created_at: datetime
     confirmed_at: datetime | None
     version: int
+
+    @computed_field
+    def unallocated(self) -> Decimal:
+        with localcontext(prec=80):
+            return self.available_input - self.total_allocated
 
 
 class AllocationResponse(BaseModel):
@@ -1056,6 +1065,11 @@ async def preview_rationing_plan(
             principal=principal,
             rule_id=rule_id,
             eligible_members=eligible,
+            needs={
+                item.member_id: item.need
+                for item in payload.eligible_members
+                if item.need is not None
+            },
             idempotency_key=idempotency_key,
             request_id=_request_uuid(),
         ),

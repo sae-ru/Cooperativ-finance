@@ -10,6 +10,7 @@ from uuid import UUID
 class ExposureCategory(StrEnum):
     COMMODITY = "COMMODITY"
     OBLIGATION = "OBLIGATION"
+    LIQUIDITY = "LIQUIDITY"
     SHARE = "SHARE"
     SOLIDARITY = "SOLIDARITY"
     NODE = "NODE"
@@ -135,6 +136,8 @@ CRITICAL_EVENT_TYPES = frozenset(
         "obligations.obligation_cleared",
         "clearing.cycle_finalized",
         "clearing.cycle_reconciled",
+        "risk.reserve_proposed",
+        "risk.reserve_decided",
         "shares.contribution_recorded",
         "shares.exposure_reserved",
         "shares.exposure_cancelled",

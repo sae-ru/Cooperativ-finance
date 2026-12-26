@@ -6,6 +6,7 @@
 .member-heading > .status { min-width: 100px; gap: 5px; }
 .member-balance-band { display: grid; grid-template-columns: minmax(240px, 1.2fr) minmax(0, 3fr); color: #fff; background: var(--forest); border: 1px solid #295246; border-radius: 7px; overflow: hidden; }
 .member-balance-primary { display: grid; align-content: center; min-height: 146px; padding: 24px; background: #20483c; }
+.member-balance-primary select { min-width: 0; width: 100%; margin-bottom: 10px; padding: 6px 8px; border-radius: 5px; border: 1px solid #729388; background: #18392f; color: #fff; font: inherit; font-size: 12px; }
 .member-balance-primary > span { color: #c9d9d4; font-size: 11px; font-weight: 700; }
 .member-balance-primary strong { display: grid; gap: 3px; margin: 7px 0 5px; line-height: 1; }
 .member-balance-primary strong > span { font-size: 34px; }

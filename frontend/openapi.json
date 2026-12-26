@@ -407,6 +407,89 @@
         "title": "AccountingExportResponse",
         "type": "object"
       },
+      "AdaptiveRules-Input": {
+        "properties": {
+          "future_waves": {
+            "title": "Future Waves",
+            "type": "integer"
+          },
+          "group_ceiling": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Group Ceiling"
+          },
+          "member_ceiling": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Member Ceiling"
+          },
+          "target_ceiling": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Target Ceiling"
+          }
+        },
+        "required": [
+          "future_waves",
+          "target_ceiling",
+          "member_ceiling",
+          "group_ceiling"
+        ],
+        "title": "AdaptiveRules",
+        "type": "object"
+      },
+      "AdaptiveRules-Output": {
+        "properties": {
+          "future_waves": {
+            "title": "Future Waves",
+            "type": "integer"
+          },
+          "group_ceiling": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Group Ceiling",
+            "type": "string"
+          },
+          "member_ceiling": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Member Ceiling",
+            "type": "string"
+          },
+          "target_ceiling": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Target Ceiling",
+            "type": "string"
+          }
+        },
+        "required": [
+          "future_waves",
+          "target_ceiling",
+          "member_ceiling",
+          "group_ceiling"
+        ],
+        "title": "AdaptiveRules",
+        "type": "object"
+      },
       "AdminOverviewResponse": {
         "properties": {
           "active_members": {
@@ -940,6 +1023,39 @@
           "active_measures"
         ],
         "title": "ArbitratorWorkspaceResponse",
+        "type": "object"
+      },
+      "Arrears": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Debtor"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "over_horizon": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Over Horizon",
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total",
+          "count",
+          "over_horizon",
+          "members"
+        ],
+        "title": "Arrears",
         "type": "object"
       },
       "AssignmentStatus": {
@@ -2028,6 +2144,18 @@
           "max_iterations": {
             "title": "Max Iterations",
             "type": "integer"
+          },
+          "maximum_per_obligation": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Per Obligation"
           },
           "minimum_operation": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -6595,6 +6723,41 @@
         "title": "DealReviseRequest",
         "type": "object"
       },
+      "Debtor": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "oldest_days": {
+            "title": "Oldest Days",
+            "type": "integer"
+          },
+          "over_horizon": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Over Horizon",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "amount",
+          "count",
+          "oldest_days",
+          "over_horizon"
+        ],
+        "title": "Debtor",
+        "type": "object"
+      },
       "DecisionRequest": {
         "properties": {
           "decision": {
@@ -6733,6 +6896,96 @@
           "delivered_at"
         ],
         "title": "DeliveryResponse",
+        "type": "object"
+      },
+      "Dependency": {
+        "properties": {
+          "delayed": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Delayed",
+            "type": "string"
+          },
+          "direct": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Direct",
+            "type": "string"
+          },
+          "due": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Due",
+            "type": "string"
+          },
+          "expected": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Expected",
+            "type": "string"
+          },
+          "first_shortfall": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Shortfall"
+          },
+          "indivisible": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Indivisible",
+            "type": "string"
+          },
+          "largest_missing": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Largest Missing",
+            "type": "string"
+          },
+          "largest_missing_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largest Missing From"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "missing_receipts": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Missing Receipts",
+            "type": "string"
+          },
+          "opening_required": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening Required",
+            "type": "string"
+          },
+          "secondary": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Secondary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id"
+        ],
+        "title": "Dependency",
         "type": "object"
       },
       "DiagnosticBundleRequest": {
@@ -7001,6 +7254,195 @@
         "title": "DisputeResolveRequest",
         "type": "object"
       },
+      "DistressPeriod": {
+        "properties": {
+          "arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Arrears",
+            "type": "string"
+          },
+          "before_support": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Before Support",
+            "type": "string"
+          },
+          "closing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing",
+            "type": "string"
+          },
+          "closing_cash": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing Cash",
+            "type": "string"
+          },
+          "debtors": {
+            "title": "Debtors",
+            "type": "integer"
+          },
+          "deferred": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Deferred",
+            "type": "string"
+          },
+          "during_recovery": {
+            "title": "During Recovery",
+            "type": "boolean"
+          },
+          "inflow": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Inflow",
+            "type": "string"
+          },
+          "new_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "New Due",
+            "type": "string"
+          },
+          "new_paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "New Paid",
+            "type": "string"
+          },
+          "new_unpaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "New Unpaid",
+            "type": "string"
+          },
+          "old_paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Old Paid",
+            "type": "string"
+          },
+          "old_unpaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Old Unpaid",
+            "type": "string"
+          },
+          "oldest_days": {
+            "title": "Oldest Days",
+            "type": "integer"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "opening_arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening Arrears",
+            "type": "string"
+          },
+          "opening_cash": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening Cash",
+            "type": "string"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "persistent_debtors": {
+            "title": "Persistent Debtors",
+            "type": "integer"
+          },
+          "settled_holds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Settled Holds",
+            "type": "string"
+          },
+          "shock": {
+            "title": "Shock",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shock",
+          "during_recovery",
+          "opening",
+          "inflow",
+          "settled_holds",
+          "paid",
+          "closing",
+          "opening_cash",
+          "closing_cash",
+          "opening_arrears",
+          "deferred",
+          "new_due",
+          "old_paid",
+          "new_paid",
+          "old_unpaid",
+          "new_unpaid",
+          "arrears",
+          "before_support",
+          "debtors",
+          "persistent_debtors",
+          "oldest_days"
+        ],
+        "title": "DistressPeriod",
+        "type": "object"
+      },
+      "DistressReport": {
+        "properties": {
+          "final_arrears": {
+            "$ref": "#/components/schemas/Arrears"
+          },
+          "longest_streak": {
+            "title": "Longest Streak",
+            "type": "integer"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/DistressPeriod"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "periods_to_restore": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periods To Restore"
+          },
+          "refill": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refill",
+            "type": "string"
+          },
+          "relapse_during_recovery": {
+            "title": "Relapse During Recovery",
+            "type": "boolean"
+          },
+          "restoration_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Restoration Gap",
+            "type": "string"
+          },
+          "restoration_target": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Restoration Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "periods",
+          "final_arrears",
+          "longest_streak",
+          "relapse_during_recovery",
+          "restoration_target",
+          "restoration_gap",
+          "periods_to_restore",
+          "refill"
+        ],
+        "title": "DistressReport",
+        "type": "object"
+      },
       "EligibleFulfillmentSourceResponse": {
         "properties": {
           "completed_at": {
@@ -7073,6 +7515,22 @@
             "format": "uuid",
             "title": "Member Id",
             "type": "string"
+          },
+          "need": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need"
           },
           "weight": {
             "default": 1,
@@ -8558,6 +9016,56 @@
         "title": "FundResponse",
         "type": "object"
       },
+      "Grant": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "covered": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Covered",
+            "type": "string"
+          },
+          "gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Gap",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "sources": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "required": [
+          "member_id",
+          "group_id",
+          "gap",
+          "covered",
+          "amount",
+          "sources",
+          "reason"
+        ],
+        "title": "Grant",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -9479,6 +9987,248 @@
           "reason"
         ],
         "title": "LiftMeasureRequest",
+        "type": "object"
+      },
+      "LiquidityEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LiquidityReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "LiquidityEnvelope",
+        "type": "object"
+      },
+      "LiquidityLine": {
+        "properties": {
+          "affected": {
+            "title": "Affected",
+            "type": "integer"
+          },
+          "available": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Available",
+            "type": "string"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "ceiling": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ceiling",
+            "type": "string"
+          },
+          "deduction": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Deduction",
+            "type": "string"
+          },
+          "delayed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Delayed",
+            "type": "string"
+          },
+          "due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Due",
+            "type": "string"
+          },
+          "excess": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Excess",
+            "type": "string"
+          },
+          "gross": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Gross",
+            "type": "string"
+          },
+          "impact": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Impact",
+            "type": "string"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "required": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Required",
+            "type": "string"
+          },
+          "stressed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Stressed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "gross",
+          "due",
+          "delayed",
+          "opening",
+          "stressed",
+          "required",
+          "impact",
+          "affected",
+          "deduction",
+          "budget",
+          "ceiling",
+          "available",
+          "excess",
+          "reason"
+        ],
+        "title": "LiquidityLine",
+        "type": "object"
+      },
+      "LiquidityReport": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/LiquidityLine"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "scale": {
+            "title": "Scale",
+            "type": "integer"
+          },
+          "unconfirmed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unconfirmed",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          },
+          "weight_bps": {
+            "title": "Weight Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy_id",
+          "unit",
+          "scale",
+          "as_of",
+          "valid_until",
+          "horizon_days",
+          "weight_bps",
+          "held",
+          "unconfirmed",
+          "members"
+        ],
+        "title": "LiquidityReport",
+        "type": "object"
+      },
+      "LiquidityRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "budgets": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "minProperties": 1,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Budgets",
+            "type": "object"
+          },
+          "horizon_days": {
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          },
+          "weight_bps": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Weight Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "horizon_days",
+          "weight_bps",
+          "valid_until",
+          "budgets"
+        ],
+        "title": "LiquidityRequest",
         "type": "object"
       },
       "LoginRequest": {
@@ -12794,6 +13544,23 @@
         "title": "ObjectEnvelope[CampaignResponse]",
         "type": "object"
       },
+      "ObjectEnvelope_PaymentReview_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PaymentReview"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "ObjectEnvelope[PaymentReview]",
+        "type": "object"
+      },
       "ObjectEnvelope_ProofResponse_": {
         "properties": {
           "data": {
@@ -14571,6 +15338,112 @@
         "title": "ParticipantEnvelope",
         "type": "object"
       },
+      "PaymentReview": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "buffer": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Buffer",
+            "type": "string"
+          },
+          "cooperative_id": {
+            "format": "uuid",
+            "title": "Cooperative Id",
+            "type": "string"
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/WarningReport"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "unconfirmed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unconfirmed",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "cooperative_id",
+          "unit",
+          "as_of",
+          "through",
+          "buffer",
+          "held",
+          "unconfirmed",
+          "report"
+        ],
+        "title": "PaymentReview",
+        "type": "object"
+      },
+      "PaymentReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "buffer": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Buffer"
+          },
+          "horizon_days": {
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "stop_largest": {
+            "default": false,
+            "title": "Stop Largest",
+            "type": "boolean"
+          },
+          "stop_member": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Member"
+          }
+        },
+        "required": [
+          "horizon_days",
+          "buffer"
+        ],
+        "title": "PaymentReviewRequest",
+        "type": "object"
+      },
       "PeerMessageRequest": {
         "additionalProperties": false,
         "properties": {
@@ -15171,6 +16044,33 @@
         "title": "PolicyResponse",
         "type": "object"
       },
+      "PortfolioPeak": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "scenarios": {
+            "title": "Scenarios",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "groups",
+          "scenarios"
+        ],
+        "title": "PortfolioPeak",
+        "type": "object"
+      },
       "PositionResponse": {
         "properties": {
           "cycle_id": {
@@ -15591,6 +16491,76 @@
           "review_at"
         ],
         "title": "ProtectiveMeasureRequest",
+        "type": "object"
+      },
+      "PurchaseAlternative": {
+        "properties": {
+          "additional_offset": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Additional Offset",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "landed_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Landed Cost",
+            "type": "string"
+          },
+          "local_orders_28d": {
+            "title": "Local Orders 28D",
+            "type": "integer"
+          },
+          "offer_record_id": {
+            "format": "uuid",
+            "title": "Offer Record Id",
+            "type": "string"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "quote_record_id": {
+            "format": "uuid",
+            "title": "Quote Record Id",
+            "type": "string"
+          },
+          "remaining_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Remaining Cost",
+            "type": "string"
+          },
+          "supplier_orders_28d": {
+            "title": "Supplier Orders 28D",
+            "type": "integer"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offer_record_id",
+          "quote_record_id",
+          "policy_version",
+          "unit",
+          "landed_cost",
+          "additional_offset",
+          "remaining_cost",
+          "supplier_orders_28d",
+          "local_orders_28d",
+          "as_of",
+          "valid_until"
+        ],
+        "title": "PurchaseAlternative",
         "type": "object"
       },
       "PurchaseCancelRequest": {
@@ -16047,6 +17017,12 @@
             "title": "Total Allocated",
             "type": "string"
           },
+          "unallocated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "readOnly": true,
+            "title": "Unallocated",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -16067,7 +17043,8 @@
           "confirmed_by_member_id",
           "created_at",
           "confirmed_at",
-          "version"
+          "version",
+          "unallocated"
         ],
         "title": "RationingPlanResponse",
         "type": "object"
@@ -16120,6 +17097,22 @@
           "formula": {
             "$ref": "#/components/schemas/RationFormula"
           },
+          "issue_step": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Step"
+          },
           "mandate_id": {
             "format": "uuid",
             "title": "Mandate Id",
@@ -16156,6 +17149,15 @@
               }
             ],
             "title": "Protected Minimum"
+          },
+          "remainder_queue": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "title": "Remainder Queue",
+            "type": "array"
           },
           "target_id": {
             "format": "uuid",
@@ -16261,12 +17263,18 @@
             "title": "Terms Hash",
             "type": "string"
           },
+          "terms_payload": {
+            "additionalProperties": true,
+            "title": "Terms Payload",
+            "type": "object"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
           }
         },
         "required": [
+          "terms_payload",
           "id",
           "mandate_id",
           "target_id",
@@ -16386,6 +17394,27 @@
           "generated_at"
         ],
         "title": "ReceiptActResponse",
+        "type": "object"
+      },
+      "ReciprocityResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseAlternative"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "ReciprocityResponse",
         "type": "object"
       },
       "RedemptionResponse": {
@@ -17089,6 +18118,709 @@
         "title": "ReservationResponse",
         "type": "object"
       },
+      "ReserveAdjustment": {
+        "properties": {
+          "above_ceiling": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Above Ceiling",
+            "type": "string"
+          },
+          "base_allocation": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Base Allocation",
+            "type": "string"
+          },
+          "base_secondary": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Base Secondary",
+            "type": "string"
+          },
+          "current_need": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Current Need",
+            "type": "string"
+          },
+          "effective_target": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Effective Target",
+            "type": "string"
+          },
+          "extra_allocation": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Extra Allocation",
+            "type": "string"
+          },
+          "future_buffer": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Future Buffer",
+            "type": "string"
+          },
+          "group_cap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Group Cap",
+            "type": "string"
+          },
+          "member_cap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Member Cap",
+            "type": "string"
+          },
+          "method": {
+            "default": "adaptive-reserve-v1",
+            "title": "Method",
+            "type": "string"
+          },
+          "peak": {
+            "$ref": "#/components/schemas/PortfolioPeak"
+          },
+          "raw_target": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Raw Target",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "peak",
+          "current_need",
+          "future_buffer",
+          "raw_target",
+          "effective_target",
+          "above_ceiling",
+          "member_cap",
+          "group_cap",
+          "base_allocation",
+          "extra_allocation",
+          "base_secondary",
+          "state"
+        ],
+        "title": "ReserveAdjustment",
+        "type": "object"
+      },
+      "ReserveDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "evidence_id": {
+            "format": "uuid",
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "proposal_hash": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "Proposal Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "approve",
+          "proposal_hash"
+        ],
+        "title": "ReserveDecision",
+        "type": "object"
+      },
+      "ReserveEntry": {
+        "properties": {
+          "decision_evidence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Evidence Id"
+          },
+          "evidence_id": {
+            "format": "uuid",
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "proof_hash": {
+            "title": "Proof Hash",
+            "type": "string"
+          },
+          "proposal_hash": {
+            "title": "Proposal Hash",
+            "type": "string"
+          },
+          "proposed_at": {
+            "format": "date-time",
+            "title": "Proposed At",
+            "type": "string"
+          },
+          "proposer_id": {
+            "format": "uuid",
+            "title": "Proposer Id",
+            "type": "string"
+          },
+          "reviewer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Id"
+          },
+          "status": {
+            "default": "PENDING",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ReserveTerms"
+          }
+        },
+        "required": [
+          "id",
+          "proposed_at",
+          "proposer_id",
+          "proposal_hash",
+          "evidence_id",
+          "proof_hash",
+          "terms"
+        ],
+        "title": "ReserveEntry",
+        "type": "object"
+      },
+      "ReserveEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReserveReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "ReserveEnvelope",
+        "type": "object"
+      },
+      "ReserveHold": {
+        "properties": {
+          "allocation_id": {
+            "format": "uuid",
+            "title": "Allocation Id",
+            "type": "string"
+          },
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "member_id": {
+            "format": "uuid",
+            "title": "Member Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allocation_id",
+          "member_id",
+          "amount"
+        ],
+        "title": "ReserveHold",
+        "type": "object"
+      },
+      "ReserveProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "allocation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocation Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "evidence_id": {
+            "format": "uuid",
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "member_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id"
+          },
+          "operation": {
+            "enum": [
+              "RULES",
+              "FUND",
+              "ALLOCATE",
+              "PAY",
+              "RELEASE"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveRules-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot_hash": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Hash"
+          }
+        },
+        "required": [
+          "operation",
+          "evidence_id"
+        ],
+        "title": "ReserveProposal",
+        "type": "object"
+      },
+      "ReserveReport": {
+        "properties": {
+          "adjustment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveAdjustment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arrears": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Arrears"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "available": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Available",
+            "type": "string"
+          },
+          "balance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "contributed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Contributed",
+            "type": "string"
+          },
+          "contributions": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Contributions",
+            "type": "object"
+          },
+          "disputed_or_pending": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Disputed Or Pending",
+            "type": "string"
+          },
+          "distress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DistressReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveHold"
+            },
+            "title": "Holds",
+            "type": "array"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "missing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Missing",
+            "type": "string"
+          },
+          "outlook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortfolioPeak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveRules-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "title": "Scale",
+            "type": "integer"
+          },
+          "sequence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveSequence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Hash"
+          },
+          "suggested": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Suggested",
+            "type": "object"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/ReserveTrial"
+          },
+          "unconfirmed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unconfirmed",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "unit",
+          "scale",
+          "as_of",
+          "rules",
+          "horizon_days",
+          "contributed",
+          "paid",
+          "balance",
+          "held",
+          "available",
+          "missing",
+          "suggested",
+          "contributions",
+          "members",
+          "holds",
+          "entries",
+          "disputed_or_pending",
+          "unconfirmed",
+          "trial",
+          "snapshot_hash"
+        ],
+        "title": "ReserveReport",
+        "type": "object"
+      },
+      "ReserveRules-Input": {
+        "properties": {
+          "adaptive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdaptiveRules-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Group Cap"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "member_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Member Cap"
+          },
+          "protected_floor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Protected Floor"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "target",
+          "protected_floor",
+          "member_cap",
+          "group_cap",
+          "horizon_days"
+        ],
+        "title": "ReserveRules",
+        "type": "object"
+      },
+      "ReserveRules-Output": {
+        "properties": {
+          "adaptive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdaptiveRules-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group_cap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Group Cap",
+            "type": "string"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "member_cap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Member Cap",
+            "type": "string"
+          },
+          "protected_floor": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Protected Floor",
+            "type": "string"
+          },
+          "target": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "protected_floor",
+          "member_cap",
+          "group_cap",
+          "horizon_days"
+        ],
+        "title": "ReserveRules",
+        "type": "object"
+      },
+      "ReserveSequence": {
+        "properties": {
+          "periods_to_restore": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periods To Restore"
+          },
+          "refill": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refill",
+            "type": "string"
+          },
+          "restoration_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Restoration Gap",
+            "type": "string"
+          },
+          "restoration_target": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Restoration Target",
+            "type": "string"
+          },
+          "waves": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveWave"
+            },
+            "title": "Waves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waves",
+          "refill",
+          "restoration_target",
+          "restoration_gap",
+          "periods_to_restore"
+        ],
+        "title": "ReserveSequence",
+        "type": "object"
+      },
       "ReserveSnapshotCreateRequest": {
         "properties": {
           "committed_quantity": {
@@ -17523,6 +19255,309 @@
           "version"
         ],
         "title": "ReserveTargetResponse",
+        "type": "object"
+      },
+      "ReserveTerms": {
+        "properties": {
+          "adjustment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveAdjustment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allocation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocation Id"
+          },
+          "amount": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "funding_target": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Target"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/Grant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "member_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id"
+          },
+          "operation": {
+            "enum": [
+              "RULES",
+              "FUND",
+              "ALLOCATE",
+              "PAY",
+              "RELEASE"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "policy_hash": {
+            "title": "Policy Hash",
+            "type": "string"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "reference_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Hash"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveRules-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Hash"
+          }
+        },
+        "required": [
+          "operation",
+          "policy_id",
+          "policy_hash",
+          "rule_id"
+        ],
+        "title": "ReserveTerms",
+        "type": "object"
+      },
+      "ReserveTrial": {
+        "properties": {
+          "affected_after": {
+            "title": "Affected After",
+            "type": "integer"
+          },
+          "affected_before": {
+            "title": "Affected Before",
+            "type": "integer"
+          },
+          "allocated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Allocated",
+            "type": "string"
+          },
+          "budget_shortfall": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Budget Shortfall",
+            "type": "string"
+          },
+          "cap_shortfall": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cap Shortfall",
+            "type": "string"
+          },
+          "direct": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Direct",
+            "type": "string"
+          },
+          "excluded_need": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Excluded Need",
+            "type": "string"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/Grant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "need": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Need",
+            "type": "string"
+          },
+          "secondary_after": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Secondary After",
+            "type": "string"
+          },
+          "secondary_before": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Secondary Before",
+            "type": "string"
+          },
+          "secondary_paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Secondary Paid",
+            "type": "string"
+          },
+          "secondary_unfunded": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Secondary Unfunded",
+            "type": "string"
+          },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stopped",
+          "direct",
+          "secondary_unfunded",
+          "secondary_paid",
+          "secondary_before",
+          "secondary_after",
+          "affected_before",
+          "affected_after",
+          "need",
+          "allocated",
+          "excluded_need",
+          "cap_shortfall",
+          "budget_shortfall",
+          "grants"
+        ],
+        "title": "ReserveTrial",
+        "type": "object"
+      },
+      "ReserveWave": {
+        "properties": {
+          "closing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing",
+            "type": "string"
+          },
+          "direct": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Direct",
+            "type": "string"
+          },
+          "extra": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Extra",
+            "type": "string"
+          },
+          "group_cap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Group Cap",
+            "type": "string"
+          },
+          "inflow": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Inflow",
+            "type": "string"
+          },
+          "member_cap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Member Cap",
+            "type": "string"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "secondary_after": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Secondary After",
+            "type": "string"
+          },
+          "secondary_before": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Secondary Before",
+            "type": "string"
+          },
+          "settled_holds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Settled Holds",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening",
+          "inflow",
+          "settled_holds",
+          "paid",
+          "extra",
+          "closing",
+          "direct",
+          "secondary_before",
+          "secondary_after",
+          "member_cap",
+          "group_cap"
+        ],
+        "title": "ReserveWave",
         "type": "object"
       },
       "ResidueRule": {
@@ -20969,6 +23004,71 @@
         "title": "TotpEnrollmentResponse",
         "type": "object"
       },
+      "TradeLimitsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "debt": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Debt"
+          },
+          "receivables": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Receivables"
+          },
+          "related_debt": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Related Debt"
+          },
+          "related_receivables": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Related Receivables"
+          }
+        },
+        "required": [
+          "debt",
+          "receivables",
+          "related_debt",
+          "related_receivables"
+        ],
+        "title": "TradeLimitsRequest",
+        "type": "object"
+      },
       "TransferResponse": {
         "properties": {
           "created_at": {
@@ -23175,6 +25275,69 @@
         "title": "WarehouseResponse",
         "type": "object"
       },
+      "WarningReport": {
+        "properties": {
+          "affected": {
+            "title": "Affected",
+            "type": "integer"
+          },
+          "delayed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Delayed",
+            "type": "string"
+          },
+          "direct": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Direct",
+            "type": "string"
+          },
+          "due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Due",
+            "type": "string"
+          },
+          "indivisible": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Indivisible",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "secondary": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Secondary",
+            "type": "string"
+          },
+          "stopped_member_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped Member Id"
+          }
+        },
+        "required": [
+          "stopped_member_id",
+          "due",
+          "delayed",
+          "direct",
+          "secondary",
+          "indivisible",
+          "affected",
+          "members"
+        ],
+        "title": "WarningReport",
+        "type": "object"
+      },
       "WorkerSummary": {
         "properties": {
           "last_seen_at": {
@@ -23663,6 +25826,22 @@
             "minimum": 1.0,
             "title": "Max Iterations",
             "type": "integer"
+          },
+          "maximum_per_obligation": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Per Obligation"
           },
           "minimum_operation": {
             "anyOf": [
@@ -25094,6 +27273,7 @@
         "type": "object"
       },
       "cooperative_clearing__api__risk__PolicyProposeRequest": {
+        "additionalProperties": false,
         "properties": {
           "approval_reference": {
             "maxLength": 300,
@@ -25122,6 +27302,16 @@
             "minItems": 1,
             "title": "Evidence Ids",
             "type": "array"
+          },
+          "liquidity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiquidityRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "max_guarantee_chain_depth": {
             "maximum": 20.0,
@@ -25166,6 +27356,16 @@
             "minLength": 2,
             "title": "Related Party Rule",
             "type": "string"
+          },
+          "trade_limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradeLimitsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -30179,6 +32379,64 @@
         ]
       }
     },
+    "/api/v1/clearing/policies/{policy_id}/payment-dependencies": {
+      "post": {
+        "operationId": "review_payment_dependencies_api_v1_clearing_policies__policy_id__payment_dependencies_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectEnvelope_PaymentReview_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Payment Dependencies",
+        "tags": [
+          "local-clearing"
+        ]
+      }
+    },
     "/api/v1/clearing/proofs/verify": {
       "post": {
         "operationId": "verify_proof_api_v1_clearing_proofs_verify_post",
@@ -34439,6 +36697,53 @@
           }
         ],
         "summary": "Verify Offer",
+        "tags": [
+          "federated-discovery"
+        ]
+      }
+    },
+    "/api/v1/federation/catalog/reciprocity": {
+      "post": {
+        "description": "Recheck the search locally only. Never forward financial hints to peers.",
+        "operationId": "review_catalog_api_v1_federation_catalog_reciprocity_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReciprocityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review Catalog",
         "tags": [
           "federated-discovery"
         ]
@@ -42087,6 +44392,403 @@
           }
         ],
         "summary": "Approve Policy",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/liquidity": {
+      "get": {
+        "operationId": "liquidity_details_api_v1_risk_policies__policy_id__liquidity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "horizon_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Horizon Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "weight_bps",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Weight Bps"
+            }
+          },
+          {
+            "in": "query",
+            "name": "common_budget",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Common Budget"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiquidityEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Liquidity Details",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/reserve": {
+      "get": {
+        "operationId": "reserve_details_api_v1_risk_policies__policy_id__reserve_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stop",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stop"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waves",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Waves",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "freeze",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 12,
+              "minimum": 0,
+              "title": "Freeze",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "relapse",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 12,
+              "minimum": 0,
+              "title": "Relapse",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pause_credit",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pause Credit",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cashless",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Cashless",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ],
+              "default": "0",
+              "title": "Refill"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReserveEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reserve Details",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/reserve/proposals": {
+      "post": {
+        "operationId": "propose_reserve_api_v1_risk_policies__policy_id__reserve_proposals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cooperative_clearing__api__identity_schemas__CommandEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Propose Reserve",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/reserve/{proposal_id}/decision": {
+      "post": {
+        "operationId": "decide_reserve_api_v1_risk_policies__policy_id__reserve__proposal_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cooperative_clearing__api__identity_schemas__CommandEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Reserve",
         "tags": [
           "bounded-risk"
         ]

@@ -47,7 +47,7 @@ const policy = {
   policy_version: 3,
   valuation_unit_id: unitId,
   algorithm_id: "LOCAL_NETTING",
-  algorithm_version: "1.0.0",
+  algorithm_version: "1.1.0",
   decimal_scale: 2,
   rounding_mode: "DOWN",
   minimum_operation: "0.01",

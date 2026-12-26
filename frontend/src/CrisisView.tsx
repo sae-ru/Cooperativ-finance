@@ -174,10 +174,78 @@ export default function CrisisView({ principal }: { principal: Principal }) {
 
     {!loading && section === "mandates" ? <><MandateCommands principal={principal} cooperativeId={cooperativeId} mandates={mandates.data ?? []} run={run} /><section className="panel"><div className="table-wrap"><table className="crisis-table"><thead><tr><th>Мандат</th><th>Основание</th><th>Review</th><th>Истечение</th><th>Статус</th></tr></thead><tbody>{(mandates.data ?? []).map((item) => <tr key={item.id}><td><strong>{item.mandate_code}</strong><small>{item.capabilities.join(", ")}</small></td><td>{item.crisis_type}</td><td>{formatLocalDateTime(item.review_at)}</td><td>{formatLocalDateTime(item.expires_at)}</td><td><Status value={item.effective_status ?? item.status} /></td></tr>)}</tbody></table></div></section><section className="panel"><header className="panel-heading"><div><strong>Независимые review</strong><span>{reviews.data?.length ?? 0}</span></div></header><div className="crisis-review-list">{(reviews.data ?? []).map((item) => <article key={item.id}><strong>{item.decision} · раунд {item.decision_round}</strong><span>{item.rationale}</span><time>{formatLocalDateTime(item.created_at)}</time></article>)}</div></section></> : null}
 
-    {!loading && section === "rationing" ? <><section className="crisis-command-band">{hasRole(principal, "CRISIS_OPERATOR") && activeMandates[0] && (targets.data ?? []).some((item) => item.status === "ACTIVE") ? <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); run(() => proposeRationingRule({ mandate_id: data.get("mandate"), target_id: data.get("target"), formula: data.get("formula"), eligibility_policy: { active_membership: true }, protected_minimum: data.get("minimum"), maximum_per_member: data.get("maximum"), period_hours: Number(data.get("period")) })); }}><strong>Правило нормирования</strong><label>Мандат<select name="mandate">{activeMandates.map((item) => <option value={item.id} key={item.id}>{item.mandate_code}</option>)}</select></label><label>Ресурс<select name="target">{(targets.data ?? []).filter((item) => item.status === "ACTIVE").map((item) => <option value={item.id} key={item.id}>{item.resource_code}</option>)}</select></label><label>Формула<select name="formula"><option value="EQUAL_PER_MEMBER">Поровну</option><option value="WEIGHTED_PRIORITY">По весу</option></select></label><label>Защищённый минимум<input name="minimum" type="number" min="0" step="any" defaultValue="2" /></label><label>Максимум<input name="maximum" type="number" min="0.000001" step="any" defaultValue="5" /></label><label>Период, часов<input name="period" type="number" min="1" max="720" defaultValue="24" /></label><button className="primary-button" type="submit"><ClipboardList size={15} />Создать</button></form> : null}{hasRole(principal, "CRISIS_OPERATOR") && activeRules[0] && members.data?.length ? <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); run(() => previewRationingPlan(String(data.get("rule")), [{ member_id: String(data.get("member")), weight: Number(data.get("weight")) }])); }}><strong>Предпросмотр</strong><label>Правило<select name="rule">{activeRules.map((item) => <option value={item.id} key={item.id}>{item.policy_version} · {item.formula}</option>)}</select></label><label>Участник<select name="member">{members.data.map((item) => <option value={item.member_id} key={item.member_id}>{item.display_name}</option>)}</select></label><label>Вес<input name="weight" type="number" min="1" max="100" defaultValue="1" /></label><button className="primary-button" type="submit"><Gauge size={15} />Рассчитать</button></form> : null}</section>{hasRole(principal, "CRISIS_CONTROLLER") && controller.data?.draft_rules.length ? <section className="panel"><div className="crisis-action-list">{controller.data.draft_rules.map((item) => <article key={item.id}><div><strong>{item.formula}</strong><span>{quantity(item.maximum_per_member)} за период</span></div><button className="compact-command" onClick={() => run(() => approveRationingRule(item))}><BadgeCheck size={14} />Утвердить</button></article>)}</div></section> : null}<section className="panel"><div className="table-wrap"><table className="crisis-table"><thead><tr><th>План</th><th>Доступно</th><th>Распределено</th><th>Получатели</th><th>Статус</th><th>Действия</th></tr></thead><tbody>{(plans.data ?? []).map((item) => <tr key={item.id}><td><code>{item.allocations_hash}</code></td><td>{quantity(item.available_input)}</td><td>{quantity(item.total_allocated)}</td><td>{item.eligible_count}</td><td><Status value={item.status} /></td><td><div className="table-actions">{item.status === "PREVIEWED" && hasRole(principal, "CRISIS_CONTROLLER") ? <button title="Подтвердить" onClick={() => run(() => confirmRationingPlan(item))}><BadgeCheck size={15} /></button> : null}{["PREVIEWED", "CONFIRMED"].includes(item.status) && hasRole(principal, "CRISIS_CONTROLLER") ? <button title="Отменить" onClick={() => run(() => cancelRationingPlan(item, "Отмена оператором после проверки."))}><AlertTriangle size={15} /></button> : null}</div></td></tr>)}</tbody></table></div></section><section className="panel"><div className="table-wrap"><table className="crisis-table"><thead><tr><th>Получатель</th><th>Количество</th><th>Статус</th><th>Выдача</th></tr></thead><tbody>{(allocations.data ?? []).map((item) => <tr key={item.id}><td><code>{item.member_id}</code></td><td>{quantity(item.quantity)}</td><td><Status value={item.status} /></td><td><AllocationAction item={item} cooperativeId={cooperativeId} run={run} /></td></tr>)}</tbody></table></div></section></> : null}
+    {!loading && section === "rationing" ? <><section className="crisis-command-band">{hasRole(principal, "CRISIS_OPERATOR") && activeMandates[0] && (targets.data ?? []).some((item) => item.status === "ACTIVE") ? <RationRuleForm mandates={activeMandates} targets={targets.data ?? []} members={members.data ?? []} run={run} /> : null}
+      {hasRole(principal, "CRISIS_OPERATOR") && activeRules[0] && members.data?.length ?
+        <RationPreview rules={activeRules} members={members.data} run={run} /> : null}</section>{hasRole(principal, "CRISIS_CONTROLLER") && controller.data?.draft_rules.length ? <section className="panel"><div className="crisis-action-list">{controller.data.draft_rules.map((item) => <article key={item.id}><div><strong>{item.formula}</strong><span>{quantity(item.maximum_per_member)} за период</span>
+        <small>Шаг выдачи · {quantity(item.terms_payload?.distribution?.issue_step ?? null)}</small>
+        <small>{item.terms_payload?.distribution?.remainder_queue.map((id) =>
+          members.data?.find((member) => member.member_id === id)?.display_name ?? id
+        ).join(" → ") || "Остаток остаётся на складе"}</small></div><button className="compact-command" onClick={() => run(() => approveRationingRule(item))}><BadgeCheck size={14} />Утвердить</button></article>)}</div></section> : null}<section className="panel"><div className="table-wrap"><table className="crisis-table"><thead><tr><th>План</th><th>Доступно</th><th>Распределено</th><th>Остаток</th><th>Получатели</th><th>Статус</th><th>Действия</th></tr></thead><tbody>{(plans.data ?? []).map((item) => <tr key={item.id}><td><code>{item.allocations_hash}</code></td><td>{quantity(item.available_input)}</td><td>{quantity(item.total_allocated)}</td><td>{quantity(item.unallocated ?? null)}</td><td>{item.eligible_count}</td><td><Status value={item.status} /></td><td><div className="table-actions">{item.status === "PREVIEWED" && hasRole(principal, "CRISIS_CONTROLLER") ? <button title="Подтвердить" onClick={() => run(() => confirmRationingPlan(item))}><BadgeCheck size={15} /></button> : null}{["PREVIEWED", "CONFIRMED"].includes(item.status) && hasRole(principal, "CRISIS_CONTROLLER") ? <button title="Отменить" onClick={() => run(() => cancelRationingPlan(item, "Отмена оператором после проверки."))}><AlertTriangle size={15} /></button> : null}</div></td></tr>)}</tbody></table></div></section><section className="panel"><div className="table-wrap"><table className="crisis-table"><thead><tr><th>Получатель</th><th>Количество</th><th>Статус</th><th>Выдача</th></tr></thead><tbody>{(allocations.data ?? []).map((item) => <tr key={item.id}><td><code>{item.member_id}</code></td><td>{quantity(item.quantity)}</td><td><Status value={item.status} /></td><td><AllocationAction item={item} cooperativeId={cooperativeId} run={run} /></td></tr>)}</tbody></table></div></section></> : null}
 
     {!loading && section === "paper" ? <><section className="crisis-command-band">{hasRole(principal, "CRISIS_OPERATOR") && activeMandates.length && members.data?.length ? <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); run(() => issueCrisisPaperForm({ mandate_id: data.get("mandate"), serial_number: data.get("serial"), form_type: data.get("type"), assigned_to_member_id: data.get("member"), expires_at: new Date(String(data.get("expires"))).toISOString() })); }}><strong>Нумерованная форма</strong><label>Мандат<select name="mandate">{activeMandates.map((item) => <option value={item.id} key={item.id}>{item.mandate_code}</option>)}</select></label><label>Номер<input name="serial" required defaultValue="PAPER-001" /></label><label>Тип<select name="type"><option value="INCIDENT">Инцидент</option><option value="RATION_ISSUANCE">Выдача</option><option value="RESERVE_SNAPSHOT">Снимок</option><option value="EXCEPTION">Исключение</option></select></label><label>Ответственный<select name="member">{members.data.map((item) => <option value={item.member_id} key={item.member_id}>{item.display_name}</option>)}</select></label><label>Истечение<input name="expires" type="datetime-local" required defaultValue={localInput(new Date(Date.now() + 6 * 3_600_000))} /></label><button className="primary-button" type="submit"><FileInput size={15} />Выдать</button></form> : null}</section><section className="panel"><div className="table-wrap"><table className="crisis-table"><thead><tr><th>Номер</th><th>Тип</th><th>Ответственный</th><th>Истечение</th><th>Статус</th><th>Ввод</th></tr></thead><tbody>{(forms.data ?? []).map((item) => <tr key={item.id}><td><strong>{item.serial_number}</strong><small>{item.checksum}</small></td><td>{item.form_type}</td><td><code>{item.assigned_to_member_id}</code></td><td>{formatLocalDateTime(item.expires_at)}</td><td><Status value={item.status} /></td><td>{hasRole(principal, "CRISIS_CONTROLLER") ? <PaperRecordAction item={item} run={run} /> : null}</td></tr>)}</tbody></table></div></section></> : null}
 
     {!loading && section === "reports" ? <section className="panel"><header className="panel-heading"><div><strong>Итоговые отчёты</strong><span>{reports.data?.length ?? 0}</span></div></header><div className="crisis-report-list">{(reports.data ?? []).map((item) => <article key={item.id}><header><div><strong>{String(item.report_payload.mandate_code ?? item.mandate_id)}</strong><span>{formatLocalDateTime(item.generated_at)}</span></div><code>{item.report_hash}</code></header><dl><dt>Правила</dt><dd>{String(item.report_payload.rationing_rule_count ?? 0)}</dd><dt>Планы</dt><dd>{String(item.report_payload.rationing_plan_count ?? 0)}</dd><dt>Выдачи</dt><dd>{String(item.report_payload.ration_issuance_count ?? 0)}</dd><dt>Формы</dt><dd>{String(item.report_payload.paper_form_count ?? 0)}</dd></dl></article>)}</div></section> : null}
   </div>;
+}
+
+type RationMembers = Awaited<ReturnType<typeof getInventoryMembers>>;
+
+function RationRuleForm({ mandates, targets, members, run }: {
+  mandates: CrisisMandate[];
+  targets: Awaited<ReturnType<typeof getReserveTargets>>;
+  members: RationMembers;
+  run: RunAction;
+}) {
+  const [queue, setQueue] = useState<string[]>([]);
+  return <form onSubmit={(event) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    run(() => proposeRationingRule({
+      mandate_id: data.get("mandate"), target_id: data.get("target"), formula: data.get("formula"),
+      eligibility_policy: { active_membership: true }, protected_minimum: data.get("minimum"),
+      maximum_per_member: data.get("maximum"), period_hours: Number(data.get("period")),
+      ...(data.get("step") ? { issue_step: data.get("step") } : {}), remainder_queue: queue,
+    }));
+  }}>
+    <strong>Правило нормирования</strong>
+    <label>Мандат<select name="mandate">{mandates.map((item) => <option value={item.id} key={item.id}>{item.mandate_code}</option>)}</select></label>
+    <label>Ресурс<select name="target">{targets.filter((item) => item.status === "ACTIVE").map((item) => <option value={item.id} key={item.id}>{item.resource_code} · {item.unit_code}</option>)}</select></label>
+    <label>Формула<select name="formula"><option value="EQUAL_PER_MEMBER">Поровну</option><option value="WEIGHTED_PRIORITY">По весу</option></select></label>
+    <label>Шаг выдачи<input name="step" type="number" min="0.000000000001" step="any" placeholder="По единице склада" /></label>
+    <label>Защищённый минимум<input name="minimum" type="number" min="0" step="any" defaultValue="2" required /></label>
+    <label>Максимум<input name="maximum" type="number" min="0.000000000001" step="any" defaultValue="5" required /></label>
+    <label>Период, часов<input name="period" type="number" min="1" max="720" defaultValue="24" required /></label>
+    <label>Очередь при равенстве<select value="" onChange={(event) => setQueue([...queue, event.target.value])}>
+      <option value="" disabled>Добавить участника</option>
+      {members.filter((m) => !queue.includes(m.member_id)).map((m) => <option key={m.member_id} value={m.member_id}>{m.display_name}</option>)}
+    </select></label>
+    {queue.length ? <ol>{queue.map((id) => <li key={id}>{members.find((m) => m.member_id === id)?.display_name}
+      <button type="button" onClick={() => setQueue(queue.filter((key) => key !== id))}>Убрать</button></li>)}</ol>
+      : <small>Без очереди остаток остаётся на складе. Для распределения остатка включите в очередь всех получателей.</small>}
+    <button className="primary-button" type="submit"><ClipboardList size={15} />Создать</button>
+  </form>;
+}
+
+function RationPreview({ rules, members, run }: { rules: RationingRule[]; members: RationMembers; run: RunAction }) {
+  const [rows, setRows] = useState([0]);
+  return <form onSubmit={(event) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const eligible = rows.map((i) => ({
+      member_id: String(data.get(`member-${i}`)), weight: Number(data.get(`weight-${i}`)),
+      ...(data.get(`need-${i}`) ? { need: String(data.get(`need-${i}`)) } : {}),
+    }));
+    run(() => previewRationingPlan(String(data.get("rule")), eligible));
+  }}>
+    <strong>Предпросмотр</strong>
+    <label>Правило<select name="rule">{rules.map((item) => <option value={item.id} key={item.id}>{item.policy_version} · {item.formula}</option>)}</select></label>
+    {rows.map((i) => <fieldset key={i}>
+      <label>Участник<select name={`member-${i}`} defaultValue={members[i]?.member_id}>{members.map((item) => <option value={item.member_id} key={item.member_id}>{item.display_name}</option>)}</select></label>
+      <label>Вес<input name={`weight-${i}`} type="number" min="1" max="100" defaultValue="1" required /></label>
+      <label>Потребность<input name={`need-${i}`} type="number" min="0" step="any" placeholder="По максимуму" /></label>
+      {rows.length > 1 && <button type="button" onClick={() => setRows(rows.filter((key) => key !== i))}>Убрать</button>}
+    </fieldset>)}
+    {rows.length < members.length && <button type="button" onClick={() => setRows([...rows, Math.max(...rows) + 1])}>Добавить получателя</button>}
+    <button className="primary-button" type="submit"><Gauge size={15} />Рассчитать</button>
+  </form>;
 }

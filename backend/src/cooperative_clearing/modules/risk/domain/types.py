@@ -1,7 +1,7 @@
 """Exact amounts and bounded exposure invariants."""
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from enum import StrEnum
 from uuid import UUID
 
@@ -144,7 +144,8 @@ EXPOSED_CONTOURS: dict[CommitmentType, frozenset[ShareContour]] = {
 
 def exact_amount(value: Decimal, *, allow_zero: bool = False) -> Decimal:
     try:
-        normalized = value.quantize(AMOUNT_QUANTUM)
+        with localcontext(prec=80):
+            normalized = value.quantize(AMOUNT_QUANTUM)
     except InvalidOperation as exc:
         raise risk_error("AMOUNT_INVALID") from exc
     minimum = Decimal(0) if allow_zero else AMOUNT_QUANTUM
@@ -188,14 +189,16 @@ class AccountAmounts:
             self.executed_not_settled,
         ):
             raise risk_error("AMOUNT_INVALID")
-        if self.protected + self.reserved + self.executed_not_settled > self.balance:
-            raise risk_error("ACCOUNT_EXPOSURE_EXCEEDS_BALANCE", 409)
+        with localcontext(prec=80):
+            if self.protected + self.reserved + self.executed_not_settled > self.balance:
+                raise risk_error("ACCOUNT_EXPOSURE_EXCEEDS_BALANCE", 409)
         return self
 
     @property
     def available(self) -> Decimal:
         self.validate()
-        return self.balance - self.protected - self.reserved - self.executed_not_settled
+        with localcontext(prec=80):
+            return self.balance - self.protected - self.reserved - self.executed_not_settled
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,9 +234,10 @@ def preview_exposure(
     related_limit = exact_amount(max_related_exposure)
     if max_loss > amount:
         raise risk_error("MAX_LOSS_EXCEEDS_RESERVATION")
-    after_available = account.available - amount
-    after_direct = direct + max_loss
-    after_related = related + max_loss
+    with localcontext(prec=80):
+        after_available = account.available - amount
+        after_direct = direct + max_loss
+        after_related = related + max_loss
     reason: str | None = None
     if after_available < 0:
         reason = "ACCOUNT_AVAILABLE_EXCEEDED"

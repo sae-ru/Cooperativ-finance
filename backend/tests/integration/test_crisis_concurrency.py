@@ -16,6 +16,7 @@ from cooperative_clearing.modules.crisis.domain.types import (
 )
 from cooperative_clearing.modules.crisis.infrastructure.models import (
     CrisisMandate,
+    RationingAllocation,
     RationingPlan,
     RationingRule,
     ReserveTarget,
@@ -204,6 +205,26 @@ async def test_parallel_confirmation_cannot_reserve_the_same_stock_twice() -> No
                 idempotency_key=f"{suffix}-rule-approve",
                 request_id=None,
             )
+            empty = await service.preview_rationing_plan(
+                session,
+                principal=operator,
+                rule_id=rule.id,
+                eligible_members=[(stable_id("member", "demo-member-anna"), 1)],
+                needs={stable_id("member", "demo-member-anna"): Decimal(0)},
+                idempotency_key=f"{suffix}-none",
+                request_id=None,
+            )
+            unallocated = await session.get(RationingPlan, empty.object_id)
+            assert unallocated and unallocated.total_allocated == 0
+            await service.cancel_rationing_plan(
+                session,
+                principal=controller,
+                plan_id=unallocated.id,
+                expected_version=1,
+                rationale="No approved need",
+                idempotency_key=f"{suffix}-none-cancel",
+                request_id=None,
+            )
             plan_inputs: list[tuple[UUID, str]] = []
             for index, member_key in enumerate(("demo-member-anna", "demo-member-nina"), start=1):
                 result = await service.preview_rationing_plan(
@@ -266,6 +287,7 @@ async def test_parallel_confirmation_cannot_reserve_the_same_stock_twice() -> No
                     idempotency_key=f"{suffix}-cancel-{index}",
                     request_id=None,
                 )
+            queue = [stable_id("member", f"demo-member-{key}") for key in ("nina", "pavel", "anna")]
             replacement_result = await service.propose_rationing_rule(
                 session,
                 principal=operator,
@@ -273,7 +295,9 @@ async def test_parallel_confirmation_cannot_reserve_the_same_stock_twice() -> No
                 target_id=target.id,
                 formula=RationFormula.WEIGHTED_PRIORITY,
                 eligibility_policy={"active_membership": True, "replacement": True},
-                protected_minimum=Decimal("1"),
+                issue_step=Decimal("20"),
+                remainder_queue=queue,
+                protected_minimum=Decimal("20"),
                 maximum_per_member=Decimal("20"),
                 period_hours=1,
                 idempotency_key=f"{suffix}-rule-replacement-propose",
@@ -288,6 +312,42 @@ async def test_parallel_confirmation_cannot_reserve_the_same_stock_twice() -> No
                 expected_version=1,
                 terms_hash=replacement.terms_hash,
                 idempotency_key=f"{suffix}-rule-replacement-approve",
+                request_id=None,
+            )
+            allocation_result = await service.preview_rationing_plan(
+                session,
+                principal=operator,
+                rule_id=replacement.id,
+                eligible_members=[(item, 1) for item in reversed(queue)],
+                needs={queue[1]: Decimal(20)},
+                idempotency_key=f"{suffix}-packages",
+                request_id=None,
+            )
+            packages = await session.get(RationingPlan, allocation_result.object_id)
+            assert packages and packages.total_allocated == 40 and packages.available_input == 45
+            amounts = {
+                row.member_id: row.quantity
+                for row in await session.scalars(
+                    select(RationingAllocation).where(RationingAllocation.plan_id == packages.id)
+                )
+            }
+            assert [amounts[key] for key in queue] == [20, 20, 0]
+            await service.confirm_rationing_plan(
+                session,
+                principal=controller,
+                plan_id=packages.id,
+                expected_version=1,
+                allocations_hash=packages.allocations_hash,
+                idempotency_key=f"{suffix}-packages-confirm",
+                request_id=None,
+            )
+            await service.cancel_rationing_plan(
+                session,
+                principal=controller,
+                plan_id=packages.id,
+                expected_version=2,
+                rationale="Test reconciliation after approval",
+                idempotency_key=f"{suffix}-packages-cancel",
                 request_id=None,
             )
             await service.close_mandate(

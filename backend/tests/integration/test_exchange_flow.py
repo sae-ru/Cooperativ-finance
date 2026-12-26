@@ -39,7 +39,7 @@ def add_grant(
     principal: Principal,
     assignment_id: UUID,
     role: RoleCode,
-    cooperative_id: UUID,
+    cooperative_id: UUID | None,
 ) -> Principal:
     assert principal.member_id is not None
     return actor(
@@ -224,13 +224,13 @@ async def test_exchange_flow_is_versioned_personal_and_two_phase() -> None:
 
         async with database.session() as session:
             deal = await session.get(Deal, proposed.object_id)
-            obligation = (
+            obligation: Obligation | None = (
                 await session.execute(
                     select(Obligation).where(Obligation.deal_id == proposed.object_id)
                 )
             ).scalar_one()
             assert deal is not None and deal.status == "ACTIVE"
-            assert obligation.status == "ACTIVE"
+            assert obligation is not None and obligation.status == "ACTIVE"
             assert obligation.quantity_submitted == 0
             assert obligation.quantity_fulfilled == 0
             obligation_id = obligation.id

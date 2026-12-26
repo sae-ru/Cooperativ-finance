@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select, text
@@ -16,7 +16,15 @@ from cooperative_clearing.modules.clearing.application.common import (
     clearing_role_actor,
     complete_clearing_command,
 )
+from cooperative_clearing.modules.clearing.application.recognition import marketplace_bases
+from cooperative_clearing.modules.clearing.application.records import (
+    accounting_documents,
+    check_final_records,
+    check_preview_rows,
+)
 from cooperative_clearing.modules.clearing.domain.engine import (
+    ALGORITHM_VERSION,
+    CALCULATION_PRECISION,
     ClearingCycleStatus,
     ClearingInput,
     ClearingInputEntry,
@@ -30,7 +38,11 @@ from cooperative_clearing.modules.clearing.domain.engine import (
     order_clearing_entries,
     policy_parameters_payload,
 )
-from cooperative_clearing.modules.clearing.domain.verifier import verify_proof_payload
+from cooperative_clearing.modules.clearing.domain.invariants import verify_allocations
+from cooperative_clearing.modules.clearing.domain.verifier import (
+    decode_input_entry,
+    verify_proof_payload,
+)
 from cooperative_clearing.modules.clearing.infrastructure.models import (
     ClearingAccountingExport,
     ClearingApproval,
@@ -95,6 +107,7 @@ class ClearingService:
         decimal_scale: int,
         rounding_mode: RoundingMode,
         minimum_operation: Decimal,
+        maximum_per_obligation: Decimal | None = None,
         max_iterations: int,
         max_cycle_length: int,
         dispute_window_seconds: int,
@@ -109,7 +122,7 @@ class ClearingService:
         provisional = ClearingPolicyParameters(
             policy_version=1,
             algorithm_id="LOCAL_NETTING",
-            algorithm_version="1.0.0",
+            algorithm_version=ALGORITHM_VERSION,
             decimal_scale=decimal_scale,
             rounding_mode=rounding_mode,
             minimum_operation=minimum_operation,
@@ -128,6 +141,16 @@ class ClearingService:
             "dispute_window_seconds": dispute_window_seconds,
             "required_approvals": required_approvals,
         }
+        if maximum_per_obligation is not None:
+            with localcontext(prec=CALCULATION_PRECISION):
+                if (
+                    not maximum_per_obligation.is_finite()
+                    or maximum_per_obligation < 0
+                    or maximum_per_obligation.adjusted() > 25
+                    or maximum_per_obligation % Decimal(1).scaleb(-decimal_scale)
+                ):
+                    raise clearing_error("MAXIMUM_PER_OBLIGATION_INVALID")
+            command_payload["maximum_per_obligation"] = decimal_string(maximum_per_obligation)
         record, replay = await begin_clearing_command(
             session, principal, "CLEARING_PROPOSE_POLICY", idempotency_key, command_payload
         )
@@ -173,7 +196,7 @@ class ClearingService:
                 policy_version=policy_version,
                 valuation_unit_id=valuation_unit_id,
                 algorithm_id="LOCAL_NETTING",
-                algorithm_version="1.0.0",
+                algorithm_version=ALGORITHM_VERSION,
                 decimal_scale=decimal_scale,
                 rounding_mode=rounding_mode.value,
                 minimum_operation=minimum_operation,
@@ -226,6 +249,10 @@ class ClearingService:
         self._version(policy.version, expected_version)
         if policy.status != ClearingPolicyStatus.PROPOSED.value:
             raise clearing_error("POLICY_NOT_PROPOSED", 409)
+        if payload_hash(policy.terms_payload) != policy.terms_hash:
+            raise clearing_error("POLICY_TERMS_MISMATCH", 409)
+        if policy.algorithm_version != ALGORITHM_VERSION:
+            raise clearing_error("ALGORITHM_VERSION_RETIRED", 409)
         actor = await clearing_role_actor(
             session, principal, policy.cooperative_id, POLICY_APPROVE_ROLES
         )
@@ -545,8 +572,14 @@ class ClearingService:
         policy = await self._active_policy(session, cycle.policy_id)
         snapshot = await self._snapshot(session, cycle.id)
         clearing_input = self._snapshot_input(snapshot)
-        result = calculate_clearing(clearing_input, self._policy_parameters(policy))
-        if result.input_hash != snapshot.input_hash or result.input_hash != cycle.input_hash:
+        parameters = self._policy_parameters(policy)
+        result = calculate_clearing(clearing_input, parameters)
+        verify_allocations(clearing_input, parameters, result)
+        if (
+            result.input_hash != snapshot.input_hash
+            or result.input_hash != cycle.input_hash
+            or payload_hash(snapshot.ordered_payload) != result.input_hash
+        ):
             raise clearing_error("INPUT_HASH_MISMATCH", 409)
         event = await self.journal.append(
             session,
@@ -566,7 +599,8 @@ class ClearingService:
                 "warnings": list(result.warnings),
             },
         )
-        self._persist_preview(session, cycle.id, result)
+        with localcontext(prec=CALCULATION_PRECISION):
+            self._persist_preview(session, cycle.id, result)
         now = datetime.now(UTC)
         cycle.status = ClearingCycleStatus.PREVIEWED.value
         cycle.parameters_hash = result.parameters_hash
@@ -978,13 +1012,19 @@ class ClearingService:
         await self._lock_cooperative(session, cycle.cooperative_id)
         policy = await self._active_policy(session, cycle.policy_id)
         snapshot = await self._snapshot(session, cycle.id)
-        result = calculate_clearing(self._snapshot_input(snapshot), self._policy_parameters(policy))
+        source = self._snapshot_input(snapshot)
+        parameters = self._policy_parameters(policy)
+        result = calculate_clearing(source, parameters)
+        verify_allocations(source, parameters, result)
         if (
-            result.input_hash != cycle.input_hash
+            result.input_hash != snapshot.input_hash
+            or payload_hash(snapshot.ordered_payload) != result.input_hash
+            or result.input_hash != cycle.input_hash
             or result.parameters_hash != cycle.parameters_hash
             or result.result_hash != cycle.result_hash
         ):
             raise clearing_error("FINALIZE_RECALCULATION_MISMATCH", 409)
+        await check_preview_rows(session, cycle.id, result.payload())
         result_by_id = {UUID(item.obligation_id): item for item in result.entries}
         approvals = list(
             (
@@ -998,38 +1038,40 @@ class ClearingService:
         approval_parties = tuple(
             member_party(item.member_id, item.role_assignment_id) for item in approvals
         )
-        obligations = list(
+        # Lock the supply and consideration rows of each participating contract
+        # together. An acceptance or dispute must not race the final eligibility check.
+        contract_ids = select(Obligation.deal_id).where(Obligation.id.in_(result_by_id.keys()))
+        locked = list(
             (
                 await session.execute(
                     select(Obligation)
-                    .where(Obligation.id.in_(sorted(result_by_id, key=str)))
+                    .where(Obligation.deal_id.in_(contract_ids))
                     .order_by(Obligation.id)
                     .with_for_update()
+                    .execution_options(populate_existing=True)
                 )
             ).scalars()
         )
+        obligations = [row for row in locked if row.id in result_by_id]
         if len(obligations) != len(result_by_id):
             raise clearing_error("FINALIZE_OBLIGATION_MISSING", 409)
+        current = await self._input_entries(session, cycle, policy, obligations)
+        if order_clearing_entries(tuple(current), parameters) != source.entries:
+            raise clearing_error("FINALIZE_INPUT_VERSION_CONFLICT", 409)
+        sources = {UUID(item.obligation_id): item for item in source.entries}
         obligation_events: list[dict[str, object]] = []
         affected_deals: set[UUID] = set()
         for obligation in obligations:
             entry = result_by_id[obligation.id]
-            available = (
-                obligation.quantity_total
-                - obligation.quantity_submitted
-                - obligation.quantity_fulfilled
-                - obligation.quantity_cleared
-            )
-            if (
-                obligation.version != entry.obligation_version
-                or available != entry.amount_before
-                or obligation.unit_id != UUID(entry.unit_id)
-                or not obligation.clearing_allowed
-                or ObligationStatus(obligation.status) not in OPERABLE_OBLIGATION_STATUSES
-            ):
-                raise clearing_error("FINALIZE_INPUT_VERSION_CONFLICT", 409)
             if entry.cleared_amount <= 0:
                 continue
+            basis = sources[obligation.id].settlement_basis
+            with localcontext(prec=CALCULATION_PRECISION):
+                conditional = (
+                    basis.ceiling - entry.amount_before - basis.paid - basis.previous
+                    if basis
+                    else Decimal(0)
+                )
             evidence_refs = (
                 {
                     "cycle_id": str(cycle.id),
@@ -1057,7 +1099,7 @@ class ClearingService:
                     on_behalf_of=actor_party(actor),
                     next_responsible=(
                         (member_party(obligation.debtor_member_id),)
-                        if entry.amount_after > 0
+                        if entry.amount_after > 0 or conditional > 0
                         else ()
                     ),
                     attesters=(member_party(actor.person_id, actor.role_assignment_id),),
@@ -1073,11 +1115,12 @@ class ClearingService:
                     evidence_refs=evidence_refs,
                 ),
             )
-            obligation.quantity_cleared += entry.cleared_amount
-            amounts = ExchangeService._amounts(obligation)
-            obligation.status = obligation_status_for(
-                amounts, overdue=obligation.due_at < datetime.now(UTC)
-            ).value
+            with localcontext(prec=CALCULATION_PRECISION):
+                obligation.quantity_cleared += entry.cleared_amount
+                amounts = ExchangeService._amounts(obligation)
+                obligation.status = obligation_status_for(
+                    amounts, overdue=obligation.due_at < datetime.now(UTC)
+                ).value
             obligation.last_event_id = event.event_id
             obligation.version += 1
             obligation.updated_at = datetime.now(UTC)
@@ -1085,7 +1128,7 @@ class ClearingService:
             obligation_events.append(
                 {"obligation_id": str(obligation.id), "event_id": str(event.event_id)}
             )
-        statement_specs = self._statement_specs(cycle, result)
+        statement_specs = self._statement_specs(cycle, result, source)
         statement_hashes = [payload_hash(value) for value in statement_specs]
         unsigned_proof: dict[str, object] = {
             "cycle_id": str(cycle.id),
@@ -1233,30 +1276,7 @@ class ClearingService:
         if proof is None:
             raise clearing_error("CLEARING_PROOF_NOT_FOUND", 409)
         verification = verify_proof_payload(proof.proof_payload)
-        statements = list(
-            (
-                await session.execute(
-                    select(ClearingStatement)
-                    .where(ClearingStatement.cycle_id == cycle.id)
-                    .order_by(ClearingStatement.member_id, ClearingStatement.unit_id)
-                )
-            ).scalars()
-        )
-        entries = list(
-            (
-                await session.execute(
-                    select(ClearingEntry)
-                    .where(ClearingEntry.cycle_id == cycle.id)
-                    .order_by(ClearingEntry.obligation_id)
-                )
-            ).scalars()
-        )
-        raw_statement_hashes = proof.proof_payload.get("statement_hashes")
-        if not isinstance(raw_statement_hashes, list):
-            raise clearing_error("PROOF_STATEMENTS_INVALID", 500)
-        expected_statement_hashes = sorted(str(value) for value in raw_statement_hashes)
-        if sorted(item.statement_hash for item in statements) != expected_statement_hashes:
-            raise clearing_error("STATEMENT_RECONCILIATION_MISMATCH", 409)
+        entries, statements = await check_final_records(session, cycle, proof)
         export_payload: dict[str, object] = {
             "schema_version": 1,
             "status": "DRAFT",
@@ -1267,17 +1287,7 @@ class ClearingService:
             "period_end": cycle.period_end.isoformat(),
             "proof_hash": proof.proof_hash,
             "source_event_id": str(proof.finalized_event_id),
-            "documents": [
-                {
-                    "obligation_id": str(item.obligation_id),
-                    "unit_id": str(item.unit_id),
-                    "amount_before": decimal_string(item.amount_before),
-                    "cleared_amount": decimal_string(item.cleared_amount),
-                    "amount_after": decimal_string(item.amount_after),
-                }
-                for item in entries
-                if item.cleared_amount > 0
-            ],
+            "documents": accounting_documents(entries),
             "statement_hashes": [item.statement_hash for item in statements],
             "verification": verification,
         }
@@ -1360,6 +1370,45 @@ class ClearingService:
                 )
             ).scalars()
         )
+        return await self._input_entries(session, cycle, policy, obligations)
+
+    @staticmethod
+    async def _input_entries(
+        session: AsyncSession,
+        cycle: ClearingCycle,
+        policy: ClearingPolicy,
+        obligations: list[Obligation],
+    ) -> list[ClearingInputEntry]:
+        unit = await session.get(UnitOfMeasure, policy.valuation_unit_id, populate_existing=True)
+        if (
+            unit is None
+            or unit.dimension != "VALUATION"
+            or unit.status != "ACTIVE"
+            or unit.cooperative_id != cycle.cooperative_id
+            or unit.decimal_scale != policy.decimal_scale
+        ):
+            raise clearing_error("VALUATION_UNIT_NOT_ELIGIBLE", 409)
+        if (
+            policy.terms_payload is not None
+            and payload_hash(policy.terms_payload) != policy.terms_hash
+        ):
+            raise clearing_error("POLICY_TERMS_MISMATCH", 409)
+        if any(not item.clearing_allowed for item in obligations):
+            raise clearing_error("FINALIZE_INPUT_VERSION_CONFLICT", 409)
+        return await ClearingService.current_entries(
+            session, obligations, unit, cycle.period_end, policy.maximum_per_obligation
+        )
+
+    @staticmethod
+    async def current_entries(
+        session: AsyncSession,
+        obligations: list[Obligation],
+        unit: UnitOfMeasure,
+        cutoff: datetime,
+        limit: Decimal | None,
+    ) -> list[ClearingInputEntry]:
+        """The same recognition and exclusion rules for a cycle and a participant view."""
+        marketplace = await marketplace_bases(session, obligations, unit.code, cutoff)
         disputed_ids = set(
             (
                 await session.execute(
@@ -1372,15 +1421,28 @@ class ClearingService:
         )
         entries: list[ClearingInputEntry] = []
         for item in obligations:
-            amount = item.quantity_total - item.quantity_fulfilled - item.quantity_cleared
+            if item.unit_id != unit.id or item.cooperative_id != unit.cooperative_id:
+                raise clearing_error("FINALIZE_INPUT_VERSION_CONFLICT", 409)
+            basis, reason = marketplace.get(item.id, (None, None))
+            with localcontext(prec=CALCULATION_PRECISION):
+                amount = item.quantity_total - item.quantity_fulfilled - item.quantity_cleared
+                if item.id in marketplace:
+                    amount = basis.balance(unit.decimal_scale) if basis else Decimal(0)
+                    if amount == 0 and reason is None:
+                        reason = "NO_ACCEPTED_BALANCE"
             status = ObligationStatus(item.status)
-            reason: str | None = None
-            if item.quantity_submitted > 0:
-                reason = "PENDING_FULFILLMENT"
+            if not item.clearing_allowed:
+                reason = "CLEARING_NOT_ALLOWED"
             elif item.id in disputed_ids or status is ObligationStatus.DISPUTED:
                 reason = "DISPUTED"
+            elif item.quantity_submitted > 0:
+                reason = "PENDING_FULFILLMENT"
             elif status not in OPERABLE_OBLIGATION_STATUSES:
                 reason = f"STATUS_{status.value}"
+            elif item.due_at > cutoff or item.created_at >= cutoff:
+                reason = reason or "OUTSIDE_CLEARING_PERIOD"
+            elif item.liquidity_class == "E":
+                reason = reason or "LIQUIDITY_REVIEW_REQUIRED"
             entries.append(
                 ClearingInputEntry(
                     obligation_id=str(item.id),
@@ -1390,11 +1452,13 @@ class ClearingService:
                     amount=amount,
                     obligation_version=item.version,
                     liquidity_class=item.liquidity_class,
+                    risk_limit=limit,
                     eligible=reason is None,
                     exclusion_reason=reason,
                     disputed=reason == "DISPUTED",
                     frozen=status in {ObligationStatus.DEFAULTED, ObligationStatus.CLOSED},
-                    risk_limit=amount,
+                    settlement_basis=basis,
+                    partial_allowed=item.partial_allowed,
                 )
             )
         return entries
@@ -1471,7 +1535,9 @@ class ClearingService:
         }
 
     @staticmethod
-    def _statement_specs(cycle: ClearingCycle, result: object) -> list[dict[str, object]]:
+    def _statement_specs(
+        cycle: ClearingCycle, result: object, source: ClearingInput
+    ) -> list[dict[str, object]]:
         from cooperative_clearing.modules.clearing.domain.engine import ClearingResult
 
         if not isinstance(result, ClearingResult):
@@ -1481,6 +1547,18 @@ class ClearingService:
             | {item.creditor_member_id for item in result.entries}
         )
         units = sorted({item.unit_id for item in result.entries})
+        recognition: dict[str, dict[str, object]] = {}
+        for row in source.entries:
+            basis = row.settlement_basis
+            if basis is None:
+                continue
+            with localcontext(prec=CALCULATION_PRECISION):
+                accepted = row.amount + basis.paid + basis.previous
+                recognition[row.obligation_id] = {
+                    "settlement_basis": basis.payload(),
+                    "recognized": decimal_string(accepted),
+                    "conditional": decimal_string(basis.ceiling - accepted),
+                }
         statements: list[dict[str, object]] = []
         for member_id in members:
             for unit_id in units:
@@ -1497,6 +1575,7 @@ class ClearingService:
                         "cleared_amount": decimal_string(item.cleared_amount),
                         "amount_after": decimal_string(item.amount_after),
                         "exclusion_reason": item.exclusion_reason,
+                        **recognition.get(item.obligation_id, {}),
                     }
                     for item in result.entries
                     if item.unit_id == unit_id
@@ -1506,7 +1585,7 @@ class ClearingService:
                     continue
                 statements.append(
                     {
-                        "schema_version": 1,
+                        "schema_version": 2 if any("settlement_basis" in d for d in details) else 1,
                         "cycle_id": str(cycle.id),
                         "cycle_code": cycle.cycle_code,
                         "member_id": member_id,
@@ -1523,30 +1602,10 @@ class ClearingService:
         raw_entries = snapshot.ordered_payload.get("entries")
         if not isinstance(raw_entries, list):
             raise clearing_error("SNAPSHOT_PAYLOAD_INVALID", 500)
-        entries: list[ClearingInputEntry] = []
-        for raw in raw_entries:
-            if not isinstance(raw, dict):
-                raise clearing_error("SNAPSHOT_PAYLOAD_INVALID", 500)
-            risk_limit = raw.get("risk_limit")
-            entries.append(
-                ClearingInputEntry(
-                    obligation_id=str(raw["obligation_id"]),
-                    debtor_member_id=str(raw["debtor_member_id"]),
-                    creditor_member_id=str(raw["creditor_member_id"]),
-                    unit_id=str(raw["unit_id"]),
-                    amount=Decimal(str(raw["amount"])),
-                    obligation_version=int(str(raw["obligation_version"])),
-                    liquidity_class=str(raw["liquidity_class"]),
-                    eligible=bool(raw["eligible"]),
-                    exclusion_reason=str(raw["exclusion_reason"])
-                    if raw.get("exclusion_reason") is not None
-                    else None,
-                    disputed=bool(raw["disputed"]),
-                    frozen=bool(raw["frozen"]),
-                    risk_limit=Decimal(str(risk_limit)) if risk_limit is not None else None,
-                )
-            )
-        return ClearingInput(cycle_id=str(snapshot.cycle_id), entries=tuple(entries))
+        return ClearingInput(
+            cycle_id=str(snapshot.cycle_id),
+            entries=tuple(decode_input_entry(raw) for raw in raw_entries),
+        )
 
     @staticmethod
     def _policy_parameters(policy: ClearingPolicy) -> ClearingPolicyParameters:
@@ -1569,6 +1628,10 @@ class ClearingService:
             raise clearing_error("POLICY_NOT_FOUND", 404)
         if policy.status != ClearingPolicyStatus.ACTIVE.value:
             raise clearing_error("POLICY_NOT_ACTIVE", 409)
+        if payload_hash(policy.terms_payload) != policy.terms_hash:
+            raise clearing_error("POLICY_TERMS_MISMATCH", 409)
+        if policy.algorithm_version != ALGORITHM_VERSION:
+            raise clearing_error("ALGORITHM_VERSION_RETIRED", 409)
         return policy
 
     @staticmethod
