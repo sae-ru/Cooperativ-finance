@@ -66,6 +66,14 @@ jobs:
         run: bash .github/scripts/bootstrap-ci.sh
       - name: Start complete node
         run: docker compose up --detach --build
+      - name: Wait for demo data to commit
+        run: |
+          seed_id="$(docker compose ps --all --quiet seed-demo)"
+          if [ -z "$seed_id" ] || [ "$(timeout 180s docker wait "$seed_id")" != 0 ]; then
+            docker compose ps --all
+            docker compose logs --no-color seed-demo
+            exit 1
+          fi
       - name: Verify gateway and operational status
         run: |
           for attempt in $(seq 1 60); do

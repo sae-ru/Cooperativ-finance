@@ -41,7 +41,7 @@ python3 -c 'import json,sys; assert json.load(open(sys.argv[1], encoding="utf-8"
 (
   cd "$backup_dir"
   sha256sum --check --strict SHA256SUMS
-  pg_restore --list database.dump >/dev/null
+  docker run --rm --network none -i postgres:18-alpine pg_restore --list < database.dump >/dev/null
   tar -tzf blobs.tar.gz >/dev/null
 )
 

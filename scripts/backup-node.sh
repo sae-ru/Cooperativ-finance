@@ -111,7 +111,9 @@ fi
   exec pg_dump -h 127.0.0.1 -U coop_migrator -d cooperative_clearing --format=custom --compress=9 --no-owner
 ' > "$work_dir/database.dump"
 
-docker run --rm -v "${project}_blob-data:/source:ro" -v "$work_dir:/backup" postgres:18-alpine sh -ec 'tar -C /source -czf /backup/blobs.tar.gz .'
+# Let the invoking user own the archive so the final permission pass works on Linux.
+docker run --rm --network none -v "${project}_blob-data:/source:ro" postgres:18-alpine \
+  tar -C /source -czf - . > "$work_dir/blobs.tar.gz"
 
 "${compose[@]}" exec -T postgres psql -U coop_migrator -d cooperative_clearing   -Atc 'select version_num from alembic_version' > "$work_dir/schema.txt"
 
@@ -171,8 +173,9 @@ EOF
     done < <(find ./release -type f -print0 | sort -z)
   fi
   sha256sum "${files[@]}" > SHA256SUMS
-  sha256sum --check --strict SHA256SUMS
-  pg_restore --list database.dump >/dev/null
+  # Callers capture stdout as the single path to the completed backup.
+  sha256sum --check --strict SHA256SUMS >&2
+  "${compose[@]}" exec -T postgres pg_restore --list < database.dump >/dev/null
   tar -tzf blobs.tar.gz >/dev/null
 )
 printf '%s\n' "$timestamp" > "$work_dir/COMPLETE"

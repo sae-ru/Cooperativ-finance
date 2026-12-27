@@ -422,14 +422,12 @@ def schema_revision(root: Path) -> str:
 def protocol_metadata(root: Path) -> dict[str, str]:
     peer = root / "backend/src/cooperative_clearing/modules/federation/domain/peer_protocol.py"
     sync = root / "backend/src/cooperative_clearing/modules/federation/application/sync.py"
-    clearing = (
-        root
-        / "backend/src/cooperative_clearing/modules/federation/domain/federated_clearing.py"
-    )
+    # FEDERATED_ALGORITHM_VERSION aliases the shared engine's version.
+    clearing = root / "backend/src/cooperative_clearing/modules/clearing/domain/engine.py"
     return {
         "peer": read_assignment(peer, "PEER_PROTOCOL_VERSION"),
         "sync": read_assignment(sync, "SYNC_PROTOCOL_VERSION"),
-        "federated_clearing": read_assignment(clearing, "FEDERATED_ALGORITHM_VERSION"),
+        "federated_clearing": read_assignment(clearing, "ALGORITHM_VERSION"),
     }
 
 

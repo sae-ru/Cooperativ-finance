@@ -17,6 +17,17 @@ release_bundle = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release_bundle)
 
 
+class ReleaseSourceTests(unittest.TestCase):
+    def test_federated_version_matches_the_shared_clearing_engine(self) -> None:
+        root = SCRIPT.parents[1]
+        engine = root / "backend/src/cooperative_clearing/modules/clearing/domain/engine.py"
+        protocols = release_bundle.protocol_metadata(root)
+        self.assertEqual(
+            protocols["federated_clearing"],
+            release_bundle.read_assignment(engine, "ALGORITHM_VERSION"),
+        )
+
+
 class ReleaseBundleVerificationTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory(prefix="release-bundle-test-")

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import secrets
 import sys
 import tempfile
 import unittest
@@ -56,7 +57,7 @@ class LocalObservabilityProbeTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.network = self.root / "network.json"
         self.logs = self.root / "runtime.log"
-        self.password = "Local-observability-test-2026!"
+        self.password = secrets.token_urlsafe(24)
         self.network.write_text(
             json.dumps(
                 {
