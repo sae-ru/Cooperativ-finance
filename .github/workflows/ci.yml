@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Create ephemeral test secrets
-        run: sh ./scripts/bootstrap-node.sh
+        run: bash .github/scripts/bootstrap-ci.sh
       - name: Build backend test image
         run: docker compose --profile test build migrate-test backend-tests
       - name: Run lint, type checks, unit and integration tests
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Create ephemeral test secrets
-        run: bash ./scripts/bootstrap-node.sh
+        run: bash .github/scripts/bootstrap-ci.sh
       - name: Run migration, OpenAPI, property and repeated concurrency gates
         run: bash ./scripts/test-critical-quality.sh 3
       - name: Upload critical quality evidence
@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Create ephemeral node configuration
-        run: sh ./scripts/bootstrap-node.sh
+        run: bash .github/scripts/bootstrap-ci.sh
       - name: Start complete node
         run: docker compose up --detach --build
       - name: Verify gateway and operational status
@@ -112,9 +112,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Create ephemeral node configuration
-        run: sh ./scripts/bootstrap-node.sh
+        run: bash .github/scripts/bootstrap-ci.sh
       - name: Verify local observability with all Docker networks isolated
-        run: sh ./scripts/test-local-observability.sh
+        run: bash ./scripts/test-local-observability.sh
       - name: Upload local observability evidence
         if: always()
         uses: actions/upload-artifact@v4
