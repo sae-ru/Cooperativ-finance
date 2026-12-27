@@ -7,7 +7,7 @@ import {
   Scale,
 } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Principal } from "./api/admin";
@@ -15,6 +15,8 @@ import { uploadEvidence, type InventoryMember } from "./api/inventory";
 import {
   acceptCompensation,
   authorizeCompensation,
+  getCoverage,
+  type RiskPolicy,
   type CompensationTransfer,
   type ExposureCommitment,
   type LiabilityCase,
@@ -28,12 +30,14 @@ import {
 } from "./api/trust";
 import { userErrorMessage } from "./shared/api-error";
 import { formatLocalDateTime } from "./shared/date-time";
-import { decimalMin, formatDecimal } from "./shared/decimal";
+import { formatDecimal } from "./shared/decimal";
+import { LossStress, PaymentQueue } from "./LossCoverage";
 
 const evidenceAccept = "application/pdf,image/jpeg,image/png,image/webp,text/plain";
 
 type Props = {
   principal: Principal;
+  policies?: RiskPolicy[];
   liabilities: LiabilityCase[];
   commitments: ExposureCommitment[];
   accounts: ShareAccount[];
@@ -70,6 +74,7 @@ function finalDecisions(trustCase: TrustCase | undefined, decisions: TrustDecisi
 
 export default function CompensationPanel({
   principal,
+  policies = [],
   liabilities,
   commitments,
   accounts,
@@ -83,7 +88,8 @@ export default function CompensationPanel({
   const assessed = liabilities.filter(
     (item) => item.status === "ASSESSED" && item.assessed_loss !== null,
   );
-  const [liabilityId, setLiabilityId] = useState(assessed[0]?.id ?? "");
+  const [selectedId, setLiabilityId] = useState("");
+  const liabilityId = assessed.some(item => item.id === selectedId) ? selectedId : assessed[0]?.id ?? "";
   const linkedCases = trustCases.filter(
     (item) => item.source_type === "LIABILITY" && item.source_reference === liabilityId,
   );
@@ -124,11 +130,17 @@ export default function CompensationPanel({
   const [voidFiles, setVoidFiles] = useState<Record<string, File | null>>({});
   const canAuthorize = hasOperatorRole(principal);
 
-  const suggestedAmount = useMemo(() => {
-    const decision = eligibleDecisions.find((item) => item.id === decisionId);
-    if (!selectedLiability?.assessed_loss || !decision?.established_loss) return "";
-    return decimalMin(selectedLiability.assessed_loss, decision.established_loss);
-  }, [decisionId, eligibleDecisions, selectedLiability]);
+  const coverage = useQuery({
+    queryKey: ["risk", "coverage", principal.user_id, liabilityId, decisionId],
+    queryFn: () => getCoverage(liabilityId),
+    enabled: canAuthorize && Boolean(liabilityId && decisionId),
+    retry: false,
+    gcTime: 0,
+  });
+  const book = !coverage.isError && !coverage.isFetching ? coverage.data : undefined;
+  const suggestedAmount = book && book.decisions[liabilityId] === decisionId
+    ? book.available[liabilityId] ?? "" : "";
+  const shared = Boolean(book && Object.keys(book.plan.layers).length > 1);
 
   const authorize = useMutation({
     mutationFn: async () => {
@@ -139,6 +151,7 @@ export default function CompensationPanel({
         || !trustCaseId
         || !decisionId
         || !destinationId
+        || !suggestedAmount
         || !authorizationFile
       ) {
         throw new Error("COMPENSATION_FORM_INCOMPLETE");
@@ -154,7 +167,7 @@ export default function CompensationPanel({
         trust_case_id: trustCaseId,
         trust_decision_id: decisionId,
         destination_account_id: destination.id,
-        amount: amount || suggestedAmount,
+        amount: shared ? suggestedAmount : amount.replace(",", ".") || suggestedAmount,
         rationale,
         evidence_ids: [evidenceId],
         expected_source_account_version: sourceAccount.version,
@@ -195,9 +208,11 @@ export default function CompensationPanel({
         <div>
           <strong>{t("risk.compensation.safety.title")}</strong>
           <p>{t("risk.compensation.safety.body")}</p>
+          <p>{t("coverage.rule")}</p>
         </div>
       </section>
 
+      {canAuthorize && <LossStress policies={policies} />}
       {canAuthorize ? (
         <section className="panel risk-command">
           <div className="panel-heading">
@@ -213,7 +228,12 @@ export default function CompensationPanel({
           >
             <label className="span-two">
               {t("risk.compensation.fields.liability")}
-              <select value={liabilityId} onChange={(event) => setLiabilityId(event.target.value)}>
+              <select value={liabilityId} onChange={(event) => {
+                setLiabilityId(event.target.value);
+                setAmount("");
+                setRationale("");
+                setAuthorizationFile(null);
+              }}>
                 <option value="">{t("common.choose")}</option>
                 {assessed.map((item) => (
                   <option value={item.id} key={item.id}>
@@ -273,7 +293,8 @@ export default function CompensationPanel({
               {t("risk.compensation.fields.amount")}
               <input
                 inputMode="decimal"
-                value={amount}
+                value={shared ? suggestedAmount : amount}
+                readOnly={shared}
                 placeholder={suggestedAmount}
                 onChange={(event) => setAmount(event.target.value)}
                 required={!suggestedAmount}
@@ -290,6 +311,7 @@ export default function CompensationPanel({
             <label className="file-field">
               {t("risk.compensation.fields.evidence")}
               <input
+                key={liabilityId}
                 type="file"
                 accept={evidenceAccept}
                 onChange={(event) => setAuthorizationFile(event.target.files?.[0] ?? null)}
@@ -304,6 +326,7 @@ export default function CompensationPanel({
                 || !selectedLiability
                 || !decisionId
                 || !destinationId
+                || !suggestedAmount
                 || !authorizationFile
                 || rationale.trim().length < 2
               }
@@ -314,6 +337,14 @@ export default function CompensationPanel({
                 : t("risk.compensation.authorize.action")}
             </button>
           </form>
+          {book && <PaymentQueue book={book} selected={liabilityId} cases={liabilities} />}
+          {coverage.error && <p className="form-hint warning" role="alert">
+            {userErrorMessage(coverage.error, locale)}
+          </p>}
+          {decisionId && <button type="button" className="compact-command"
+            disabled={coverage.isFetching} onClick={() => void coverage.refetch()}>
+            {t("coverage.check")}
+          </button>}
           {!linkedCases.length && selectedLiability ? (
             <p className="form-hint warning">
               <AlertTriangle size={15} />

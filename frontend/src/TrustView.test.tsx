@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Principal } from "./api/admin";
-import { getInventoryMembers } from "./api/inventory";
+import { getInventoryMembers, uploadEvidence, uploadEvidenceProof } from "./api/inventory";
 import {
   getArbitratorWorkspace,
+  issueOriginalDecision,
+  openTrustCase,
   getAuditorWorkspace,
   getProtectiveMeasures,
   getRehabilitationPlans,
@@ -133,6 +135,55 @@ describe("TrustView", () => {
         source_event_ids: ["event-breach", "event-correction"],
       }],
     });
+  });
+
+  it("records the net incident loss separately from the loss proven for one role", async () => {
+    const user = userEvent.setup();
+    const item = { ...caseItem, status:"READY_FOR_DECISION", source_type:"LIABILITY", source_reference:annaId };
+    vi.mocked(getTrustCases).mockResolvedValue([item]);
+    vi.mocked(uploadEvidence).mockResolvedValue("proof");
+    renderView();
+    await user.selectOptions(await screen.findByLabelText("Решение"), "SUBSTANTIATED");
+    await user.selectOptions(screen.getByLabelText("Причина ущерба"), "NEGLIGENCE");
+    await user.type(screen.getByLabelText("Общий ущерб после возвратов"), "15");
+    await user.click(screen.getByLabelText("Доказана связь с действиями роли"));
+    await user.type(screen.getByLabelText("ID назначения роли"), pavelId);
+    await user.type(screen.getByLabelText("Ущерб от действий роли"), "6,25");
+    await user.type(screen.getByLabelText("Мотивировка"), "Independent causal assessment");
+    const button = screen.getByRole("button", {name:"Вынести решение"});
+    const input = button.closest("form")!.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, new File(["proof"], "proof.txt", {type:"text/plain"}));
+    await user.click(button);
+    await waitFor(() => expect(issueOriginalDecision).toHaveBeenCalledWith(item, expect.objectContaining({
+      fault_class:"NEGLIGENCE", established_loss:"15",
+      causal_findings: expect.objectContaining({role_assignment_id:pavelId, role_loss:"6.25"}),
+    })));
+  });
+
+  it("links a liability claim to the assessment event without replacing its evidence", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getInventoryMembers).mockResolvedValue([
+      {member_id:annaId, cooperative_id:cooperativeId, display_name:"Анна",member_number:"D-1"},
+      {member_id:pavelId, cooperative_id:cooperativeId, display_name:"Павел",member_number:"D-2"},
+    ]);
+    vi.mocked(uploadEvidenceProof).mockResolvedValue({evidenceId:"doc", completedEventId:"event"});
+    renderView();
+    await user.click(await screen.findByLabelText("Дело об ответственности"));
+    await user.type(screen.getByLabelText("ID дела об ответственности"), caseItem.id);
+    await user.type(screen.getByLabelText("ID события оценки"), annaId);
+    await user.type(screen.getByLabelText("Номер дела"), "ABC123");
+    await user.selectOptions(screen.getByLabelText("Участник"), annaId);
+    for (const label of ["Кратко", "Факты", "Требуемое решение"]) {
+      await user.type(screen.getByLabelText(label), "Verified delivery loss");
+    }
+    await user.upload(screen.getByLabelText("Документ"), new File(["facts"], "facts.txt", {type:"text/plain"}));
+    const submit = screen.getByRole("button", {name:"Открыть дело"});
+    // jsdom does not update native required-file validity on userEvent.upload.
+    fireEvent.submit(submit.closest("form")!);
+    await waitFor(() => expect(openTrustCase).toHaveBeenCalledWith(expect.objectContaining({
+      source_type:"LIABILITY", source_reference:caseItem.id,
+      source_event_ids:[annaId,"event"],evidence_ids:["doc"],
+    })));
   });
 
   it("shows the case workspace and a contextual profile without a scalar score", async () => {

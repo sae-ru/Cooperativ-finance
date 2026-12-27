@@ -23,15 +23,15 @@ type Props = {
 };
 type Entry = ReserveReport["entries"][number];
 type Request = Omit<ReserveProposal, "evidence_id"> | { entry: Entry; approve: boolean };
-type Controls = {
-  send: (request: Request, file: File) => Promise<void>;
+type Controls<T = Request> = {
+  send: (request: T, file: File) => Promise<void>;
   busy: boolean;
 };
 
-function ProofForm({ children, build, controls, label }: {
+export function ProofForm<T = Request>({ children, build, controls, label }: {
   children?: ReactNode;
-  build: (data: FormData) => Request;
-  controls: Controls;
+  build: (data: FormData) => T;
+  controls: Controls<T>;
   label: string;
 }) {
   const { t } = useTranslation();
@@ -59,7 +59,7 @@ function ProofForm({ children, build, controls, label }: {
   </form>;
 }
 
-function Proof({ id, label }: { id: string; label: string }) {
+export function Proof({ id, label }: { id: string; label: string }) {
   const download = useMutation({ mutationFn: async () => {
     const blob = await downloadEvidence(id);
     const url = URL.createObjectURL(blob);
@@ -269,7 +269,7 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
         {entry.decision_evidence_id && <Proof id={entry.decision_evidence_id} label={t("reserve.reviewDoc")} />}
       </div>
       {entry.status === "PENDING" && review && entry.proposer_id !== principal.member_id &&
-        <ProofForm controls={controls} label={t("reserve.decide")} build={f => ({ entry, approve: f.get("decision") === "approve" })}>
+        <ProofForm<Request> controls={controls} label={t("reserve.decide")} build={f => ({ entry, approve: f.get("decision") === "approve" })}>
           {outdated && <p className="form-error">{t("reserve.stale")}</p>}
           <label>{t("reserve.decision")}
             <select name="decision" required defaultValue="">
@@ -393,7 +393,7 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
         </tr>)}</tbody>
       </table></div>}
       {!simulated && !data.snapshot_hash && decimalIsPositive(trial.allocated) && <p className="form-error">{t("reserve.ineffective")}</p>}
-      {propose && data.snapshot_hash && <ProofForm key={data.snapshot_hash} controls={controls}
+      {propose && data.snapshot_hash && <ProofForm<Request> key={data.snapshot_hash} controls={controls}
         label={t("reserve.allocate")} build={() => ({operation:"ALLOCATE",snapshot_hash:data.snapshot_hash})} />}
       </>}
     </section>
@@ -407,7 +407,7 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
         {propose && !pending.some(e => e.terms.allocation_id === h.allocation_id && e.terms.member_id === h.member_id) &&
           (["PAY","RELEASE"] as const).map(operation => <details key={operation}>
             <summary>{t("reserve." + operation)}</summary>
-            <ProofForm label={t("reserve.submit" + operation)} controls={controls} build={f => ({
+            <ProofForm<Request> label={t("reserve.submit" + operation)} controls={controls} build={f => ({
               operation, allocation_id:h.allocation_id, member_id:h.member_id,
               ...(operation === "PAY" ? {reference:String(f.get("reference"))} : {}),
             })}>{operation === "PAY" && reference}</ProofForm>
@@ -423,7 +423,7 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
               <td>{amount(data.suggested[id] ?? "0")}</td></tr>)}</tbody>
           </table></div>
         </details>
-        {propose && decimalIsPositive(data.missing) && <ProofForm controls={controls} label={t("reserve.submitFUND")}
+        {propose && decimalIsPositive(data.missing) && <ProofForm<Request> controls={controls} label={t("reserve.submitFUND")}
           build={f => ({ operation:"FUND", member_id:String(f.get("member")), amount:money(f,"amount"), reference:String(f.get("reference")) })}>
           <label>{t("reserve.contributor")}<select name="member" defaultValue="" required>
             <option value="">—</option>
@@ -435,7 +435,7 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
       </section>}
       {propose && <details className="liquidity-cash"><summary>{t("reserve.RULES")}</summary>
         <p>{t("reserve.rulesHelp")}</p>
-        <ProofForm key={JSON.stringify(rules)} controls={controls} label={t("reserve.submitRULES")} build={f => ({operation:"RULES", rules:{
+        <ProofForm<Request> key={JSON.stringify(rules)} controls={controls} label={t("reserve.submitRULES")} build={f => ({operation:"RULES", rules:{
           target:money(f,"target"), protected_floor:money(f,"protected_floor"), member_cap:money(f,"member_cap"),
           group_cap:money(f,"group_cap"), horizon_days:Number(f.get("days")),
           ...(f.has("future_waves") ? {adaptive: {

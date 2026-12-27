@@ -107,7 +107,7 @@ export const openShareAccount = (payload: {
 
 export const addShareContribution = (
   account: ShareAccount,
-  payload: { amount: string; source_reference: string; evidence_ids: string[] },
+  payload: { amount: string; source_reference: string; evidence_ids: string[]; restore_only?: boolean },
 ) => request<CommandResult>(`/api/v1/risk/accounts/${account.id}/contributions`, {
   method: "POST",
   headers: commandHeaders(),
@@ -314,4 +314,67 @@ export const proposeReserve = (policyId: string, payload: ReserveProposal) =>
 export const decideReserve = (policyId: string, id: string, payload: ReserveDecision) =>
   request<CommandResult>(reservePath(policyId) + "/" + id + "/decision", {
     method: "POST", headers: commandHeaders(), body: JSON.stringify(payload),
+  });
+
+export type LossStressRequest = components["schemas"]["LossStressRequest"];
+export type CoveragePlan = components["schemas"]["CoveragePlan"];
+export type CoverageBook = components["schemas"]["CoverageBook"];
+
+export const getCoverage = (caseId: string) =>
+  request<CoverageBook>(`/api/v1/risk/liability-cases/${caseId}/coverage`, { cache: "no-store" });
+
+export const stressLoss = (policyId: string, payload: LossStressRequest) =>
+  request<CoveragePlan>(`/api/v1/risk/policies/${policyId}/loss-stress`, {
+    method: "POST", cache: "no-store", body: JSON.stringify(payload),
+  });
+
+export type InsuranceReport = components["schemas"]["InsuranceReport"];
+export type InsuranceProposal = components["schemas"]["InsuranceProposal"];
+export type InsuranceExperiment = Partial<components["schemas"]["Experiment-Input"]>;
+export type SeriesReport = components["schemas"]["SeriesReport"];
+export type PremiumExperiment = Partial<components["schemas"]["PremiumExperiment-Input"]>;
+export type PremiumReport = components["schemas"]["PremiumReport"];
+export type FundingPlan = components["schemas"]["FundingPlan"];
+export type ForecastRequest = components["schemas"]["ForecastRequest"];
+export type JointExperiment = Partial<components["schemas"]["JointExperiment-Input"]>;
+export type CoordinationPlan = components["schemas"]["CoordinationPlan"];
+export type CoordinationRequest = components["schemas"]["CoordinationRequest"];
+export type RoutingRequest = components["schemas"]["RoutingRequest"];
+export type RoutingPlan = components["schemas"]["RoutingPlan"];
+export type JointReport = components["schemas"]["JointReport"];
+const insurancePath = (policy: string) => "/api/v1/risk/policies/" + policy + "/insurance";
+
+export const getInsurance = (policy: string) =>
+  request<InsuranceReport>(insurancePath(policy), {cache:"no-store"});
+export const forecastInsurance = (policy: string, input: ForecastRequest) =>
+  request<FundingPlan>(insurancePath(policy) + "/forecast", {
+    method: "POST", cache: "no-store", body: JSON.stringify(input),
+  });
+export const coordinateInsurance = (policy: string, input: CoordinationRequest) =>
+  request<CoordinationPlan>(insurancePath(policy) + "/coordination", {
+    method: "POST", cache: "no-store", body: JSON.stringify(input),
+  });
+export const redistributeInsurance = (policy: string, input: RoutingRequest) =>
+  request<RoutingPlan>(insurancePath(policy) + "/redistribution", {
+    method: "POST", cache: "no-store", body: JSON.stringify(input),
+  });
+export const stressJoint = (policy: string, input: JointExperiment) =>
+  request<JointReport>(insurancePath(policy) + "/joint-stress", {
+    method: "POST", cache: "no-store", body: JSON.stringify(input),
+  });
+export const stressInsurance = (policy: string, trial: InsuranceExperiment) =>
+  request<SeriesReport>(insurancePath(policy) + "/stress", {
+    method:"POST", cache:"no-store", body:JSON.stringify(trial),
+  });
+export const stressPremiums = (policy: string, trial: PremiumExperiment) =>
+  request<PremiumReport>(insurancePath(policy) + "/premiums/stress", {
+    method: "POST", cache: "no-store", body: JSON.stringify(trial),
+  });
+export const proposeInsurance = (policy: string, data: InsuranceProposal) =>
+  request<CommandResult>(insurancePath(policy) + "/proposals", {
+    method:"POST", headers:commandHeaders(), body:JSON.stringify(data),
+  });
+export const decideInsurance = (policy: string, key: string, data: ReserveDecision) =>
+  request<CommandResult>(insurancePath(policy) + "/" + key + "/decision", {
+    method:"POST", headers:commandHeaders(), body:JSON.stringify(data),
   });

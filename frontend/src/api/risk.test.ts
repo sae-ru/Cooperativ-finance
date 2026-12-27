@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getInsurance, stressInsurance, stressPremiums, stressJoint, forecastInsurance, coordinateInsurance, redistributeInsurance, proposeInsurance, decideInsurance,
   acceptExposure,
+  getCoverage,
+  stressLoss,
   addShareContribution,
   approveRiskPolicy,
   assessLiabilityCase,
@@ -51,6 +54,60 @@ const liability = { id: "case-1", version: 2 } as LiabilityCase;
 
 describe("bounded risk API", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps planned orders and simultaneous shocks out of URLs and caches", async () => {
+    const submit = vi.fn().mockImplementation(() => Promise.resolve(envelope({})));
+    vi.stubGlobal("fetch", submit);
+    const orders = [{ member_id: "m", day: "2028-03-01", amount: "4.50" }];
+    await forecastInsurance(policy.id, {orders});
+    await stressJoint(policy.id, {raw_cut_bps: 4000});
+    const primary = {
+      stock:4,supply:3,discount_bps:2000,pace_bps:10000,storage:2,
+      price:"10.00",raw:"4",wage:"2",orders:[{buyer_id:"a",producer_id:"b",lots:1,owned:0}],
+    };
+    await coordinateInsurance(policy.id, primary);
+    await redistributeInsurance(policy.id, {...primary, storage_cost:"1", transfer_price:"2", freight:"1", sources:[], links:[]});
+    expect(submit.mock.calls.map(([url])=>url)).toEqual(
+      ["forecast","joint-stress","coordination","redistribution"].map(path => "/api/v1/risk/policies/policy-1/insurance/"+path),
+    );
+    expect(JSON.parse(submit.mock.calls[0]?.[1].body)).toEqual({orders});
+    for (const [, request] of submit.mock.calls) {
+      expect(request.method).toBe("POST");
+      expect(request.cache).toBe("no-store");
+    }
+  });
+
+  it("separates the mutual pool from liquidity, with an uncached simulation", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(envelope({})));
+    vi.stubGlobal("fetch", fetchMock);
+    await getInsurance(policy.id);
+    await stressInsurance(policy.id, {months:48});
+    await stressPremiums(policy.id, {months: 24, income: 5});
+    await proposeInsurance(policy.id, {operation:"ALLOCATE", snapshot_hash:"hash", evidence_id:"proof"});
+    await decideInsurance(policy.id, "key", {proposal_hash:"hash", approve:false, evidence_id:"audit"});
+    const path = "/api/v1/risk/policies/policy-1/insurance";
+    expect(fetchMock.mock.calls.map(([url])=>url)).toEqual([path,path+"/stress",path+"/premiums/stress",path+"/proposals",path+"/key/decision"]);
+    for (const [, init] of fetchMock.mock.calls.slice(0,3)) expect(init.cache).toBe("no-store");
+    expect(JSON.parse(fetchMock.mock.calls[1]?.[1].body)).toEqual({months:48});
+    expect(JSON.parse(fetchMock.mock.calls[2]?.[1].body)).toEqual({months: 24, income: 5});
+    for (const [, init] of fetchMock.mock.calls.slice(3)) {
+      expect(new Headers(init.headers).get("Idempotency-Key")).toBeTruthy();
+    }
+  });
+
+  it("requests an uncached coverage book and keeps hypothetical losses out of the URL", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(envelope({})));
+    vi.stubGlobal("fetch", fetchMock);
+    await getCoverage(liability.id);
+    await stressLoss(policy.id, {
+      loss:"1.01", returned:"0", role:"1", role_loss:null, debtor:"0", sureties:["1"],
+      scale:2, fault:"NEGLIGENCE", appeal_pending:false,
+    });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/risk/liability-cases/case-1/coverage");
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/risk/policies/policy-1/loss-stress");
+    for (const [, init] of fetchMock.mock.calls) expect(init.cache).toBe("no-store");
+    expect(JSON.parse(fetchMock.mock.calls[1]?.[1].body).loss).toBe("1.01");
+  });
 
   it("sends the exact refill and all stops only on a read-only crisis scenario", async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(envelope({})));

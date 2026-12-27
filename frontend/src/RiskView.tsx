@@ -15,6 +15,7 @@ import {
   Repeat2,
   Scale,
   ShieldAlert,
+  ShieldPlus,
   Unlock,
   UserCheck,
   Users,
@@ -72,6 +73,7 @@ import { userErrorMessage } from "./shared/api-error";
 import { formatLocalDateTime } from "./shared/date-time";
 import { decimalAdd, decimalSubtract, formatDecimal } from "./shared/decimal";
 import "./risk.css";
+import { InsurancePanel } from "./InsurancePanel";
 import { ReservePanel } from "./ReservePanel";
 import { DemandPanel } from "./DemandPanel";
 import { canSeeLiquidity, LiquidityPanel } from "./LiquidityPanel";
@@ -81,6 +83,7 @@ type Section =
   | "policies"
   | "demand"
   | "cycle"
+  | "insurance"
   | "reserve"
   | "liquidity"
   | "accounts"
@@ -291,7 +294,8 @@ export default function RiskView({ principal }: { principal: Principal }) {
     ["compensation", t("risk.compensation.tab"), HandCoins],
   ];
   if (canSeeLiquidity(principal)) sections.splice(2, 0, ["liquidity", t("liquidity.tab"), Banknote],
-    ["reserve", t("reserve.tab"), Landmark], ["demand", t("demand.tab"), Factory],
+    ["reserve", t("reserve.tab"), Landmark], ["insurance", t("insurance.tab"), ShieldPlus],
+    ["demand", t("demand.tab"), Factory],
     ["cycle", t("cycle.tab"), Repeat2]);
 
   return (
@@ -337,6 +341,9 @@ export default function RiskView({ principal }: { principal: Principal }) {
       {(section === "demand" || section === "cycle") && canSeeLiquidity(principal) && <DemandPanel cycleMode={section === "cycle"}
         key={principal.user_id} principal={principal} policies={policyData} members={memberData}
         cooperatives={cooperatives.data ?? []} />}
+      {section === "insurance" && canSeeLiquidity(principal) && <InsurancePanel
+        key={principal.user_id} principal={principal} policies={policyData} members={memberData}
+        accounts={accountData} cooperatives={cooperatives.data ?? []} />}
       {section === "reserve" && canSeeLiquidity(principal) && <ReservePanel
         key={principal.user_id} principal={principal} policies={policyData} members={memberData}
         cooperatives={cooperatives.data ?? []} />}
@@ -396,6 +403,8 @@ export default function RiskView({ principal }: { principal: Principal }) {
       ) : null}
       {section === "compensation" ? (
         <CompensationPanel
+          key={principal.user_id}
+          policies={policyData}
           principal={principal}
           liabilities={liabilityData}
           commitments={commitmentData}
@@ -718,6 +727,7 @@ function CommitmentPanel({
   onDone: () => Promise<unknown>;
 }) {
   const canOperate = hasRole(principal, "RISK_ADMIN", "AUDITOR");
+  const { t } = useTranslation();
   const exposableAccounts = accounts.filter((item) => ["GUARANTEE", "ROLE"].includes(item.contour) && item.status === "ACTIVE");
   const [accountId, setAccountId] = useState(exposableAccounts[0]?.id ?? "");
   const account = accounts.find((item) => item.id === accountId);
@@ -825,7 +835,7 @@ function CommitmentPanel({
           const isOwner = principal.member_id === item.owner_member_id;
           const executed = item.executed_amount ?? "0";
           const held = item.status === "ACTIVE" ? decimalSubtract(item.amount_reserved, executed) : "0";
-          return <tr key={item.id}><td><strong>{memberName(members, item.owner_member_id)}</strong><small>{item.terms_hash.slice(0, 21)} · v{item.version}</small></td><td>{commitmentNames[item.commitment_type] ?? item.commitment_type}<small>{item.risk_type} · {item.risk_id.slice(0, 8)}</small></td><td><strong>{exact(held)}</strong><small>По условиям · {exact(item.amount_reserved)}</small></td><td>{exact(item.max_loss)}<small>Исполнено · {exact(executed)}</small><small>{exact(item.coverage_ratio)} доля</small></td><td>{formatLocalDateTime(item.expires_at)}</td><td><details><summary>Условия</summary><p>{item.trigger_conditions}</p><p>{item.exclusions}</p></details></td><td><Status value={item.status} /></td><td>{item.status === "PROPOSED" && isOwner ? <button className="compact-command" disabled={accept.isPending} onClick={() => accept.mutate(item)}><BadgeCheck size={14} />Принять</button> : canOperate && item.status === "ACTIVE" ? <div className="inline-decision"><input aria-label="Основание освобождения" placeholder="Причина" value={releaseReasons[item.id] ?? ""} onChange={(event) => setReleaseReasons((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Файл освобождения" type="file" accept={evidenceAccept} onChange={(event) => setReleaseFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} /><button className="compact-command" disabled={!releaseFiles[item.id] || (releaseReasons[item.id]?.length ?? 0) < 2 || release.isPending} onClick={() => release.mutate(item)}><Unlock size={14} />Освободить</button></div> : <span className="muted-value">—</span>}</td></tr>;
+          return <tr key={item.id}><td><strong>{memberName(members, item.owner_member_id)}</strong><small>{item.terms_hash.slice(0, 21)} · v{item.version}</small></td><td>{commitmentNames[item.commitment_type] ?? item.commitment_type}<small>{item.risk_type} · {item.risk_id.slice(0, 8)}</small></td><td><strong>{exact(held)}</strong><small>По условиям · {exact(item.amount_reserved)}</small></td><td>{exact(item.max_loss)}<small>Исполнено · {exact(executed)}</small><small>{exact(item.coverage_ratio)} доля</small>{item.terms_payload?.coverage_rule === "ROLE_FIRST_V1" && <small>{t("coverage.ROLE_FIRST_V1")}</small>}</td><td>{formatLocalDateTime(item.expires_at)}</td><td><details><summary>Условия</summary><p>ID риска · {item.risk_id}</p>{item.role_assignment_id && <p>ID назначения роли · {item.role_assignment_id}</p>}<p>{item.trigger_conditions}</p><p>{item.exclusions}</p>{item.terms_payload?.coverage_rule === "ROLE_FIRST_V1" && <p>{t("coverage.rule")}</p>}</details></td><td><Status value={item.status} /></td><td>{item.status === "PROPOSED" && isOwner ? <button className="compact-command" disabled={accept.isPending} onClick={() => accept.mutate(item)}><BadgeCheck size={14} />Принять</button> : canOperate && item.status === "ACTIVE" ? <div className="inline-decision"><input aria-label="Основание освобождения" placeholder="Причина" value={releaseReasons[item.id] ?? ""} onChange={(event) => setReleaseReasons((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Файл освобождения" type="file" accept={evidenceAccept} onChange={(event) => setReleaseFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} /><button className="compact-command" disabled={!releaseFiles[item.id] || (releaseReasons[item.id]?.length ?? 0) < 2 || release.isPending} onClick={() => release.mutate(item)}><Unlock size={14} />Освободить</button></div> : <span className="muted-value">—</span>}</td></tr>;
         })}</tbody></table></div>
         {accept.isError ? <ErrorLine error={accept.error} /> : null}
         {release.isError ? <ErrorLine error={release.error} /> : null}
@@ -969,7 +979,7 @@ function LiabilityPanel({
         <div className="panel-heading"><h2>Случаи ответственности</h2><span>{cases.length}</span></div>
         <div className="table-wrap"><table className="risk-table liability-table"><thead><tr><th>Инцидент</th><th>Ответственный</th><th>Затронуто</th><th>Факты</th><th>Оценка</th><th>Статус</th><th>Независимое решение</th></tr></thead><tbody>{cases.map((item) => {
           const independent = principal.member_id !== item.opened_by_member_id && principal.member_id !== item.responsible_member_id;
-          return <tr key={item.id}><td><strong>{item.incident_reference}</strong><small>{formatLocalDateTime(item.created_at)}</small></td><td>{memberName(members, item.responsible_member_id)}</td><td>{exact(item.affected_amount)}</td><td><details><summary>Материалы</summary><p>{item.facts}</p><pre>{JSON.stringify(item.causal_graph, null, 2)}</pre></details></td><td>{item.assessed_loss === null ? "—" : <><strong>{exact(item.assessed_loss)}</strong><small>{item.fault_class}</small></>}</td><td><Status value={item.status} /><small>исполнение: NOT_EXECUTED</small></td><td>{canOperate && independent && item.status === "OPEN" ? <div className="assessment-grid"><select aria-label="Класс вины" value={faults[item.id] ?? "NEGLIGENCE"} onChange={(event) => setFaults((current) => ({ ...current, [item.id]: event.target.value as FaultClass }))}><option value="FORCE_MAJEURE">Форс-мажор</option><option value="GOOD_FAITH_ERROR">Добросовестная ошибка</option><option value="NEGLIGENCE">Неосторожность</option><option value="GROSS_NEGLIGENCE">Грубая неосторожность</option><option value="INTENT">Умысел</option><option value="COLLUSION">Сговор</option></select><input aria-label="Оцененный ущерб" placeholder="Ущерб" inputMode="decimal" value={losses[item.id] ?? ""} onChange={(event) => setLosses((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Мотивировка оценки" placeholder="Мотивировка" value={rationales[item.id] ?? ""} onChange={(event) => setRationales((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Срок обжалования" type="datetime-local" value={appeals[item.id] ?? localDateInput(14)} onChange={(event) => setAppeals((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Основание оценки" type="file" accept={evidenceAccept} onChange={(event) => setAssessmentFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} /><button className="compact-command" disabled={!assessmentFiles[item.id] || !(losses[item.id]?.length) || (rationales[item.id]?.length ?? 0) < 2 || assess.isPending} onClick={() => assess.mutate(item)}><FileCheck2 size={14} />Оценить</button></div> : <span className="muted-value">{item.appeal_until ? `Обжалование до ${formatLocalDateTime(item.appeal_until)}` : "—"}</span>}</td></tr>;
+          return <tr key={item.id}><td><strong>{item.incident_reference}</strong><small>{formatLocalDateTime(item.created_at)}</small></td><td>{memberName(members, item.responsible_member_id)}</td><td>{exact(item.affected_amount)}</td><td><details><summary>Материалы</summary><p>ID дела об ответственности · {item.id}</p>{item.assessed_event_id && <p>ID события оценки · {item.assessed_event_id}</p>}<p>{item.facts}</p><pre>{JSON.stringify(item.causal_graph, null, 2)}</pre></details></td><td>{item.assessed_loss === null ? "—" : <><strong>{exact(item.assessed_loss)}</strong><small>{item.fault_class}</small></>}</td><td><Status value={item.status} /><small>исполнение: NOT_EXECUTED</small></td><td>{canOperate && independent && item.status === "OPEN" ? <div className="assessment-grid"><select aria-label="Класс вины" value={faults[item.id] ?? "NEGLIGENCE"} onChange={(event) => setFaults((current) => ({ ...current, [item.id]: event.target.value as FaultClass }))}><option value="FORCE_MAJEURE">Форс-мажор</option><option value="GOOD_FAITH_ERROR">Добросовестная ошибка</option><option value="NEGLIGENCE">Неосторожность</option><option value="GROSS_NEGLIGENCE">Грубая неосторожность</option><option value="INTENT">Умысел</option><option value="COLLUSION">Сговор</option></select><input aria-label="Оцененный ущерб" placeholder="Ущерб" inputMode="decimal" value={losses[item.id] ?? ""} onChange={(event) => setLosses((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Мотивировка оценки" placeholder="Мотивировка" value={rationales[item.id] ?? ""} onChange={(event) => setRationales((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Срок обжалования" type="datetime-local" value={appeals[item.id] ?? localDateInput(14)} onChange={(event) => setAppeals((current) => ({ ...current, [item.id]: event.target.value }))} /><input aria-label="Основание оценки" type="file" accept={evidenceAccept} onChange={(event) => setAssessmentFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} /><button className="compact-command" disabled={!assessmentFiles[item.id] || !(losses[item.id]?.length) || (rationales[item.id]?.length ?? 0) < 2 || assess.isPending} onClick={() => assess.mutate(item)}><FileCheck2 size={14} />Оценить</button></div> : <span className="muted-value">{item.appeal_until ? `Обжалование до ${formatLocalDateTime(item.appeal_until)}` : "—"}</span>}</td></tr>;
         })}</tbody></table></div>
         {assess.isError ? <ErrorLine error={assess.error} /> : null}
       </section>

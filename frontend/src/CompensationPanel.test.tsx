@@ -8,8 +8,11 @@ import type { Principal } from "./api/admin";
 import {
   acceptCompensation,
   type CompensationTransfer,
+  type LiabilityCase,
+  getCoverage,
 } from "./api/risk";
 import CompensationPanel from "./CompensationPanel";
+import { getTrustDecisions, type TrustCase, type TrustDecision } from "./api/trust";
 
 vi.mock("./api/inventory", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api/inventory")>();
@@ -20,6 +23,7 @@ vi.mock("./api/risk", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api/risk")>();
   return {
     ...actual,
+    getCoverage: vi.fn(),
     acceptCompensation: vi.fn(),
     authorizeCompensation: vi.fn(),
     voidCompensation: vi.fn(),
@@ -154,4 +158,35 @@ describe("CompensationPanel", () => {
     expect(screen.queryByRole("button", { name: "Принять компенсацию" })).not.toBeInTheDocument();
     expect(screen.getByText("Ожидается личное принятие")).toBeInTheDocument();
   });
+});
+
+it("uses the server allocation rather than the full assessment on a shared incident", async () => {
+  await i18n.changeLanguage("ru");
+  const actor = principal(responsibleId);
+  vi.mocked(getTrustDecisions).mockResolvedValue([
+    { id:"verdict", stage:"APPEAL", outcome:"AFFIRMED", established_loss:"15" } as TrustDecision,
+  ]);
+  vi.mocked(getCoverage).mockResolvedValue({
+    denomination:"COOP", available:{direct:"9"}, pending:{}, settled:{role:"6"},
+    decisions:{direct:"verdict"},
+    plan:{
+      waiting:false, net:"15", layers:{role:"ROLE",direct:"DEBTOR"},
+      limits:{role:"6",direct:"15"},
+      scenarios:[{order:"ROLE_FIRST_V1",role:"6",debtor:"9",surety:"0",uncovered:"0",
+        amounts:{role:"6",direct:"9"}}],
+    },
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CompensationPanel
+        principal={{...actor,roles:[{role:"RISK_ADMIN",cooperative_id:cooperativeId}] as Principal["roles"]}}
+        liabilities={[{id:"direct",status:"ASSESSED",assessed_loss:"15",incident_reference:"A1"} as LiabilityCase]}
+        trustCases={[{id:"claim",source_type:"LIABILITY",source_reference:"direct",status:"CLOSED"} as TrustCase]}
+        members={[]} transfers={[]} commitments={[]} accounts={[]} onDone={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByDisplayValue("9")).toHaveAttribute("readonly");
+  expect(getCoverage).toHaveBeenCalledWith("direct");
+  expect(screen.getByText("Выплачено")).toBeInTheDocument();
 });

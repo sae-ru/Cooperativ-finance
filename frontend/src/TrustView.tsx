@@ -120,6 +120,9 @@ function localInput(value: Date): string {
   return shifted.toISOString().slice(0, 16);
 }
 
+const uuidPattern = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const lossPattern = "[0-9]{1,26}([.][0-9]{1,12})?";
+
 function NewCaseForm({
   principal,
   members,
@@ -131,6 +134,9 @@ function NewCaseForm({
 }) {
   const mine = members.find((item) => item.member_id === principal.member_id);
   const [reference, setReference] = useState("");
+  const [linked, setLinked] = useState(false);
+  const [caseId, setCaseId] = useState("");
+  const [assessment, setAssessment] = useState("");
   const [subject, setSubject] = useState(principal.member_id ?? "");
   const [summary, setSummary] = useState("");
   const [facts, setFacts] = useState("");
@@ -149,9 +155,9 @@ function NewCaseForm({
         case_reference: reference,
         subject_member_id: subject,
         claimant_member_id: claimantMemberId,
-        source_type: "OTHER",
-        source_reference: `USER-REPORT-${reference}`,
-        source_event_ids: [proof.completedEventId],
+        source_type: linked ? "LIABILITY" : "OTHER",
+        source_reference: linked ? caseId.toLowerCase() : `USER-REPORT-${reference}`,
+        source_event_ids: linked ? [assessment.toLowerCase(), proof.completedEventId] : [proof.completedEventId],
         evidence_ids: [proof.evidenceId],
         summary,
         facts,
@@ -159,6 +165,9 @@ function NewCaseForm({
         confidentiality: "NORMAL",
       });
       setReference("");
+      setLinked(false);
+      setCaseId("");
+      setAssessment("");
       setSummary("");
       setFacts("");
       setOutcome("");
@@ -169,6 +178,18 @@ function NewCaseForm({
   return (
     <section className="trust-command-band">
       <form className="trust-case-form" onSubmit={submit}>
+        <label className="coverage-appeal">
+          <input type="checkbox" checked={linked} onChange={event => setLinked(event.target.checked)} />
+          Дело об ответственности
+        </label>
+        {linked && <>
+          <label>ID дела об ответственности
+            <input required pattern={uuidPattern} value={caseId} onChange={e => setCaseId(e.target.value)} />
+          </label>
+          <label>ID события оценки
+            <input required pattern={uuidPattern} value={assessment} onChange={e => setAssessment(e.target.value)} />
+          </label>
+        </>}
         <label>Номер дела<input value={reference} onChange={(event) => setReference(event.target.value.toUpperCase())} pattern="[A-Za-z0-9._-]+" required /></label>
         <label>Участник<select value={subject} onChange={(event) => setSubject(event.target.value)} required>{members.filter((item) => item.cooperative_id === mine.cooperative_id).map((item) => <option value={item.member_id} key={item.member_id}>{item.display_name}</option>)}</select></label>
         <label>Кратко<input value={summary} onChange={(event) => setSummary(event.target.value)} required /></label>
@@ -235,6 +256,14 @@ function CaseActions({
   const [file, setFile] = useState<File | null>(null);
   const [measureType, setMeasureType] = useState("ADDITIONAL_REVIEW");
   const [decisionOutcome, setDecisionOutcome] = useState<"SUBSTANTIATED" | "PARTLY_SUBSTANTIATED" | "UNSUBSTANTIATED">("UNSUBSTANTIATED");
+  const [loss, setLoss] = useState("");
+  const [fault, setFault] = useState("");
+  const [hasRoleLoss, setHasRoleLoss] = useState(false);
+  const [roleId, setRoleId] = useState("");
+  const [roleLoss, setRoleLoss] = useState("");
+  const confirmed = decisionOutcome !== "UNSUBSTANTIATED";
+  const isLiability = item.source_type === "LIABILITY" && confirmed;
+  const proofAllowed = isLiability && fault !== "" && !["GOOD_FAITH_ERROR", "FORCE_MAJEURE"].includes(fault);
   const [appealGrounds, setAppealGrounds] = useState("");
   const original = decisions.find((decision) => decision.stage === "ORIGINAL");
   const sanction = sanctions.find((value) => value.case_id === item.id && value.status !== "REVOKED");
@@ -255,7 +284,67 @@ function CaseActions({
       {ownCase && ["OPEN", "REMANDED"].includes(item.status) ? <form onSubmit={(event) => { event.preventDefault(); run(() => file ? withEvidence("TRUST_RESPONSE", (id) => respondToTrustCase(item, text, [id])) : respondToTrustCase(item, text, [])); }}><label>Ответ<textarea value={text} onChange={(event) => setText(event.target.value)} required /></label><label>Документ{evidenceInput}</label><button className="primary-button"><RotateCcw size={15} /><span>Передать ответ</span></button></form> : null}
       {canAudit && ["RESPONSE_RECEIVED", "REMANDED"].includes(item.status) ? <form onSubmit={(event) => { event.preventDefault(); run(() => markTrustCaseReady(item, text)); }}><label>Отметка проверки<input value={text} onChange={(event) => setText(event.target.value)} required /></label><button className="primary-button"><ClipboardCheck size={15} /><span>Готово к решению</span></button></form> : null}
       {canProtect && item.status !== "CLOSED" ? <form onSubmit={(event) => { event.preventDefault(); const now = new Date(); run(() => imposeProtectiveMeasure(item, { measure_type: measureType, scope: { blocked_actions: measureType === "BLOCK_NEW_GUARANTEES" ? ["GUARANTEE_CREATE"] : [] }, rationale: text, expires_at: new Date(now.getTime() + 7 * 86_400_000).toISOString(), review_at: new Date(now.getTime() + 86_400_000).toISOString() })); }}><label>Защитная мера<select value={measureType} onChange={(event) => setMeasureType(event.target.value)}><option value="ADDITIONAL_REVIEW">Дополнительная проверка</option><option value="LIMIT_SCOPE">Ограничить действия</option><option value="SUSPEND_ROLE">Приостановить роль</option><option value="SUSPEND_KEY">Приостановить ключ</option><option value="BLOCK_NEW_GUARANTEES">Запретить новые поручительства</option></select></label><label>Основание<input value={text} onChange={(event) => setText(event.target.value)} required /></label><button className="secondary-button"><Ban size={15} /><span>Применить</span></button></form> : null}
-      {canArbitrate && item.status === "READY_FOR_DECISION" && !original ? <form onSubmit={(event) => { event.preventDefault(); run(() => withEvidence("TRUST_DECISION", (id) => issueOriginalDecision(item, { outcome: decisionOutcome, standard_of_proof: "Verified evidence and participant response", fault_class: decisionOutcome === "UNSUBSTANTIATED" ? null : "GOOD_FAITH_ERROR", causal_findings: { reviewed: true }, established_loss: "0", reasoning: text, consequence_spec: { automatic_liability_execution: false }, evidence_ids: [id] }))); }}><label>Решение<select value={decisionOutcome} onChange={(event) => setDecisionOutcome(event.target.value as typeof decisionOutcome)}><option value="UNSUBSTANTIATED">Не подтверждено</option><option value="PARTLY_SUBSTANTIATED">Частично подтверждено</option><option value="SUBSTANTIATED">Подтверждено</option></select></label><label>Мотивировка<input value={text} onChange={(event) => setText(event.target.value)} required /></label><label>Доказательство{evidenceInput}</label><button className="primary-button"><Gavel size={15} /><span>Вынести решение</span></button></form> : null}
+      {canArbitrate && item.status === "READY_FOR_DECISION" && !original ? (
+        <form onSubmit={event => {
+          event.preventDefault();
+          run(() => withEvidence("TRUST_DECISION", id => issueOriginalDecision(item, {
+            outcome: decisionOutcome,
+            standard_of_proof: "Verified evidence and participant response",
+            fault_class: isLiability ? fault : confirmed ? "GOOD_FAITH_ERROR" : null,
+            causal_findings: {
+              reviewed: true,
+              ...(isLiability ? {liability_case_id: item.source_reference} : {}),
+              ...(proofAllowed && hasRoleLoss
+                ? {role_assignment_id: roleId.toLowerCase(), role_loss: roleLoss} : {}),
+            },
+            established_loss: isLiability ? loss : "0",
+            reasoning: text,
+            consequence_spec: { automatic_liability_execution: false },
+            evidence_ids: [id],
+          })));
+        }}>
+          <label>Решение
+            <select value={decisionOutcome} onChange={e => setDecisionOutcome(e.target.value as typeof decisionOutcome)}>
+              <option value="UNSUBSTANTIATED">Не подтверждено</option>
+              <option value="PARTLY_SUBSTANTIATED">Частично подтверждено</option>
+              <option value="SUBSTANTIATED">Подтверждено</option>
+            </select>
+          </label>
+          {isLiability && <>
+            <label>Причина ущерба
+              <select required value={fault} onChange={e => setFault(e.target.value)}>
+                <option value="">Выберите</option>
+                <option value="FORCE_MAJEURE">Форс-мажор</option>
+                <option value="GOOD_FAITH_ERROR">Добросовестная ошибка</option>
+                <option value="NEGLIGENCE">Небрежность</option>
+                <option value="GROSS_NEGLIGENCE">Грубая небрежность</option>
+                <option value="INTENT">Умысел</option>
+                <option value="COLLUSION">Сговор</option>
+              </select>
+            </label>
+            <label>Общий ущерб после возвратов
+              <input required inputMode="decimal" pattern={lossPattern} value={loss}
+                onChange={e => setLoss(e.target.value.replace(",", "."))} />
+            </label>
+            {proofAllowed && <label className="coverage-appeal">
+              <input type="checkbox" checked={hasRoleLoss} onChange={e => setHasRoleLoss(e.target.checked)} />
+              Доказана связь с действиями роли
+            </label>}
+            {proofAllowed && hasRoleLoss && <>
+              <label>ID назначения роли
+                <input required pattern={uuidPattern} value={roleId} onChange={e => setRoleId(e.target.value)} />
+              </label>
+              <label>Ущерб от действий роли
+                <input required inputMode="decimal" pattern={lossPattern} value={roleLoss}
+                  onChange={e => setRoleLoss(e.target.value.replace(",", "."))} />
+              </label>
+            </>}
+          </>}
+          <label>Мотивировка<input value={text} onChange={e => setText(e.target.value)} required /></label>
+          <label>Доказательство{evidenceInput}</label>
+          <button className="primary-button"><Gavel size={15} /><span>Вынести решение</span></button>
+        </form>
+      ) : null}
       {canArbitrate && item.status === "READY_FOR_DECISION" ? <button className="secondary-button trust-declaration" onClick={() => run(() => declareTrustConflict(item.id, "ORIGINAL", "CLEAR", "No conflict found after registry review."))}><UserRoundCheck size={15} /><span>Заявить об отсутствии конфликта</span></button> : null}
       {canArbitrate && original && !sanction && original.outcome !== "UNSUBSTANTIATED" ? <form onSubmit={(event) => { event.preventDefault(); const now = new Date(); run(() => proposeTrustSanction(original.id, { measure_type: "WARNING", severity: "LOW", scope: { blocked_actions: [] }, rationale: text, starts_at: now.toISOString(), expires_at: new Date(now.getTime() + 30 * 86_400_000).toISOString(), review_at: new Date(now.getTime() + 14 * 86_400_000).toISOString() })); }}><label>Основание санкции<input value={text} onChange={(event) => setText(event.target.value)} required /></label><button className="secondary-button"><ShieldAlert size={15} /><span>Предложить предупреждение</span></button></form> : null}
       {ownCase && original && item.status === "DECIDED" ? <form onSubmit={(event) => { event.preventDefault(); run(() => withEvidence("TRUST_APPEAL", (id) => submitTrustAppeal(item, original.id, sanction?.id ?? null, appealGrounds, [id]))); }}><label>Основания апелляции<textarea value={appealGrounds} onChange={(event) => setAppealGrounds(event.target.value)} required /></label><label>Новые доказательства{evidenceInput}</label><button className="primary-button"><Scale size={15} /><span>Подать апелляцию</span></button></form> : null}
@@ -330,7 +419,7 @@ export default function TrustView({ principal }: { principal: Principal }) {
       {section === "cases" ? <>
         <PolicyBand principal={principal} policies={policies.data ?? []} run={run} />
         <NewCaseForm principal={principal} members={members.data ?? []} run={run} />
-        <section className="panel trust-case-layout"><div className="trust-case-list">{cases.data?.map((item) => <button type="button" className={selectedCaseId === item.id ? "active" : ""} onClick={() => setSelectedCaseId(item.id)} key={item.id}><span><strong>{item.case_reference}</strong><small>{memberName(item.subject_member_id)} · {item.summary}</small></span><Status value={item.status} /></button>)}</div>{selected ? <div className="trust-case-detail"><div className="trust-title"><div><span>{selected.source_type} · {selected.source_reference}</span><h2>{selected.summary}</h2></div><Status value={selected.status} /></div><dl><dt>Участник</dt><dd>{memberName(selected.subject_member_id)}</dd><dt>Заявитель</dt><dd>{memberName(selected.claimant_member_id)}</dd><dt>Открыто</dt><dd>{formatLocalDateTime(selected.opened_at)}</dd><dt>Факты</dt><dd>{selected.facts}</dd><dt>Требование</dt><dd>{selected.requested_outcome}</dd>{selected.response_text ? <><dt>Ответ</dt><dd>{selected.response_text}</dd></> : null}</dl><div className="trust-timeline"><span>Деклараций: {conflicts.data?.length ?? 0}</span><span>Решений: {decisions.data?.length ?? 0}</span><span>Мер: {measures.data?.length ?? 0}</span></div><CaseActions principal={principal} item={selected} decisions={decisions.data ?? []} measures={measures.data ?? []} sanctions={sanctions.data ?? []} run={run} /></div> : <div className="state">Дел нет</div>}</section>
+        <section className="panel trust-case-layout"><div className="trust-case-list">{cases.data?.map((item) => <button type="button" className={selectedCaseId === item.id ? "active" : ""} onClick={() => setSelectedCaseId(item.id)} key={item.id}><span><strong>{item.case_reference}</strong><small>{memberName(item.subject_member_id)} · {item.summary}</small></span><Status value={item.status} /></button>)}</div>{selected ? <div className="trust-case-detail"><div className="trust-title"><div><span>{selected.source_type} · {selected.source_reference}</span><h2>{selected.summary}</h2></div><Status value={selected.status} /></div><dl><dt>Участник</dt><dd>{memberName(selected.subject_member_id)}</dd><dt>Заявитель</dt><dd>{memberName(selected.claimant_member_id)}</dd><dt>Открыто</dt><dd>{formatLocalDateTime(selected.opened_at)}</dd><dt>Факты</dt><dd>{selected.facts}</dd><dt>Требование</dt><dd>{selected.requested_outcome}</dd>{selected.response_text ? <><dt>Ответ</dt><dd>{selected.response_text}</dd></> : null}</dl><div className="trust-timeline"><span>Деклараций: {conflicts.data?.length ?? 0}</span><span>Решений: {decisions.data?.length ?? 0}</span><span>Мер: {measures.data?.length ?? 0}</span></div><CaseActions key={selected.id} principal={principal} item={selected} decisions={decisions.data ?? []} measures={measures.data ?? []} sanctions={sanctions.data ?? []} run={run} /></div> : <div className="state">Дел нет</div>}</section>
       </> : null}
 
       {section === "appeals" ? <AppealsSection principal={principal} appeals={appeals.data ?? []} cases={cases.data ?? []} selected={selectedAppeal} selectedId={selectedAppealId} setSelected={setSelectedAppealId} memberName={memberName} run={run} /> : null}
