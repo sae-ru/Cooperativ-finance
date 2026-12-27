@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cooperative_clearing.modules.clearing.application.payment_calendar import payment_calendar
 from cooperative_clearing.modules.clearing.domain.early_warning import Payment
+from cooperative_clearing.modules.exchange.application.workout_read import conditional_limits
 from cooperative_clearing.modules.identity.infrastructure.models import Member, Membership
 from cooperative_clearing.modules.inventory.domain.types import ensure_unit_scale
 from cooperative_clearing.modules.inventory.infrastructure.models import UnitOfMeasure
@@ -29,17 +30,20 @@ class LiquidityDraft:
     weight_bps: int
     valid_until: datetime
     budgets: dict[UUID, Decimal]
+    workout_bps: int = 0
 
     def payload(self) -> dict[str, object]:
         if (
             not 1 <= self.horizon_days <= 90
             or not 1 <= self.weight_bps <= 10000
             or self.valid_until.utcoffset() is None
+            or not 0 <= self.workout_bps < 10000
             or not self.budgets
         ):
             raise risk_error("LIQUIDITY_INVALID")
         return {
             "version": VERSION,
+            **({"workout_bps": self.workout_bps} if self.workout_bps else {}),
             "horizon_days": self.horizon_days,
             "weight_bps": self.weight_bps,
             "valid_until": self.valid_until.astimezone(UTC).isoformat(),
@@ -62,6 +66,7 @@ class LiquidityReport:
     held: Decimal
     unconfirmed: Decimal
     members: list[LiquidityLine]
+    workout_bps: int = 0
 
 
 async def active_members(session: AsyncSession, coop: UUID) -> set[UUID]:
@@ -146,6 +151,7 @@ def read_plan(policy: RiskPolicy, unit: UnitOfMeasure) -> LiquidityDraft:
         terms["weight_bps"],
         datetime.fromisoformat(terms["valid_until"]),
         {UUID(m): Decimal(v) for m, v in amounts.items()},
+        terms.get("workout_bps", 0),
     )
 
 
@@ -159,6 +165,7 @@ async def assess(
     proposed: tuple[Payment, ...] = (),
 ) -> LiquidityReport:
     unit = await valuation(session, policy.cooperative_id, policy.denomination)
+    bps = 0
     if simulation is not None:
         horizon, weight, amount = simulation
         budget = debt_limit if amount is None else amount
@@ -171,6 +178,7 @@ async def assess(
         rule = read_plan(policy, unit)
         horizon, weight = rule.horizon_days, rule.weight_bps
         budgets = rule.budgets
+        bps = rule.workout_bps
         until = rule.valid_until
     now = datetime.now(UTC)
     payments, held, unconfirmed = await payment_calendar(session, unit, now, horizon)
@@ -182,6 +190,15 @@ async def assess(
         weight_bps=weight,
         scale=unit.decimal_scale,
         expired=until is not None and now >= until,
+        workout_limits=await conditional_limits(
+            session,
+            unit,
+            now,
+            set(gross),
+            payments,
+            bps,
+            await active_members(session, policy.cooperative_id) if bps else set(),
+        ),
         proposed=tuple(
             replace(p, deadline=max(now.date(), p.deadline))
             for p in proposed
@@ -199,4 +216,5 @@ async def assess(
         held,
         unconfirmed,
         lines,
+        bps,
     )

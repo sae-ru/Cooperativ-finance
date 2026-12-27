@@ -1,6 +1,85 @@
 {
   "components": {
     "schemas": {
+      "Acceptance": {
+        "properties": {
+          "accepted": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Accepted",
+            "type": "string"
+          },
+          "covered": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Covered",
+            "type": "string"
+          },
+          "due": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Due",
+            "type": "string"
+          },
+          "earned": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Earned",
+            "type": "string"
+          },
+          "exposed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Exposed",
+            "type": "string"
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "invoice": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Invoice",
+            "type": "string"
+          },
+          "ordered": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ordered",
+            "type": "string"
+          },
+          "prepaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Prepaid",
+            "type": "string"
+          },
+          "recipient": {
+            "title": "Recipient",
+            "type": "string"
+          },
+          "refunded": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refunded",
+            "type": "string"
+          },
+          "unlocked": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unlocked",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient",
+          "ordered",
+          "accepted",
+          "invoice",
+          "earned",
+          "prepaid",
+          "held",
+          "unlocked",
+          "exposed"
+        ],
+        "title": "Acceptance",
+        "type": "object"
+      },
       "AcceptanceResponse": {
         "properties": {
           "accepted_by_member_id": {
@@ -528,6 +607,50 @@
         "title": "AdminOverviewResponse",
         "type": "object"
       },
+      "Aftermath": {
+        "properties": {
+          "buyer_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Buyer Gap",
+            "type": "string"
+          },
+          "funds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Funds",
+            "type": "string"
+          },
+          "loan_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Loan Due",
+            "type": "string"
+          },
+          "old_arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Old Arrears",
+            "type": "string"
+          },
+          "refund_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refund Due",
+            "type": "string"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          }
+        },
+        "required": [
+          "through",
+          "old_arrears",
+          "refund_due",
+          "loan_due",
+          "buyer_gap",
+          "funds"
+        ],
+        "title": "Aftermath",
+        "type": "object"
+      },
       "AllocationApproveRequest": {
         "properties": {
           "allocation_hash": {
@@ -594,6 +717,52 @@
           "rationale"
         ],
         "title": "AllocationProposeRequest",
+        "type": "object"
+      },
+      "Alternative": {
+        "additionalProperties": false,
+        "properties": {
+          "lead_days": {
+            "maximum": 84.0,
+            "minimum": 0.0,
+            "title": "Lead Days",
+            "type": "integer"
+          },
+          "material": {
+            "pattern": "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$",
+            "title": "Material",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "material",
+          "price",
+          "lead_days",
+          "stages"
+        ],
+        "title": "Alternative",
         "type": "object"
       },
       "AppealDecisionRequest": {
@@ -1260,6 +1429,85 @@
         "title": "AuditorWorkspaceResponse",
         "type": "object"
       },
+      "Batch": {
+        "properties": {
+          "cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cost",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "machine": {
+            "title": "Machine",
+            "type": "string"
+          },
+          "maker": {
+            "title": "Maker",
+            "type": "string"
+          },
+          "margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Margin",
+            "type": "string"
+          },
+          "materials_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Materials Cost",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "order": {
+            "title": "Order",
+            "type": "string"
+          },
+          "outlay": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outlay",
+            "type": "string"
+          },
+          "parts": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Parts",
+            "type": "object"
+          },
+          "quantity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unit Cost",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order",
+          "maker",
+          "day",
+          "quantity",
+          "machine",
+          "minutes",
+          "parts",
+          "materials_cost",
+          "outlay",
+          "cost",
+          "unit_cost",
+          "margin"
+        ],
+        "title": "Batch",
+        "type": "object"
+      },
       "BilateralLimitRequest": {
         "properties": {
           "allowed_critical_resources": {
@@ -1568,6 +1816,39 @@
         "title": "BreakGlassResponse",
         "type": "object"
       },
+      "Breakdown": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "material": {
+            "title": "Material",
+            "type": "string"
+          },
+          "order": {
+            "$ref": "#/components/schemas/Acceptance"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "supplier": {
+            "title": "Supplier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "day",
+          "material",
+          "supplier",
+          "order"
+        ],
+        "title": "Breakdown",
+        "type": "object"
+      },
       "BucketBalanceResponse": {
         "properties": {
           "available": {
@@ -1602,6 +1883,61 @@
           "available"
         ],
         "title": "BucketBalanceResponse",
+        "type": "object"
+      },
+      "BuyingPower": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "closing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing",
+            "type": "string"
+          },
+          "freight_income": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Freight Income",
+            "type": "string"
+          },
+          "income": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Income",
+            "type": "string"
+          },
+          "legacy_net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Legacy Net",
+            "type": "string"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "shortfall": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shortfall",
+            "type": "string"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "buyer",
+          "opening",
+          "spent",
+          "income",
+          "freight_income",
+          "legacy_net",
+          "closing",
+          "shortfall"
+        ],
+        "title": "BuyingPower",
         "type": "object"
       },
       "CampaignCloseRequest": {
@@ -2002,6 +2338,49 @@
         "title": "CaseReadyRequest",
         "type": "object"
       },
+      "Chain": {
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "maxProperties": 24,
+            "patternProperties": {
+              "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$": {
+                "items": {
+                  "$ref": "#/components/schemas/Stage"
+                },
+                "maxItems": 3,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "title": "Sources",
+            "type": "object"
+          },
+          "wages": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxProperties": 24,
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Wages",
+            "type": "object"
+          }
+        },
+        "title": "Chain",
+        "type": "object"
+      },
       "ChallengeIssueRequest": {
         "properties": {
           "expected_version": {
@@ -2071,6 +2450,57 @@
           "new_password"
         ],
         "title": "ChangePasswordRequest",
+        "type": "object"
+      },
+      "Claim": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "due": {
+            "format": "date",
+            "title": "Due",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "refund",
+              "loan"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outstanding": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outstanding",
+            "type": "string"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "payer": {
+            "title": "Payer",
+            "type": "string"
+          },
+          "recipient": {
+            "title": "Recipient",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "payer",
+          "recipient",
+          "due",
+          "amount",
+          "paid",
+          "outstanding"
+        ],
+        "title": "Claim",
         "type": "object"
       },
       "ClearingPolicyResponse": {
@@ -4971,6 +5401,138 @@
         "title": "ConflictRequest",
         "type": "object"
       },
+      "Continuity": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "maxItems": 4,
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "fund": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxProperties": 24,
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Fund",
+            "type": "object"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Limit"
+          },
+          "outage_days": {
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Outage Days",
+            "type": "integer"
+          },
+          "repeats": {
+            "items": {
+              "$ref": "#/components/schemas/RepeatFailure"
+            },
+            "maxItems": 2,
+            "title": "Repeats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fund",
+          "limit",
+          "outage_days",
+          "alternatives"
+        ],
+        "title": "Continuity",
+        "type": "object"
+      },
+      "ContinuityReport": {
+        "properties": {
+          "contributions": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Contributions",
+            "type": "object"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "locked": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Locked",
+            "type": "object"
+          },
+          "readiness": {
+            "default": "ready",
+            "title": "Readiness",
+            "type": "string"
+          },
+          "remaining": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Remaining",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "spent": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "locked"
+        ],
+        "title": "ContinuityReport",
+        "type": "object"
+      },
       "ContributionForm": {
         "enum": [
           "MONEY",
@@ -5182,6 +5744,43 @@
         "title": "ContributionVerifyRequest",
         "type": "object"
       },
+      "Control": {
+        "properties": {
+          "arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Arrears",
+            "type": "string"
+          },
+          "deferred": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Deferred",
+            "type": "string"
+          },
+          "over_horizon": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Over Horizon",
+            "type": "string"
+          },
+          "recovered": {
+            "title": "Recovered",
+            "type": "integer"
+          },
+          "reserve_paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Reserve Paid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "arrears",
+          "over_horizon",
+          "recovered",
+          "deferred",
+          "reserve_paid"
+        ],
+        "title": "Control",
+        "type": "object"
+      },
       "CooperativeCollection": {
         "properties": {
           "data": {
@@ -5309,6 +5908,48 @@
         ],
         "title": "CostStatus",
         "type": "string"
+      },
+      "Crisis": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_bps": {
+            "exclusiveMaximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Accepted Bps",
+            "type": "integer"
+          },
+          "material": {
+            "pattern": "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$",
+            "title": "Material",
+            "type": "string"
+          },
+          "month": {
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Month",
+            "type": "integer"
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier"
+          }
+        },
+        "required": [
+          "material",
+          "accepted_bps",
+          "month"
+        ],
+        "title": "Crisis",
+        "type": "object"
       },
       "CrisisCapability": {
         "enum": [
@@ -6279,6 +6920,23 @@
         "title": "CycleCollection",
         "type": "object"
       },
+      "CycleEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CycleReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "CycleEnvelope",
+        "type": "object"
+      },
       "CycleEvidenceEnvelope": {
         "properties": {
           "data": {
@@ -6381,6 +7039,543 @@
           "proof"
         ],
         "title": "CycleEvidenceResponse",
+        "type": "object"
+      },
+      "CyclePeriod": {
+        "properties": {
+          "advance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Advance",
+            "type": "string"
+          },
+          "arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Arrears",
+            "type": "string"
+          },
+          "cumulative_external": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cumulative External",
+            "type": "string"
+          },
+          "cumulative_wear": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cumulative Wear",
+            "type": "string"
+          },
+          "draw": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Draw",
+            "type": "string"
+          },
+          "fee": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fee",
+            "type": "string"
+          },
+          "freight": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Freight",
+            "type": "string"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Funding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "funds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Funds",
+            "type": "string"
+          },
+          "goods": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Goods",
+            "type": "string"
+          },
+          "initial_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Initial Cost",
+            "type": "string"
+          },
+          "local": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Margin",
+            "type": "string"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/Renewal"
+            },
+            "title": "Materials",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "outlay": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outlay",
+            "type": "string"
+          },
+          "own": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Own",
+            "type": "string"
+          },
+          "production": {
+            "format": "date",
+            "title": "Production",
+            "type": "string"
+          },
+          "repaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Repaid",
+            "type": "string"
+          },
+          "restock_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Restock Cost",
+            "type": "string"
+          },
+          "sale": {
+            "format": "date",
+            "title": "Sale",
+            "type": "string"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "wear": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wear",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "production",
+          "sale",
+          "through",
+          "materials",
+          "goods",
+          "freight",
+          "outlay",
+          "initial_cost",
+          "restock_cost",
+          "wear",
+          "advance",
+          "own",
+          "draw",
+          "repaid",
+          "fee",
+          "margin",
+          "arrears",
+          "funds",
+          "cumulative_external",
+          "cumulative_wear"
+        ],
+        "title": "CyclePeriod",
+        "type": "object"
+      },
+      "CycleReport": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "baseline": {
+            "items": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Baseline",
+            "type": "array"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Programme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blocked": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Blocked",
+            "type": "object"
+          },
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed_limits": {
+            "title": "Failed Limits",
+            "type": "integer"
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "interruption": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interruption"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outlook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Forecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outlook_held": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outlook Held"
+          },
+          "outlook_unconfirmed": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outlook Unconfirmed"
+          },
+          "product_unit": {
+            "title": "Product Unit",
+            "type": "string"
+          },
+          "restart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestartReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "unconfirmed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unconfirmed",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "through",
+          "valid_until",
+          "unit",
+          "product_unit",
+          "baseline",
+          "best",
+          "checked",
+          "blocked",
+          "failed_limits",
+          "example",
+          "held",
+          "unconfirmed"
+        ],
+        "title": "CycleReport",
+        "type": "object"
+      },
+      "CycleRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "bids": {
+            "items": {
+              "$ref": "#/components/schemas/RepeatOrder"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Bids",
+            "type": "array"
+          },
+          "cash": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Cash",
+            "type": "object"
+          },
+          "lender_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lender Id"
+          },
+          "outlook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outlook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recovery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "route": {
+            "format": "uuid",
+            "title": "Route",
+            "type": "string"
+          },
+          "shock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/CycleTerms"
+          }
+        },
+        "required": [
+          "start",
+          "route",
+          "bids",
+          "terms",
+          "cash"
+        ],
+        "title": "CycleRequest",
+        "type": "object"
+      },
+      "CycleTerms": {
+        "additionalProperties": false,
+        "properties": {
+          "advance_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Advance Bps",
+            "type": "integer"
+          },
+          "chain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Chain"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fee_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Fee Bps",
+            "type": "integer"
+          },
+          "job": {
+            "$ref": "#/components/schemas/Job"
+          },
+          "line_limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Line Limit"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/Material"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Materials",
+            "type": "array"
+          },
+          "own_limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Own Limit"
+          },
+          "repeat_capacity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Repeat Capacity"
+          },
+          "require_buffer": {
+            "default": false,
+            "title": "Require Buffer",
+            "type": "boolean"
+          },
+          "restock": {
+            "maxProperties": 24,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$": {
+                "$ref": "#/components/schemas/Restock"
+              }
+            },
+            "title": "Restock",
+            "type": "object"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/Shift"
+          },
+          "stages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stages"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wear_per_minute": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Wear Per Minute"
+          }
+        },
+        "required": [
+          "materials",
+          "shift",
+          "job",
+          "restock",
+          "wear_per_minute",
+          "repeat_capacity",
+          "advance_bps",
+          "own_limit",
+          "line_limit",
+          "fee_bps"
+        ],
+        "title": "CycleTerms",
         "type": "object"
       },
       "DealConfirmRequest": {
@@ -6898,6 +8093,259 @@
         "title": "DeliveryResponse",
         "type": "object"
       },
+      "DemandEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DemandReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "DemandEnvelope",
+        "type": "object"
+      },
+      "DemandOutcome": {
+        "properties": {
+          "arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Arrears",
+            "type": "string"
+          },
+          "chosen": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Chosen",
+            "type": "array"
+          },
+          "delayed_payments": {
+            "title": "Delayed Payments",
+            "type": "integer"
+          },
+          "impact": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PaymentImpact"
+            },
+            "title": "Impact",
+            "type": "object"
+          },
+          "lost": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Lost",
+            "type": "object"
+          },
+          "new_debtors": {
+            "title": "New Debtors",
+            "type": "integer"
+          },
+          "production": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Projection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "redirected": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Redirected",
+            "type": "string"
+          },
+          "repaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Repaid",
+            "type": "string"
+          },
+          "shifted": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shifted",
+            "type": "string"
+          },
+          "used": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Used",
+            "type": "object"
+          }
+        },
+        "required": [
+          "chosen",
+          "arrears",
+          "repaid",
+          "redirected",
+          "lost",
+          "shifted",
+          "new_debtors",
+          "delayed_payments",
+          "used",
+          "impact"
+        ],
+        "title": "DemandOutcome",
+        "type": "object"
+      },
+      "DemandReport": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/DemandOutcome"
+          },
+          "best": {
+            "$ref": "#/components/schemas/DemandOutcome"
+          },
+          "blocked": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Blocked",
+            "type": "object"
+          },
+          "capacity_only": {
+            "$ref": "#/components/schemas/DemandOutcome"
+          },
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "failed_limits": {
+            "title": "Failed Limits",
+            "type": "integer"
+          },
+          "first_window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "over_capacity": {
+            "title": "Over Capacity",
+            "type": "integer"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "unconfirmed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unconfirmed",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "unsafe": {
+            "title": "Unsafe",
+            "type": "integer"
+          },
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "as_of",
+          "through",
+          "valid_until",
+          "baseline",
+          "capacity_only",
+          "best",
+          "checked",
+          "over_capacity",
+          "unsafe",
+          "failed_limits",
+          "held",
+          "unconfirmed",
+          "first_window",
+          "blocked"
+        ],
+        "title": "DemandReport",
+        "type": "object"
+      },
+      "DemandRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "cash": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Cash",
+            "type": "object"
+          },
+          "max_loss_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Max Loss Bps",
+            "type": "integer"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/FutureOrder"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Orders",
+            "type": "array"
+          },
+          "production": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductionPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orders",
+          "cash",
+          "max_loss_bps"
+        ],
+        "title": "DemandRequest",
+        "type": "object"
+      },
       "Dependency": {
         "properties": {
           "delayed": {
@@ -7355,6 +8803,16 @@
           "shock": {
             "title": "Shock",
             "type": "boolean"
+          },
+          "workout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkoutImpact"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7385,6 +8843,16 @@
       },
       "DistressReport": {
         "properties": {
+          "control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Control"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "final_arrears": {
             "$ref": "#/components/schemas/Arrears"
           },
@@ -8124,6 +9592,49 @@
         "title": "ExposureReserveRequest",
         "type": "object"
       },
+      "Failure": {
+        "properties": {
+          "buyers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Buyers",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource"
+          },
+          "shortage": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shortage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "buyers",
+          "reason",
+          "period"
+        ],
+        "title": "Failure",
+        "type": "object"
+      },
       "FaultClass": {
         "enum": [
           "FORCE_MAJEURE",
@@ -8257,6 +9768,178 @@
           "result_hash"
         ],
         "title": "FinalizeRequest",
+        "type": "object"
+      },
+      "Forecast": {
+        "properties": {
+          "budgets": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Budgets",
+            "type": "object"
+          },
+          "closing": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Closing",
+            "type": "object"
+          },
+          "contributions": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Contributions",
+            "type": "object"
+          },
+          "delayed": {
+            "title": "Delayed",
+            "type": "integer"
+          },
+          "deposited": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Deposited",
+            "type": "string"
+          },
+          "deposits": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Deposits",
+            "type": "object"
+          },
+          "exposed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Exposed",
+            "type": "string"
+          },
+          "external": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "External",
+            "type": "string"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "longest_pause": {
+            "title": "Longest Pause",
+            "type": "integer"
+          },
+          "lost_sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Lost Sales",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/Month"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "readiness": {
+            "title": "Readiness",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "refills": {
+            "title": "Refills",
+            "type": "integer"
+          },
+          "refund_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refund Due",
+            "type": "string"
+          },
+          "refunded": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refunded",
+            "type": "string"
+          },
+          "returned": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Returned",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
+          "sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sales",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "sources": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SourceMix"
+            },
+            "title": "Sources",
+            "type": "object"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "wear": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wear",
+            "type": "string"
+          }
+        },
+        "required": [
+          "through",
+          "periods",
+          "running",
+          "longest_pause",
+          "ready",
+          "readiness",
+          "sales",
+          "lost_sales",
+          "external",
+          "wear",
+          "deposits",
+          "contributions",
+          "deposited",
+          "spent",
+          "returned",
+          "refills",
+          "sources",
+          "failures",
+          "skipped",
+          "exposed",
+          "refunded",
+          "refund_due",
+          "delayed",
+          "closing",
+          "budgets"
+        ],
+        "title": "Forecast",
         "type": "object"
       },
       "FreezeRightRequest": {
@@ -9016,6 +10699,111 @@
         "title": "FundResponse",
         "type": "object"
       },
+      "Funding": {
+        "properties": {
+          "draw_start": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Draw Start",
+            "type": "string"
+          },
+          "draw_work": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Draw Work",
+            "type": "string"
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "own_start": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Own Start",
+            "type": "string"
+          },
+          "own_work": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Own Work",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Start",
+            "type": "string"
+          },
+          "work": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Work",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "work",
+          "held",
+          "own_start",
+          "own_work",
+          "draw_start",
+          "draw_work"
+        ],
+        "title": "Funding",
+        "type": "object"
+      },
+      "FutureOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "alternative": {
+            "format": "uuid",
+            "title": "Alternative",
+            "type": "string"
+          },
+          "buyer_id": {
+            "format": "uuid",
+            "title": "Buyer Id",
+            "type": "string"
+          },
+          "original": {
+            "format": "uuid",
+            "title": "Original",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "spare": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Spare"
+          }
+        },
+        "required": [
+          "buyer_id",
+          "original",
+          "alternative",
+          "quantity",
+          "spare"
+        ],
+        "title": "FutureOrder",
+        "type": "object"
+      },
       "Grant": {
         "properties": {
           "amount": {
@@ -9327,6 +11115,26 @@
         "title": "IncidentResolutionRequest",
         "type": "object"
       },
+      "Installment": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "due": {
+            "format": "date",
+            "title": "Due",
+            "type": "string"
+          }
+        },
+        "required": [
+          "due",
+          "amount"
+        ],
+        "title": "Installment",
+        "type": "object"
+      },
       "IntegrityEnvelope": {
         "properties": {
           "data": {
@@ -9415,6 +11223,156 @@
           "failures"
         ],
         "title": "IntegrityResponse",
+        "type": "object"
+      },
+      "Interruption": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "closing": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Closing",
+            "type": "object"
+          },
+          "delayed": {
+            "title": "Delayed",
+            "type": "integer"
+          },
+          "external": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "External",
+            "type": "string"
+          },
+          "failed_at": {
+            "format": "date",
+            "title": "Failed At",
+            "type": "string"
+          },
+          "loan_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Loan Due",
+            "type": "string"
+          },
+          "lost_sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Lost Sales",
+            "type": "string"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/Aftermath"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "prepaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Prepaid",
+            "type": "string"
+          },
+          "refund_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refund Due",
+            "type": "string"
+          },
+          "refunded": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refunded",
+            "type": "string"
+          },
+          "released": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Released",
+            "type": "string"
+          },
+          "replacement_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Replacement Cost",
+            "type": "string"
+          },
+          "sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sales",
+            "type": "string"
+          },
+          "shortage": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Shortage",
+            "type": "object"
+          },
+          "stock": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Stock",
+            "type": "object"
+          },
+          "supplier": {
+            "title": "Supplier",
+            "type": "string"
+          },
+          "wear": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wear",
+            "type": "string"
+          },
+          "wear_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wear Gap",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "material",
+          "failed_at",
+          "supplier",
+          "prepaid",
+          "released",
+          "refunded",
+          "refund_due",
+          "loan_due",
+          "claims",
+          "periods",
+          "stock",
+          "shortage",
+          "replacement_cost",
+          "sales",
+          "lost_sales",
+          "external",
+          "wear",
+          "wear_gap",
+          "delayed",
+          "closing"
+        ],
+        "title": "Interruption",
         "type": "object"
       },
       "InventoryCustodianResponse": {
@@ -9594,6 +11552,98 @@
           "expected_balance_version"
         ],
         "title": "IssueRightRequest",
+        "type": "object"
+      },
+      "Job": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "maximum": 28.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "extra": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Extra"
+          },
+          "fixed": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Fixed"
+          },
+          "machine": {
+            "pattern": "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$",
+            "title": "Machine",
+            "type": "string"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "parts": {
+            "maxProperties": 24,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "title": "Parts",
+            "type": "object"
+          },
+          "setup": {
+            "default": 0,
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Setup",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "machine",
+          "day",
+          "minutes",
+          "parts"
+        ],
+        "title": "Job",
         "type": "object"
       },
       "KeyRotationDecisionRequest": {
@@ -10164,6 +12214,11 @@
           "weight_bps": {
             "title": "Weight Bps",
             "type": "integer"
+          },
+          "workout_bps": {
+            "default": 0,
+            "title": "Workout Bps",
+            "type": "integer"
           }
         },
         "required": [
@@ -10220,6 +12275,13 @@
             "minimum": 1.0,
             "title": "Weight Bps",
             "type": "integer"
+          },
+          "workout_bps": {
+            "default": 0,
+            "exclusiveMaximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Workout Bps",
+            "type": "integer"
           }
         },
         "required": [
@@ -10229,6 +12291,51 @@
           "budgets"
         ],
         "title": "LiquidityRequest",
+        "type": "object"
+      },
+      "LocalPeriod": {
+        "properties": {
+          "buyers": {
+            "items": {
+              "$ref": "#/components/schemas/BuyingPower"
+            },
+            "title": "Buyers",
+            "type": "array"
+          },
+          "external": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "External",
+            "type": "string"
+          },
+          "retained": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Retained",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "wages": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Wages",
+            "type": "object"
+          }
+        },
+        "required": [
+          "steps",
+          "wages",
+          "retained",
+          "external",
+          "buyers"
+        ],
+        "title": "LocalPeriod",
         "type": "object"
       },
       "LoginRequest": {
@@ -11549,6 +13656,135 @@
           "rationale"
         ],
         "title": "MandateReviewRequest",
+        "type": "object"
+      },
+      "Material": {
+        "additionalProperties": false,
+        "properties": {
+          "booked": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Booked"
+          },
+          "code": {
+            "pattern": "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "lot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot Id"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "stock": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Stock"
+          },
+          "unit": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "unit",
+          "stock",
+          "price"
+        ],
+        "title": "Material",
+        "type": "object"
+      },
+      "MaterialLot": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "free": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Free",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "scale": {
+            "title": "Scale",
+            "type": "integer"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "sku",
+          "unit",
+          "scale",
+          "free",
+          "expires_at"
+        ],
+        "title": "MaterialLot",
         "type": "object"
       },
       "MemberCollection": {
@@ -13037,6 +15273,171 @@
           "expected_version"
         ],
         "title": "MembershipTransitionRequest",
+        "type": "object"
+      },
+      "Month": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cost",
+            "type": "string"
+          },
+          "deposit": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Deposit",
+            "type": "string"
+          },
+          "external": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "External",
+            "type": "string"
+          },
+          "failed_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Link"
+          },
+          "funds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Funds",
+            "type": "string"
+          },
+          "grant": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Grant",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "old_arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Old Arrears",
+            "type": "string"
+          },
+          "paths": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Paths",
+            "type": "object"
+          },
+          "premium": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Premium",
+            "type": "string"
+          },
+          "purchased": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Purchased",
+            "type": "object"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "refund_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refund Due",
+            "type": "string"
+          },
+          "rejected": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rejected",
+            "type": "object"
+          },
+          "reserve": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Reserve",
+            "type": "string"
+          },
+          "sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sales",
+            "type": "string"
+          },
+          "shortage": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Shortage",
+            "type": "object"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "stock": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Stock",
+            "type": "object"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "wear": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wear",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "start",
+          "through",
+          "action",
+          "reason",
+          "sales",
+          "paths",
+          "purchased",
+          "cost",
+          "premium",
+          "stock",
+          "shortage",
+          "deposit",
+          "grant",
+          "reserve",
+          "funds",
+          "external",
+          "wear",
+          "old_arrears",
+          "refund_due",
+          "rejected"
+        ],
+        "title": "Month",
         "type": "object"
       },
       "NeedCategory": {
@@ -14794,6 +17195,122 @@
         "title": "OutboxStatusResponse",
         "type": "object"
       },
+      "Outlook": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "maxItems": 4,
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "crises": {
+            "items": {
+              "$ref": "#/components/schemas/Crisis"
+            },
+            "maxItems": 24,
+            "title": "Crises",
+            "type": "array"
+          },
+          "diversify": {
+            "title": "Diversify",
+            "type": "boolean"
+          },
+          "fund": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxProperties": 24,
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Fund",
+            "type": "object"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Limit"
+          },
+          "monthly": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Monthly"
+          },
+          "months": {
+            "maximum": 24.0,
+            "minimum": 12.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "outage_days": {
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Outage Days",
+            "type": "integer"
+          },
+          "premium_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Premium Bps",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "fund",
+          "limit",
+          "outage_days",
+          "alternatives",
+          "months",
+          "target",
+          "monthly",
+          "diversify",
+          "premium_bps"
+        ],
+        "title": "Outlook",
+        "type": "object"
+      },
       "OverdueScanRequest": {
         "properties": {
           "as_of": {
@@ -15338,6 +17855,25 @@
         "title": "ParticipantEnvelope",
         "type": "object"
       },
+      "PaymentImpact": {
+        "properties": {
+          "extra_debt": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Extra Debt",
+            "type": "string"
+          },
+          "late": {
+            "title": "Late",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "extra_debt",
+          "late"
+        ],
+        "title": "PaymentImpact",
+        "type": "object"
+      },
       "PaymentReview": {
         "properties": {
           "as_of": {
@@ -15655,6 +18191,66 @@
           "imported_quotes"
         ],
         "title": "PeerStatusView",
+        "type": "object"
+      },
+      "Period": {
+        "properties": {
+          "arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Arrears",
+            "type": "string"
+          },
+          "delayed_payments": {
+            "title": "Delayed Payments",
+            "type": "integer"
+          },
+          "funds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Funds",
+            "type": "string"
+          },
+          "lost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Lost",
+            "type": "string"
+          },
+          "new_debtors": {
+            "title": "New Debtors",
+            "type": "integer"
+          },
+          "realized_margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Margin",
+            "type": "string"
+          },
+          "repaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Repaid",
+            "type": "string"
+          },
+          "shifted": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shifted",
+            "type": "string"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          }
+        },
+        "required": [
+          "through",
+          "arrears",
+          "repaid",
+          "shifted",
+          "new_debtors",
+          "delayed_payments",
+          "lost",
+          "funds",
+          "realized_margin"
+        ],
+        "title": "Period",
         "type": "object"
       },
       "PledgeCreateRequest": {
@@ -16378,6 +18974,214 @@
           "created_event_id"
         ],
         "title": "ProductResponse",
+        "type": "object"
+      },
+      "ProductionPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "jobs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecipePair"
+            },
+            "maxProperties": 6,
+            "minProperties": 1,
+            "title": "Jobs",
+            "type": "object"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/Shift"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Machines",
+            "type": "array"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/Material"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Materials",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "materials",
+          "machines",
+          "jobs"
+        ],
+        "title": "ProductionPlan",
+        "type": "object"
+      },
+      "Programme": {
+        "properties": {
+          "avoided": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Avoided",
+            "type": "string"
+          },
+          "buyers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Buyers",
+            "type": "array"
+          },
+          "closing": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Closing",
+            "type": "object"
+          },
+          "financing_fees": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Financing Fees",
+            "type": "string"
+          },
+          "margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Margin",
+            "type": "string"
+          },
+          "next_buyer_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Next Buyer Gap",
+            "type": "string"
+          },
+          "next_start_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Next Start Gap",
+            "type": "string"
+          },
+          "peak_draw": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Peak Draw",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/CyclePeriod"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sales",
+            "type": "string"
+          },
+          "volume": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Volume",
+            "type": "string"
+          }
+        },
+        "required": [
+          "buyers",
+          "volume",
+          "sales",
+          "margin",
+          "peak_draw",
+          "financing_fees",
+          "next_buyer_gap",
+          "next_start_gap",
+          "avoided",
+          "periods",
+          "closing"
+        ],
+        "title": "Programme",
+        "type": "object"
+      },
+      "Progress": {
+        "properties": {
+          "due_now": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Due Now",
+            "type": "string"
+          },
+          "future": {
+            "items": {
+              "$ref": "#/components/schemas/Installment"
+            },
+            "title": "Future",
+            "type": "array"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "paid",
+          "due_now",
+          "future"
+        ],
+        "title": "Progress",
+        "type": "object"
+      },
+      "Projection": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/Batch"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Margin",
+            "type": "string"
+          },
+          "outlay": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outlay",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/Period"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/ResourceLoad"
+            },
+            "title": "Resources",
+            "type": "array"
+          },
+          "total_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Cost",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batches",
+          "resources",
+          "total_cost",
+          "outlay",
+          "margin"
+        ],
+        "title": "Projection",
         "type": "object"
       },
       "ProofResponse": {
@@ -17396,6 +20200,23 @@
         "title": "ReceiptActResponse",
         "type": "object"
       },
+      "RecipePair": {
+        "additionalProperties": false,
+        "properties": {
+          "alternative": {
+            "$ref": "#/components/schemas/Job"
+          },
+          "original": {
+            "$ref": "#/components/schemas/Job"
+          }
+        },
+        "required": [
+          "original",
+          "alternative"
+        ],
+        "title": "RecipePair",
+        "type": "object"
+      },
       "ReciprocityResponse": {
         "properties": {
           "data": {
@@ -17415,6 +20236,63 @@
           "request_id"
         ],
         "title": "ReciprocityResponse",
+        "type": "object"
+      },
+      "Recovery": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_bps": {
+            "exclusiveMaximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Accepted Bps",
+            "type": "integer"
+          },
+          "continuity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Continuity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "immediate_cover": {
+            "default": false,
+            "title": "Immediate Cover",
+            "type": "boolean"
+          },
+          "repair_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Repair Cost"
+          },
+          "repair_days": {
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Repair Days",
+            "type": "integer"
+          },
+          "resume": {
+            "title": "Resume",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted_bps",
+          "resume",
+          "repair_days",
+          "repair_cost"
+        ],
+        "title": "Recovery",
         "type": "object"
       },
       "RedemptionResponse": {
@@ -17891,6 +20769,177 @@
           "schema_revision"
         ],
         "title": "ReleaseSummary",
+        "type": "object"
+      },
+      "Renewal": {
+        "properties": {
+          "arrival": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrival"
+          },
+          "closing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cost",
+            "type": "string"
+          },
+          "initial_purchase": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Initial Purchase",
+            "type": "string"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "ordered": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordered"
+          },
+          "purchased": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Purchased",
+            "type": "string"
+          },
+          "returned": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Returned",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "used": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "unit",
+          "opening",
+          "initial_purchase",
+          "used",
+          "returned",
+          "purchased",
+          "ordered",
+          "arrival",
+          "closing",
+          "cost"
+        ],
+        "title": "Renewal",
+        "type": "object"
+      },
+      "RepeatFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_bps": {
+            "exclusiveMaximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Accepted Bps",
+            "type": "integer"
+          },
+          "material": {
+            "pattern": "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$",
+            "title": "Material",
+            "type": "string"
+          },
+          "period": {
+            "maximum": 3.0,
+            "minimum": 2.0,
+            "title": "Period",
+            "type": "integer"
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier"
+          }
+        },
+        "required": [
+          "material",
+          "accepted_bps",
+          "period"
+        ],
+        "title": "RepeatFailure",
+        "type": "object"
+      },
+      "RepeatOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Budget"
+          },
+          "buyer_id": {
+            "format": "uuid",
+            "title": "Buyer Id",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          }
+        },
+        "required": [
+          "buyer_id",
+          "quantity",
+          "budget"
+        ],
+        "title": "RepeatOrder",
         "type": "object"
       },
       "ReputationContext": {
@@ -19569,6 +22618,49 @@
         "title": "ResidueRule",
         "type": "string"
       },
+      "ResourceLoad": {
+        "properties": {
+          "available": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Available",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "used": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "unit",
+          "day",
+          "available",
+          "used"
+        ],
+        "title": "ResourceLoad",
+        "type": "object"
+      },
       "ResponsibilityAcceptRequest": {
         "properties": {
           "expected_version": {
@@ -20087,6 +23179,390 @@
         ],
         "title": "ResponsibleRole",
         "type": "string"
+      },
+      "RestartPeriod": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "buyer_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Buyer Gap",
+            "type": "string"
+          },
+          "draw": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Draw",
+            "type": "string"
+          },
+          "external": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "External",
+            "type": "string"
+          },
+          "funds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Funds",
+            "type": "string"
+          },
+          "loan_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Loan Due",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "old_arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Old Arrears",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "refund_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refund Due",
+            "type": "string"
+          },
+          "repair_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Repair Gap",
+            "type": "string"
+          },
+          "repair_spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Repair Spent",
+            "type": "string"
+          },
+          "reserved": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Reserved",
+            "type": "string"
+          },
+          "sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sales",
+            "type": "string"
+          },
+          "shortage": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Shortage",
+            "type": "object"
+          },
+          "start_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Start Gap",
+            "type": "string"
+          },
+          "stock": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Stock",
+            "type": "object"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "wear": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wear",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "through",
+          "action",
+          "reason",
+          "sales",
+          "stock",
+          "shortage",
+          "old_arrears",
+          "refund_due",
+          "loan_due",
+          "buyer_gap",
+          "repair_gap",
+          "start_gap",
+          "funds",
+          "external",
+          "wear",
+          "repair_spent",
+          "draw"
+        ],
+        "title": "RestartPeriod",
+        "type": "object"
+      },
+      "RestartReport": {
+        "properties": {
+          "closing": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Closing",
+            "type": "object"
+          },
+          "continuity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContinuityReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contributions": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Contributions",
+            "type": "object"
+          },
+          "covered": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Covered",
+            "type": "string"
+          },
+          "covered_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered At"
+          },
+          "delayed": {
+            "title": "Delayed",
+            "type": "integer"
+          },
+          "exposed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Exposed",
+            "type": "string"
+          },
+          "external": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "External",
+            "type": "string"
+          },
+          "failed_at": {
+            "format": "date",
+            "title": "Failed At",
+            "type": "string"
+          },
+          "loan_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Loan Due",
+            "type": "string"
+          },
+          "loan_paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Loan Paid",
+            "type": "string"
+          },
+          "lost_sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Lost Sales",
+            "type": "string"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/Acceptance"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/RestartPeriod"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "ready_at": {
+            "format": "date",
+            "title": "Ready At",
+            "type": "string"
+          },
+          "refund_due": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refund Due",
+            "type": "string"
+          },
+          "refunded": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refunded",
+            "type": "string"
+          },
+          "repair_spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Repair Spent",
+            "type": "string"
+          },
+          "replacement_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Replacement Cost",
+            "type": "string"
+          },
+          "restarted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restarted"
+          },
+          "sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sales",
+            "type": "string"
+          },
+          "stopped_arrears": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Stopped Arrears",
+            "type": "string"
+          },
+          "stopped_sales": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Stopped Sales",
+            "type": "string"
+          },
+          "supplier": {
+            "title": "Supplier",
+            "type": "string"
+          },
+          "wear": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wear",
+            "type": "string"
+          },
+          "wear_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wear Gap",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supplier",
+          "material",
+          "failed_at",
+          "ready_at",
+          "orders",
+          "contributions",
+          "covered_at",
+          "exposed",
+          "covered",
+          "refunded",
+          "refund_due",
+          "loan_due",
+          "loan_paid",
+          "wear_gap",
+          "replacement_cost",
+          "repair_spent",
+          "restarted",
+          "stopped_sales",
+          "stopped_arrears",
+          "sales",
+          "lost_sales",
+          "external",
+          "wear",
+          "delayed",
+          "periods",
+          "closing"
+        ],
+        "title": "RestartReport",
+        "type": "object"
+      },
+      "Restock": {
+        "additionalProperties": false,
+        "properties": {
+          "lead_days": {
+            "maximum": 84.0,
+            "minimum": 0.0,
+            "title": "Lead Days",
+            "type": "integer"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Limit"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "return_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Return Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "return_bps",
+          "price",
+          "limit",
+          "lead_days"
+        ],
+        "title": "Restock",
+        "type": "object"
       },
       "ReviewRequest": {
         "properties": {
@@ -22182,6 +25658,84 @@
         "title": "ShareContour",
         "type": "string"
       },
+      "Shift": {
+        "additionalProperties": false,
+        "properties": {
+          "booked": {
+            "default": 0,
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Booked",
+            "type": "integer"
+          },
+          "code": {
+            "pattern": "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "day": {
+            "maximum": 28.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "minutes": {
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "code",
+          "day",
+          "minutes",
+          "rate"
+        ],
+        "title": "Shift",
+        "type": "object"
+      },
+      "Shock": {
+        "additionalProperties": false,
+        "properties": {
+          "material": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_\\u0410-\\u044f\\u0401\\u0451-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "period": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Period",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "title": "Shock",
+        "type": "object"
+      },
       "SignalResponse": {
         "properties": {
           "automation_action": {
@@ -22728,6 +26282,148 @@
         "title": "SolidarityContributionResponse",
         "type": "object"
       },
+      "SourceMix": {
+        "properties": {
+          "links": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Links",
+            "type": "object"
+          },
+          "ordered": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Ordered",
+            "type": "object"
+          },
+          "peak_bps": {
+            "default": 0,
+            "title": "Peak Bps",
+            "type": "integer"
+          }
+        },
+        "title": "SourceMix",
+        "type": "object"
+      },
+      "Stage": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "days": {
+            "maximum": 84.0,
+            "minimum": 0.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "external": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "External"
+          },
+          "member_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Member Id",
+            "type": "string"
+          },
+          "upstream_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Price"
+          }
+        },
+        "required": [
+          "member_id",
+          "capacity",
+          "days",
+          "external"
+        ],
+        "title": "Stage",
+        "type": "object"
+      },
+      "Stages": {
+        "additionalProperties": false,
+        "properties": {
+          "cover_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Cover Bps",
+            "type": "integer"
+          },
+          "pledges": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,14}|(?=[\\d.]{1,27}0*$)\\d{0,14}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxProperties": 24,
+            "title": "Pledges",
+            "type": "object"
+          },
+          "start_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Start Bps",
+            "type": "integer"
+          },
+          "work_bps": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Work Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_bps",
+          "work_bps",
+          "cover_bps",
+          "pledges"
+        ],
+        "title": "Stages",
+        "type": "object"
+      },
       "StatementResponse": {
         "properties": {
           "created_at": {
@@ -22824,6 +26520,240 @@
           "expires_at"
         ],
         "title": "StepUpResponse",
+        "type": "object"
+      },
+      "SupplyCatalog": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialLot"
+            },
+            "title": "Materials",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyRoute"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "as_of",
+          "through",
+          "members",
+          "routes",
+          "materials"
+        ],
+        "title": "SupplyCatalog",
+        "type": "object"
+      },
+      "SupplyEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SupplyCatalog"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "SupplyEnvelope",
+        "type": "object"
+      },
+      "SupplyRoute": {
+        "properties": {
+          "delivery": {
+            "format": "date",
+            "title": "Delivery",
+            "type": "string"
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "dispatch": {
+            "format": "date",
+            "title": "Dispatch",
+            "type": "string"
+          },
+          "divisible": {
+            "title": "Divisible",
+            "type": "boolean"
+          },
+          "due": {
+            "format": "date",
+            "title": "Due",
+            "type": "string"
+          },
+          "equivalent": {
+            "title": "Equivalent",
+            "type": "string"
+          },
+          "fees": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fees",
+            "type": "string"
+          },
+          "free": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Free",
+            "type": "string"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "minimum": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Minimum",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price",
+            "type": "string"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "seller_id",
+          "product",
+          "grade",
+          "unit",
+          "free",
+          "minimum",
+          "divisible",
+          "price",
+          "fees",
+          "destination",
+          "delivery",
+          "due",
+          "valid_until",
+          "equivalent",
+          "dispatch"
+        ],
+        "title": "SupplyRoute",
+        "type": "object"
+      },
+      "SupplyStep": {
+        "properties": {
+          "arrival": {
+            "format": "date",
+            "title": "Arrival",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "external": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "External",
+            "type": "string"
+          },
+          "income": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Income",
+            "type": "string"
+          },
+          "initial": {
+            "title": "Initial",
+            "type": "boolean"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "ordered": {
+            "format": "date",
+            "title": "Ordered",
+            "type": "string"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "payer": {
+            "title": "Payer",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "upstream": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Upstream",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "initial",
+          "ordered",
+          "arrival",
+          "payer",
+          "member_id",
+          "quantity",
+          "paid",
+          "upstream",
+          "external",
+          "income"
+        ],
+        "title": "SupplyStep",
         "type": "object"
       },
       "SystemStatusData": {
@@ -25338,6 +29268,72 @@
         "title": "WarningReport",
         "type": "object"
       },
+      "Window": {
+        "properties": {
+          "charges": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Charges",
+            "type": "object"
+          },
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "grant": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Grant",
+            "type": "string"
+          },
+          "paths": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Paths",
+            "type": "object"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "rejected": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rejected",
+            "type": "object"
+          },
+          "remaining": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Remaining",
+            "type": "string"
+          },
+          "switched": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Switched",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "paths",
+          "charges",
+          "switched",
+          "grant",
+          "remaining",
+          "rejected",
+          "checked"
+        ],
+        "title": "Window",
+        "type": "object"
+      },
       "WorkerSummary": {
         "properties": {
           "last_seen_at": {
@@ -25367,6 +29363,239 @@
           "last_seen_at"
         ],
         "title": "WorkerSummary",
+        "type": "object"
+      },
+      "WorkoutDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "proposal_hash": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "Proposal Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_hash",
+          "approve"
+        ],
+        "title": "WorkoutDecision",
+        "type": "object"
+      },
+      "WorkoutEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkoutView"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "WorkoutEnvelope",
+        "type": "object"
+      },
+      "WorkoutImpact": {
+        "properties": {
+          "initial_debtors": {
+            "title": "Initial Debtors",
+            "type": "integer"
+          },
+          "initial_remaining": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Initial Remaining",
+            "type": "string"
+          },
+          "matched": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Matched",
+            "type": "string"
+          },
+          "postponed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Postponed",
+            "type": "string"
+          },
+          "prepaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Prepaid",
+            "type": "string"
+          },
+          "received": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Received",
+            "type": "string"
+          },
+          "recovered": {
+            "title": "Recovered",
+            "type": "integer"
+          },
+          "redirected": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Redirected",
+            "type": "string"
+          },
+          "scheduled": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Scheduled",
+            "type": "string"
+          },
+          "shortfall": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shortfall",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scheduled",
+          "postponed",
+          "prepaid",
+          "shortfall",
+          "redirected",
+          "matched",
+          "received",
+          "initial_remaining",
+          "recovered",
+          "initial_debtors"
+        ],
+        "title": "WorkoutImpact",
+        "type": "object"
+      },
+      "WorkoutProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "interval_days": {
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Interval Days",
+            "type": "integer"
+          },
+          "periods": {
+            "maximum": 12.0,
+            "minimum": 2.0,
+            "title": "Periods",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "periods",
+          "interval_days"
+        ],
+        "title": "WorkoutProposal",
+        "type": "object"
+      },
+      "WorkoutView": {
+        "properties": {
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_propose": {
+            "title": "Can Propose",
+            "type": "boolean"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "periods": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periods"
+          },
+          "principal": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Principal"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Progress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Hash"
+          },
+          "remaining": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Remaining",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "remaining",
+          "can_propose",
+          "can_decide"
+        ],
+        "title": "WorkoutView",
         "type": "object"
       },
       "cooperative_clearing__api__antifraud__OverviewEnvelope": {
@@ -35330,6 +39559,129 @@
         ]
       }
     },
+    "/api/v1/exchange/obligations/{obligation_id}/workout": {
+      "get": {
+        "operationId": "read_workout_api_v1_exchange_obligations__obligation_id__workout_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "obligation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Obligation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Workout",
+        "tags": [
+          "exchange"
+        ]
+      },
+      "post": {
+        "operationId": "agree_workout_api_v1_exchange_obligations__obligation_id__workout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "obligation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Obligation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/WorkoutProposal"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WorkoutDecision"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cooperative_clearing__api__identity_schemas__CommandEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Agree Workout",
+        "tags": [
+          "exchange"
+        ]
+      }
+    },
     "/api/v1/exchange/overdue-scans": {
       "post": {
         "operationId": "mark_overdue_api_v1_exchange_overdue_scans_post",
@@ -44397,6 +48749,168 @@
         ]
       }
     },
+    "/api/v1/risk/policies/{policy_id}/cycle": {
+      "post": {
+        "operationId": "production_cycle_api_v1_risk_policies__policy_id__cycle_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CycleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Production Cycle",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/demand": {
+      "get": {
+        "operationId": "demand_options_api_v1_risk_policies__policy_id__demand_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplyEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Demand Options",
+        "tags": [
+          "bounded-risk"
+        ]
+      },
+      "post": {
+        "operationId": "demand_plan_api_v1_risk_policies__policy_id__demand_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemandEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Demand Plan",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
     "/api/v1/risk/policies/{policy_id}/liquidity": {
       "get": {
         "operationId": "liquidity_details_api_v1_risk_policies__policy_id__liquidity_get",
@@ -44580,6 +49094,46 @@
             "schema": {
               "default": false,
               "title": "Pause Credit",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workout_periods",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 12,
+              "minimum": 0,
+              "title": "Workout Periods",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "credit_bps",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Credit Bps"
+            }
+          },
+          {
+            "in": "query",
+            "name": "counter_demand",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Counter Demand",
               "type": "boolean"
             }
           },

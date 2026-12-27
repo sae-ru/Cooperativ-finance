@@ -146,6 +146,15 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
   const [freeze, setFreeze] = useState(2);
   const [relapse, setRelapse] = useState(4);
   const [pause, setPause] = useState(false);
+  const [installments, setInstallments] = useState(0);
+  const [credit, setCredit] = useState(10000);
+  const [demand, setDemand] = useState(false);
+  function resetWorkout() {
+    setPause(false);
+    setInstallments(0);
+    setCredit(10000);
+    setDemand(false);
+  }
   const [cashless, setCashless] = useState(false);
   const client = useQueryClient();
   const key = ["risk", "reserve", principal.user_id, policy.id];
@@ -187,7 +196,7 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
     setSeries(undefined);
     setCarry(false);
     setCashless(false);
-    setPause(false);
+    resetWorkout();
     setFreeze(2);
     setRelapse(4);
     setCount("1");
@@ -214,7 +223,11 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
   function simulate() {
     write.reset();
     setSeries(rules && waves > 1 ? {
-      waves, refill:value, ...(carry ? {freeze, relapse, pause_credit:pause, cashless} : {}),
+      waves, refill:value, ...(carry ? {freeze, relapse, pause_credit:pause, cashless,
+        ...(installments ? {workout_periods:installments} : {}),
+        ...(!pause && credit < 10000 ? {credit_bps:credit} : {}),
+        ...(demand ? {counter_demand:true} : {}),
+      } : {}),
     } : undefined);
     setStops([...selection].sort());
   }
@@ -222,6 +235,8 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
     || (series?.waves ?? 1) !== waves || (series && value !== series.refill)
     || !!series?.freeze !== carry || (carry &&
       (freeze !== series?.freeze || relapse !== series.relapse ||
+        installments !== (series.workout_periods ?? 0) || demand !== !!series.counter_demand ||
+        (!pause && credit !== (series.credit_bps ?? 10000)) ||
         pause !== series.pause_credit || cashless !== series.cashless)));
   const ruleSummary = (r: NonNullable<typeof rules>) => <p>
     {ruleFields.map(k => t(r.adaptive ? "recovery.base_" + k : "reserve." + k) + " " + amount(r[k])).join(" · ")} · {t("reserve.days", {days:r.horizon_days})}
@@ -292,7 +307,7 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
           setCount(e.target.checked ? "5" : "1");
           setFreeze(2);
           setRelapse(4);
-          setPause(false);
+          resetWorkout();
         }} />
         {t("distress.carry")}
       </label>
@@ -323,6 +338,25 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
         <input type="checkbox" checked={pause} onChange={e => setPause(e.target.checked)} />
         {t("distress.pause")}
       </label>}
+      {carry && <fieldset className="liquidity-draft">
+        <legend>{t("workout.experiment")}</legend>
+        <div className="liquidity-fields">
+          <label>{t("workout.length")}<select value={installments} onChange={e => setInstallments(Number(e.target.value))}>
+            <option value={0}>{t("workout.off")}</option>
+            {Array.from({length:11},(_,i) => <option key={i} value={i+2}>{i+2}</option>)}
+          </select></label>
+          <label>{t("workout.fraction")}<select value={pause ? 0 : credit} disabled={pause} onChange={e => setCredit(Number(e.target.value))}>
+            {pause && <option value={0}>0%</option>}
+            {[100,75,50,25,10].map(n => <option key={n} value={n*100}>{n}%</option>)}
+          </select></label>
+        </div>
+        <label className="reserve-check">
+          <input type="checkbox" checked={demand} onChange={e => setDemand(e.target.checked)} />
+          {t("workout.demand")}
+        </label>
+        <p>{t("workout.hypothesis")}</p>
+        {installments >= waves && <p className="reserve-shortfall">{t("workout.horizon")}</p>}
+      </fieldset>}
       </>}
       {invalid && <p role="alert" className="form-error">{t("liquidity.precision",{scale:data.scale})}</p>}
       <div className="reserve-actions">
@@ -338,7 +372,7 @@ function Statement({ principal, members, policy }: Pick<Props, "principal" | "me
         : t("reserve.actual")}</p>
       {data.distress && rules ? <DistressResults data={data.distress} unit={data.unit}
         floor={rules.protected_floor} name={name} days={data.horizon_days} relapse={series?.relapse ?? 0}
-        pause={!!series?.pause_credit} /> : <>
+        pause={!!series?.pause_credit || series?.credit_bps !== undefined} /> : <>
       {data.sequence && rules && <><SequenceResults sequence={data.sequence} unit={data.unit} floor={rules.protected_floor} />
         <h3>{t("recovery.first")}</h3></>}
       {data.adjustment && <PayoutLimits limits={data.adjustment} />}

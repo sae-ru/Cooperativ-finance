@@ -1,4 +1,12 @@
 import { commandHeaders, request, requestDirect } from "./admin";
+import type { components } from "./schema";
+
+export type WorkoutAction = components["schemas"]["WorkoutProposal"] | components["schemas"]["WorkoutDecision"];
+const workoutUrl = (id: string) => "/api/v1/exchange/obligations/" + id + "/workout";
+export const getWorkout = (id: string) =>
+  request<components["schemas"]["WorkoutView"]>(workoutUrl(id), {cache:"no-store"});
+export const agreeWorkout = (id: string, action: WorkoutAction) =>
+  request<CommandResult>(workoutUrl(id), {method:"POST", headers:commandHeaders(), body:JSON.stringify(action)});
 
 export type Deal = {
   id: string;

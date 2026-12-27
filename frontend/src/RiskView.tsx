@@ -4,6 +4,7 @@ import {
   Banknote,
   Check,
   FileCheck2,
+  Factory,
   GitBranch,
   HandCoins,
   Landmark,
@@ -11,6 +12,7 @@ import {
   LockKeyhole,
   Plus,
   RefreshCw,
+  Repeat2,
   Scale,
   ShieldAlert,
   Unlock,
@@ -71,11 +73,14 @@ import { formatLocalDateTime } from "./shared/date-time";
 import { decimalAdd, decimalSubtract, formatDecimal } from "./shared/decimal";
 import "./risk.css";
 import { ReservePanel } from "./ReservePanel";
+import { DemandPanel } from "./DemandPanel";
 import { canSeeLiquidity, LiquidityPanel } from "./LiquidityPanel";
 
 type Section =
   | "overview"
   | "policies"
+  | "demand"
+  | "cycle"
   | "reserve"
   | "liquidity"
   | "accounts"
@@ -133,11 +138,13 @@ const tradeLabels = {
 
 function PolicyLimits({ policy }: { policy: RiskPolicy }) {
   const { t } = useTranslation();
+  const plan = policy.terms_payload?.liquidity as {workout_bps?:number} | undefined;
   const limits = policy.terms_payload?.trade_limits as Record<string, string> | undefined;
   if (!limits) return <small>Новая отсрочка закрыта</small>;
   return <div>{Object.entries(tradeLabels).map(([key, label]) =>
     <small key={key}>{label} · {limits[key] != null ? exact(limits[key]) : "—"}</small>,
-  )}{policy.terms_payload.liquidity ? <strong>{t("liquidity.reviewPlan")}</strong> : null}</div>;
+  )}{plan && <><strong>{t("liquidity.reviewPlan")}</strong>
+    <small>{t("workout.policy",{bps:plan.workout_bps ?? 0})}</small></>}</div>;
 }
 
 function exact(value: string): string {
@@ -284,7 +291,8 @@ export default function RiskView({ principal }: { principal: Principal }) {
     ["compensation", t("risk.compensation.tab"), HandCoins],
   ];
   if (canSeeLiquidity(principal)) sections.splice(2, 0, ["liquidity", t("liquidity.tab"), Banknote],
-    ["reserve", t("reserve.tab"), Landmark]);
+    ["reserve", t("reserve.tab"), Landmark], ["demand", t("demand.tab"), Factory],
+    ["cycle", t("cycle.tab"), Repeat2]);
 
   return (
     <div className="view-stack risk-view">
@@ -326,6 +334,9 @@ export default function RiskView({ principal }: { principal: Principal }) {
           members={memberData}
         />
       ) : null}
+      {(section === "demand" || section === "cycle") && canSeeLiquidity(principal) && <DemandPanel cycleMode={section === "cycle"}
+        key={principal.user_id} principal={principal} policies={policyData} members={memberData}
+        cooperatives={cooperatives.data ?? []} />}
       {section === "reserve" && canSeeLiquidity(principal) && <ReservePanel
         key={principal.user_id} principal={principal} policies={policyData} members={memberData}
         cooperatives={cooperatives.data ?? []} />}
@@ -471,6 +482,7 @@ function PolicyPanel({
   const [dynamic, setDynamic] = useState(false);
   const [days, setDays] = useState("");
   const [weight, setWeight] = useState("");
+  const [workout, setWorkout] = useState("0");
   const [until, setUntil] = useState("");
   const [budgets, setBudgets] = useState<Record<string, string>>({});
   const localMembers = members.filter(m => m.cooperative_id === cooperativeId);
@@ -493,7 +505,7 @@ function PolicyPanel({
         denomination,
         ...(tradeEnabled ? { trade_limits: limits } : {}),
         ...(tradeEnabled && dynamic ? { liquidity: {
-          horizon_days: Number(days), weight_bps: Number(weight), valid_until: new Date(until).toISOString(),
+          horizon_days: Number(days), weight_bps: Number(weight), workout_bps:Number(workout), valid_until: new Date(until).toISOString(),
           budgets: Object.fromEntries(assigned.map(m => [m.member_id, budgets[m.member_id]!.replace(",", ".")])),
         }} : {}),
         max_member_exposure: memberLimit,
@@ -551,6 +563,9 @@ function PolicyPanel({
               <label>{t("liquidity.weight")}<input type="number" min={1} max={10000} required value={weight} onChange={e => setWeight(e.target.value)} /></label>
               <label>{t("liquidity.until")}<input type="datetime-local" required value={until} onChange={e => setUntil(e.target.value)} /></label>
             </div>
+            <label>{t("workout.allowance")}<input type="number" min={0} max={9999} required
+              value={workout} onChange={e => setWorkout(e.target.value)} /></label>
+            <p>{t("workout.explain")}</p>
             <p>{t("liquidity.count", { count: assigned.length, total: localMembers.length })}</p>
             <div className="liquidity-fields liquidity-budgets">
               {localMembers.map(m => <label key={m.member_id}>{m.display_name} · {m.member_number}

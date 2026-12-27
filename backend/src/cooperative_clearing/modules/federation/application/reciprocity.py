@@ -60,7 +60,7 @@ class PurchaseAlternative:
     valid_until: datetime
 
 
-async def _reserved(
+async def reserved_quantities(
     session: AsyncSession, references: set[str], now: datetime
 ) -> dict[str, Decimal]:
     totals: dict[str, Decimal] = defaultdict(Decimal)
@@ -177,7 +177,7 @@ async def alternatives(
 
     refs = {f"offer:{c.offer.offer_id}:{c.offer.offer_version}" for c in local}
     refs.update(f"quote:{c.quote.quote_id}:{c.quote.quote_version}" for c in local if c.quote)
-    used = await _reserved(session, refs, now)
+    used = await reserved_quantities(session, refs, now)
     # Only the buyer's completed local orders for this product and unit count.
     history = dict(
         (

@@ -43,6 +43,10 @@ export function DistressResults({data, unit, name, days, floor, relapse, pause}:
 }) {
   const { t, i18n } = useTranslation();
   const amount = (n: string) => formatDecimal(n, i18n.language, { maximumFractionDigits: 12 });
+  const last = data.periods.at(-1);
+  const outcome = last?.workout;
+  const columns = ["scheduled", "postponed", "prepaid", "shortfall", "matched", "received",
+    "initial_remaining", "recovered"] as const;
   const debt = ["opening_arrears", "old_paid", "old_unpaid", "new_due", "new_paid",
     "new_unpaid", "arrears", "persistent_debtors", "oldest_days"] as const;
   const cash = ["opening", "inflow", "settled_holds", "paid", "closing",
@@ -72,6 +76,37 @@ export function DistressResults({data, unit, name, days, floor, relapse, pause}:
     {pause && <p className="reserve-shortfall">{t("distress.paused", {
       amount:amount(decimalAdd(...data.periods.map(p => p.deferred))), unit,
     })}</p>}
+    {outcome && last && <>
+      <h3>{t("workout.result")}</h3>
+      <p>{t("workout.cohort", {recovered:outcome.recovered,total:outcome.initial_debtors,
+        remaining:amount(outcome.initial_remaining),unit})}</p>
+      {data.control && <div className="table-wrap">
+        <table aria-label={t("workout.control")}>
+          <thead><tr><th>{t("workout.control")}</th><th>{t("distress.arrears")}</th><th>{t("distress.aged",{days})}</th>
+            <th>{t("workout.recovered")}</th><th>{t("distress.deferred")}</th><th>{t("distress.paid")}</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">{t("workout.standard")}</th><td>{amount(data.control.arrears)}</td><td>{amount(data.control.over_horizon)}</td>
+              <td>{data.control.recovered}</td><td>{amount(data.control.deferred)}</td><td>{amount(data.control.reserve_paid)}</td></tr>
+            <tr><th scope="row">{t("workout.priority")}</th><td>{amount(last.arrears)}</td>
+              <td className={decimalCompare(data.final_arrears.over_horizon, data.control.over_horizon) > 0 ? "remaining" : undefined}>
+                {amount(data.final_arrears.over_horizon)}
+              </td><td>{outcome.recovered}</td>
+              <td>{amount(decimalAdd(...data.periods.map(p => p.deferred)))}</td>
+              <td>{amount(decimalAdd(...data.periods.map(p => p.paid)))}</td></tr>
+          </tbody>
+        </table>
+      </div>}
+      <div className="table-wrap"><table aria-label={t("workout.result")}>
+        <thead><tr><th>{t("distress.period")}</th>
+          {columns.map(k => <th key={k}>{t("workout."+k)}</th>)}</tr></thead>
+        <tbody>{data.periods.map((p,i) => p.workout && <tr key={i}><th scope="row">{i+1}</th>
+          {columns.map(k => {
+            const value = p.workout![k];
+            return <td key={k}>{typeof value === "number" ? value : amount(value)}</td>;
+          })}</tr>)}</tbody>
+      </table></div>
+      <p>{t("workout.effects")}</p>
+    </>}
     <h3>{t("distress.cash")}</h3>
     {table(t("distress.cash"), cash)}
     {depleted >= 0 && <p className="reserve-shortfall">{t("recovery.depleted", {

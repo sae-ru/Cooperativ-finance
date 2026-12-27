@@ -9,7 +9,7 @@ import {
   getExposureCommitments,
   getLiabilityCases,
   getRelatedLinks,
-  getReserve,
+  getReserve, getSupply, evaluateDemand, evaluateCycle,
   getRiskPolicies,
   getShareAccounts,
   getShareContributions,
@@ -72,6 +72,46 @@ describe("bounded risk API", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       "/api/v1/risk/policies/policy-1/reserve?stop=m&waves=5&refill=2.30&freeze=2&relapse=4&pause_credit=true&cashless=true"
     );
+  });
+
+  it("never caches hypothetical orders or puts private cash in the URL", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(envelope({})));
+    vi.stubGlobal("fetch",fetchMock);
+    const body={orders:[{buyer_id:"m",original:"one",alternative:"two",quantity:"8",spare:"9"}],
+      cash:{m:"5"},max_loss_bps:1000};
+    await getSupply(policy.id);
+    await evaluateDemand(policy.id,body);
+    for(const [url,init] of fetchMock.mock.calls){
+      expect(url).toBe("/api/v1/risk/policies/policy-1/demand");
+      expect(init.cache).toBe("no-store");
+    }
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({method:"POST",body:JSON.stringify(body)});
+  });
+
+  it("only posts the production finances in a private request body", async () => {
+    const fetchMock=vi.fn().mockImplementation(()=>Promise.resolve(envelope({})));
+    vi.stubGlobal("fetch",fetchMock);
+    const payload={route:"a",start:"2030-01-01",cash:{m:"23"},bids:[{buyer_id:"m",quantity:"1",budget:"12"}],
+      terms:{materials:[{code:"M1",stock:"1",booked:"0",price:"1",unit:"kg"}],
+        shift:{day:1,code:"E",minutes:30,booked:0,rate:"0"},
+        job:{machine:"E",day:1,minutes:"1",setup:0,extra:"0",fixed:"0",parts:{M1:"1"}},
+        restock:{M1:{price:"1",limit:"2",lead_days:1,return_bps:0}},wear_per_minute:"0",repeat_capacity:"1",
+        advance_bps:0,line_limit:"0",fee_bps:0,own_limit:"0",require_buffer:false}};
+    await evaluateCycle(policy.id,payload);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/risk/policies/policy-1/cycle");
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({method:"POST",cache:"no-store",body:JSON.stringify(payload)});
+  });
+
+  it("keeps workout controls out of the current portfolio", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(envelope({})));
+    vi.stubGlobal("fetch", fetchMock);
+    const scenario = {waves:5,refill:"0",freeze:2,workout_periods:3,credit_bps:5000,counter_demand:true};
+    await getReserve(policy.id, ["m"], scenario);
+    await getReserve(policy.id, [], scenario);
+    const base = "/api/v1/risk/policies/policy-1/reserve";
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      base+"?stop=m&waves=5&refill=0&freeze=2&workout_periods=3&credit_bps=5000&counter_demand=true", base,
+    ]);
   });
 
   it("reads every participant-scoped risk registry", async () => {

@@ -355,7 +355,47 @@ def _parser() -> argparse.ArgumentParser:
     stress.add_argument("--seed", type=int, default=42)
     stress.add_argument("--members", type=int, default=100, metavar="50..200")
     stress.add_argument("--weeks", type=int, default=27, metavar="27..52")
+    stress.add_argument(
+        "--resilience",
+        action="store_true",
+        help="Compare 12 and 24 months of production, recurring contributions and supply shocks",
+    )
+    stress.add_argument(
+        "--continuity",
+        action="store_true",
+        help="Compare earmarked recovery funds and backup suppliers under repeated failures",
+    )
+    stress.add_argument(
+        "--restart",
+        action="store_true",
+        help="Compare staged funding, partial deliveries, shared losses and restart",
+    )
+    stress.add_argument(
+        "--chain",
+        action="store_true",
+        help="Compare local income, buyer liquidity and failures after prepayment",
+    )
+    stress.add_argument(
+        "--cycle",
+        action="store_true",
+        help="Compare funded repeat orders and replenishment over 84 days",
+    )
+    stress.add_argument(
+        "--production",
+        action="store_true",
+        help="Evaluate shared inputs, costs and supplier payments over 84 days",
+    )
+    stress.add_argument(
+        "--capacity",
+        action="store_true",
+        help="Compare supplier capacity and payment displacement on equal budgets",
+    )
     stress.add_argument("--weekly", action="store_true", help="Include each weekly cutoff")
+    stress.add_argument(
+        "--workout",
+        action="store_true",
+        help="Compare repayment schedules, partial credit and counter-demand",
+    )
     stress.add_argument(
         "--distress", action="store_true", help="Carry arrears and cash through a repeat shock"
     )
@@ -397,6 +437,14 @@ def main() -> None:
                 reserve=args.reserve,
                 recovery=args.recovery,
                 distress=args.distress,
+                workout=args.workout,
+                capacity=args.capacity,
+                production=args.production,
+                cycle=args.cycle,
+                chain=args.chain,
+                restart=args.restart,
+                continuity=args.continuity,
+                resilience=args.resilience,
                 benchmark=args.benchmark,
             )
         except InvalidStressParameters as error:

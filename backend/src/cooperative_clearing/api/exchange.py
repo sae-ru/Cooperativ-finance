@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, false, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -28,6 +28,8 @@ from cooperative_clearing.modules.exchange.application.service import (
     ExchangeService,
     ObligationDraft,
 )
+from cooperative_clearing.modules.exchange.application.workout import workout_command, workout_view
+from cooperative_clearing.modules.exchange.application.workout_read import WorkoutView
 from cooperative_clearing.modules.exchange.infrastructure.models import (
     AcceptanceRecord,
     Deal,
@@ -106,6 +108,24 @@ class DealConfirmRequest(BaseModel):
     terms_version: int = Field(ge=1)
     terms_hash: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     expected_version: int = Field(ge=1)
+
+
+class WorkoutProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_version: int = Field(ge=1)
+    periods: int = Field(ge=2, le=12)
+    interval_days: int = Field(ge=1, le=90)
+
+
+class WorkoutDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    proposal_hash: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    approve: bool
+
+
+class WorkoutEnvelope(BaseModel):
+    data: WorkoutView
+    request_id: str
 
 
 class FulfillmentSubmitRequest(BaseModel):
@@ -318,6 +338,7 @@ class FulfillmentTraceabilityResponse(BaseModel):
     pickup_event_id: UUID | None
     delivered_event_id: UUID | None
     created_at: datetime
+
 
 class AcceptanceResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -901,9 +922,7 @@ async def list_fulfillment_traceability(
             "redemption_id": str(redemption.id),
             "redemption_event_id": str(redemption.completed_event_id),
             "source_owner_member_id": str(provenance.source_owner_member_id),
-            "intended_recipient_member_id": str(
-                provenance.intended_recipient_member_id
-            ),
+            "intended_recipient_member_id": str(provenance.intended_recipient_member_id),
             "accepted_by_member_id": (
                 str(acceptance.accepted_by_member_id) if acceptance else None
             ),
@@ -934,12 +953,8 @@ async def list_fulfillment_traceability(
                 source_owner_name=names[provenance.source_owner_member_id],
                 intended_recipient_member_id=provenance.intended_recipient_member_id,
                 intended_recipient_name=names[provenance.intended_recipient_member_id],
-                accepted_by_member_id=(
-                    acceptance.accepted_by_member_id if acceptance else None
-                ),
-                accepted_by_name=(
-                    names[acceptance.accepted_by_member_id] if acceptance else None
-                ),
+                accepted_by_member_id=(acceptance.accepted_by_member_id if acceptance else None),
+                accepted_by_name=(names[acceptance.accepted_by_member_id] if acceptance else None),
                 accepted_quantity=acceptance.accepted_quantity if acceptance else None,
                 acceptance_event_id=acceptance.event_id if acceptance else None,
                 logistics_order_id=logistics.id if logistics else None,
@@ -953,6 +968,7 @@ async def list_fulfillment_traceability(
             )
         )
     return Collection(data=items, request_id=get_request_id())
+
 
 @router.get("/acceptances", response_model=Collection[AcceptanceResponse])
 async def list_acceptances(
@@ -1090,6 +1106,45 @@ async def confirm_deal(
     return await _commit_command(database, action)
 
 
+@router.get("/obligations/{obligation_id}/workout")
+async def read_workout(
+    obligation_id: UUID,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> WorkoutEnvelope:
+    _require_readable(principal)
+    response.headers["Cache-Control"] = "private, no-store"
+    async with database.session() as session:
+        view = await workout_view(session, principal, obligation_id)
+    return WorkoutEnvelope(data=view, request_id=get_request_id())
+
+
+@router.post("/obligations/{obligation_id}/workout", status_code=201)
+async def agree_workout(
+    obligation_id: UUID,
+    payload: WorkoutProposal | WorkoutDecision,
+    idempotency_key: IdempotencyKey,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+) -> CommandEnvelope:
+    _require_readable(principal)
+
+    async def action(session: AsyncSession) -> ExchangeCommandResult:
+        return await workout_command(
+            session,
+            settings,
+            principal,
+            obligation_id,
+            idempotency_key,
+            _request_uuid(),
+            **payload.model_dump(),
+        )
+
+    return await _commit_command(database, action)
+
+
 @router.post(
     "/obligations/{obligation_id}/fulfillments",
     response_model=CommandEnvelope,
@@ -1142,6 +1197,7 @@ async def reconcile_fulfillment_provenance(
         )
 
     return await _commit_command(database, action)
+
 
 @router.post(
     "/fulfillments/{fulfillment_id}/acceptance",

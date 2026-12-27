@@ -74,6 +74,8 @@ def settle_period(
     stopped: set[str],
     *,
     unavailable: frozenset[str] = frozenset(),
+    installments: dict[str, Decimal] | None = None,
+    payments_by_day: dict[str, list[tuple[date, Decimal]]] | None = None,
 ) -> Settlement:
     """Retry oldest first. Only a new deadline or a receipt can unlock payment."""
     with localcontext(prec=CALCULATION_PRECISION):
@@ -92,10 +94,23 @@ def settle_period(
             )
         ):
             raise clearing_error("PAYMENT_SCENARIO_INVALID")
+        caps = installments or {}
+        if not caps.keys() <= {p.key for p in payments if p.delayed and p.partial_allowed}:
+            raise clearing_error("PAYMENT_SCENARIO_INVALID")
+        parked: dict[str, Payment] = {}
         cash = opening.copy()
         queues: dict[str, deque[Payment]] = defaultdict(deque)
         due: dict[date, set[str]] = defaultdict(set)
         for p in sorted(payments, key=lambda r: (r.deadline, r.key)):
+            if p.key in caps:
+                cap = caps[p.key]
+                if not cap.is_finite() or not ZERO <= cap <= p.amount:
+                    raise clearing_error("PAYMENT_SCENARIO_INVALID")
+                if cap < p.amount:
+                    parked[p.key] = replace(p, amount=p.amount - cap)
+                    if not cap:
+                        continue
+                    p = replace(p, amount=cap)
             queues[p.payer].append(p)
             due[max(start, p.deadline)].add(p.payer)
         paid = ZERO
@@ -112,16 +127,39 @@ def settle_period(
                     cash[m] -= amount
                     receipts[p.recipient] += amount
                     paid += amount
+                    if payments_by_day is not None:
+                        payments_by_day.setdefault(p.key, []).append((day, amount))
                     queue.popleft()
                     if amount < p.amount:
                         queue.appendleft(replace(p, amount=p.amount - amount))
+            if day == end:
+                # Surplus left after every mandatory payment can retire the oldest
+                # deferred balance. End-of-day receipts are still unavailable.
+                for key, p in list(parked.items()):
+                    if p.payer in stopped or queues[p.payer] or key in unavailable:
+                        continue
+                    early = min(cash[p.payer], p.amount)
+                    if early:
+                        cash[p.payer] -= early
+                        receipts[p.recipient] += early
+                        paid += early
+                        if payments_by_day is not None:
+                            payments_by_day.setdefault(p.key, []).append((day, early))
+                        if early == p.amount:
+                            del parked[key]
+                        else:
+                            parked[key] = replace(p, amount=p.amount - early)
             day += timedelta(days=1)
             for m, amount in receipts.items():
                 cash[m] += amount
                 if queues.get(m):
                     due[day].add(m)
+        for queue in queues.values():
+            for p in queue:
+                amount = p.amount + (parked[p.key].amount if p.key in parked else ZERO)
+                parked[p.key] = replace(p, delayed=True, amount=amount)
         unpaid = sorted(
-            (replace(p, delayed=True) for q in queues.values() for p in q),
+            parked.values(),
             key=lambda r: (r.deadline, r.key),
         )
         if sum(opening.values(), ZERO) != sum(cash.values(), ZERO) or paid + sum(

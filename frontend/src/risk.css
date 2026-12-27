@@ -137,3 +137,102 @@ html[data-theme="dark"] .form-hint.warning { color: #f4d87a; }
 .debt-summary table { width: 100%; font-variant-numeric: tabular-nums; min-width: 600px; }
 .debt-summary table th, .debt-summary table td { padding: 9px 6px; text-align: right; }
 .debt-summary table th:first-child { text-align: left; }
+
+.demand-panel .demand-form, .demand-inputs, .demand-order, .demand-results {
+  display:grid;
+  gap:14px;
+  min-width:0;
+}
+.demand-inputs { border:0; padding:0; margin:0; }
+.demand-inputs > button { justify-self:start; }
+.demand-inputs > label { max-width:370px; }
+.demand-inputs legend, .demand-panel h3 { font-size:17px; font-weight:700; margin:0; padding:0; }
+.demand-inputs legend { margin-bottom:8px; }
+.demand-order { border:1px solid var(--line); border-radius:8px; padding:14px; }
+.demand-order label, .demand-inputs input, .demand-order select { min-width:0; width:100%; }
+.demand-row { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; }
+.demand-results { border-top:1px solid var(--line); padding-top:18px; font-variant-numeric:tabular-nums; }
+.demand-results table { min-width:720px; }
+.demand-results table th { white-space:normal; }
+.demand-results td { text-align:right; }
+.demand-results tbody tr:last-child { background:var(--green-soft); color:var(--green); font-weight:700; }
+.demand-panel .demand-loss { border-left:3px solid var(--amber); padding:6px 10px; background:var(--amber-soft); }
+.demand-panel .liquidity-review { overflow-wrap:anywhere; }
+@media (max-width:620px) {
+  .demand-panel .liquidity-review { padding:12px; }
+  .demand-order { padding:10px; }
+  .demand-inputs > button { width:100%; }
+  .demand-results table { min-width:0; width:100%; }
+  .demand-results thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .demand-results tbody, .demand-results tr { display:block; }
+  .demand-results tr { margin-bottom:8px; }
+  .demand-results tbody th { display:block; text-align:left; font-size:14px; }
+  .demand-results tbody td {
+    display:flex; justify-content:space-between; align-items:baseline; gap:10px;
+    font-size:14px; padding:7px; white-space:normal;
+  }
+  .demand-results tbody td::before {
+    content:attr(data-label); max-width:65%; text-align:left; color:var(--muted); font-weight:500;
+  }
+}
+
+.demand-panel .production-toggle {
+  display:flex; align-items:center; gap:10px; max-width:none;
+  padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--forest-soft);
+}
+.production-toggle input[type=checkbox] { width:18px; height:18px; min-height:0; flex-shrink:0; }
+.production-fields, .production-results, .production-item, .production-recipe {
+  display:grid; gap:12px; min-width:0;
+}
+.production-fields, .production-results { border-block:1px solid var(--line); padding-block:18px; }
+.production-item { padding:14px; border:1px solid var(--line); border-radius:8px; }
+.production-recipe { border-top:1px solid var(--line); padding-top:12px; }
+.production-fields :is(label, input, select) { min-width:0; width:100%; }
+.production-hint { background:var(--amber-soft); border-radius:6px; padding:10px; }
+.production-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.production-summary > div { display:grid; gap:6px; align-content:start; background:var(--canvas); border-radius:6px; padding:12px; }
+.production-summary > div:last-child { background:var(--forest-soft); }
+.production-summary > .production-warning { background:var(--amber-soft); }
+.production-summary strong { font-size:18px; }
+.production-summary span { font-size:13px; line-height:1.45; }
+@media (max-width:740px) {
+  .production-summary { grid-template-columns:1fr; }
+  .production-item { padding:10px; }
+}
+
+.cycle-results { font-variant-numeric:tabular-nums; }
+.cycle-results .demand-row span { color:var(--muted); font-size:13px; }
+.cycle-stock { border-left:3px solid var(--forest); padding-left:12px; }
+.cycle-stock b { font-size:14px; }
+.demand-inputs .liquidity-fields :is(label,select) { min-width:0; width:100%; }
+
+.chain-detail { display:grid; gap:10px; border-top:1px solid var(--line); padding-top:12px; }
+.chain-failure { border-left:4px solid var(--amber); }
+.chain-failure .cycle-stock { border-color:var(--amber); }
+.chain-inputs .liquidity-fields { align-items:end; }
+.chain-inputs .liquidity-fields button { justify-self:start; }
+.chain-detail time { white-space:nowrap; }
+.chain-failure .production-summary > .production-warning { background:var(--amber-soft); }
+
+.outlook-plan, .outlook-results { min-width:0; overflow-wrap:anywhere; }
+.outlook-plan .production-fields + .production-fields { border-top:0; }
+.outlook-results { display:grid; gap:10px; }
+.outlook-month { padding:10px 0; border-top:1px solid var(--line); }
+.outlook-month summary { cursor:pointer; color:var(--forest); line-height:1.65; }
+.outlook-month summary span, .outlook-month summary .production-hint {
+  display:inline-block; font-size:13px; margin-left:8px; padding:2px 6px;
+}
+.outlook-month p { margin-top:8px; }
+
+.outlook-history { display:grid; gap:8px; margin:6px 0; min-width:0; }
+.outlook-history p { font-size:13px; color:var(--muted); }
+.outlook-bars { display:grid; grid-template-columns:repeat(auto-fit,minmax(23px,1fr)); gap:4px; }
+.outlook-bars button { display:grid; gap:4px; min-width:0; font-size:12px; color:var(--forest);
+  background:transparent; padding:3px; border:0; border-radius:4px; cursor:pointer; }
+.outlook-bars button:is(:hover,[aria-pressed=true]) { background:var(--forest-soft); outline:1px solid var(--forest); }
+.outlook-bar { position:relative; display:flex; align-items:end; height:64px; background:var(--canvas); }
+.outlook-bar i { width:100%; min-height:1px; background:var(--forest); border-radius:3px 3px 0 0; }
+.outlook-bar span { position:absolute; top:2px; left:50%; transform:translateX(-50%); color:white;
+  background:var(--amber); min-width:14px; line-height:16px; font-weight:700; border-radius:8px; }
+@media (max-width:900px) { .outlook-bars { grid-template-columns:repeat(12,minmax(0,1fr)); } }
+@media (max-width:460px) { .outlook-bars { grid-template-columns:repeat(6,minmax(0,1fr)); } }

@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
@@ -202,12 +203,8 @@ async def test_commodity_rights_are_backed_signed_and_redeemed_once() -> None:
                 issue_outcomes.append(exc)
 
         await asyncio.gather(issue_once("a"), issue_once("b"))
-        assert len(
-            [item for item in issue_outcomes if not isinstance(item, DomainError)]
-        ) == 1
-        issue_conflicts = [
-            item for item in issue_outcomes if isinstance(item, DomainError)
-        ]
+        assert len([item for item in issue_outcomes if not isinstance(item, DomainError)]) == 1
+        issue_conflicts = [item for item in issue_outcomes if isinstance(item, DomainError)]
         assert len(issue_conflicts) == 1
         assert issue_conflicts[0].code == "VERSION_CONFLICT"
 
@@ -306,6 +303,12 @@ async def test_commodity_rights_are_backed_signed_and_redeemed_once() -> None:
             balance_version = balance.version
             assert balance.available_quantity == 59
             assert balance.rights_issued_quantity == 41
+            from cooperative_clearing.modules.risk.application.production import local_materials
+
+            materials = await local_materials(session, cooperative_id, datetime.now(UTC))
+            available = next(m for m in materials if m.id == registered.object_id)
+            assert available.free == 59 and available.unit == f"KG-{suffix}".upper()
+            assert not await local_materials(session, uuid4(), datetime.now(UTC))
 
         outcomes: list[object] = []
 

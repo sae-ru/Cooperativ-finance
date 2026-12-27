@@ -4,6 +4,20 @@ import { commandHeaders, request } from "./admin";
 export type RiskPolicy = components["schemas"]["PolicyResponse"];
 export type LiquidityReport = components["schemas"]["LiquidityReport"];
 export type LiquidityInput = components["schemas"]["LiquidityRequest"];
+export type DemandRequest = components["schemas"]["DemandRequest"];
+export type DemandReport = components["schemas"]["DemandReport"];
+export type CycleRequest = components["schemas"]["CycleRequest"];
+export type CycleReport = components["schemas"]["CycleReport"];
+export const evaluateCycle = (policyId: string, payload: CycleRequest) =>
+  request<CycleReport>("/api/v1/risk/policies/" + policyId + "/cycle", {
+    method:"POST", body:JSON.stringify(payload), cache:"no-store",
+  });
+export type SupplyCatalog = components["schemas"]["SupplyCatalog"];
+const demandPath = (policyId: string) => "/api/v1/risk/policies/" + policyId + "/demand";
+export const getSupply = (policyId: string) =>
+  request<SupplyCatalog>(demandPath(policyId), {cache:"no-store"});
+export const evaluateDemand = (policyId: string, payload: DemandRequest) =>
+  request<DemandReport>(demandPath(policyId), {method:"POST",body:JSON.stringify(payload),cache:"no-store"});
 
 export function getLiquidity(policyId: string, scenario?: { days: number; weight: number; budget: string }) {
   const query = scenario ? "?horizon_days=" + scenario.days + "&weight_bps=" + scenario.weight
@@ -262,6 +276,9 @@ export type ReserveScenario = {
   refill: string;
   freeze?: number;
   relapse?: number;
+  workout_periods?: number;
+  credit_bps?: number;
+  counter_demand?: boolean;
   pause_credit?: boolean;
   cashless?: boolean;
 };
@@ -278,6 +295,9 @@ export function getReserve(policyId: string, stops: string[], path?: ReserveScen
     if (path.freeze) {
       query.set("freeze", String(path.freeze));
       if (path.relapse) query.set("relapse", String(path.relapse));
+      if (path.workout_periods) query.set("workout_periods", String(path.workout_periods));
+      if (path.credit_bps !== undefined) query.set("credit_bps", String(path.credit_bps));
+      if (path.counter_demand) query.set("counter_demand", "true");
       if (path.pause_credit) query.set("pause_credit", "true");
       if (path.cashless) query.set("cashless", "true");
     }

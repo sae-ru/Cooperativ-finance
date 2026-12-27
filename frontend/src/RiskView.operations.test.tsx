@@ -11,7 +11,7 @@ import {
   getCompensations,
   getExposureCommitments,
   getLiabilityCases,
-  getLiquidity,
+  getLiquidity, getSupply, evaluateDemand, evaluateCycle,
   getReserve, proposeReserve, decideReserve, type ReserveReport,
   getRelatedLinks,
   getRiskPolicies,
@@ -51,6 +51,7 @@ vi.mock("./api/risk", async (importOriginal) => {
     ...actual,
     getRiskPolicies: vi.fn(),
     getLiquidity: vi.fn(),
+    getSupply: vi.fn(), evaluateDemand: vi.fn(), evaluateCycle: vi.fn(),
     getReserve: vi.fn(), proposeReserve: vi.fn(), decideReserve: vi.fn(),
     getShareAccounts: vi.fn(),
     getShareContributions: vi.fn(),
@@ -271,6 +272,220 @@ describe("RiskView operational commands", () => {
     vi.mocked(assessLiabilityCase).mockResolvedValue(commandResult);
   });
 
+  it("plans repeat purchases even with one local route, preserves decimal costs and resets on edits", async () => {
+    const user=userEvent.setup();
+    const from="2030-01-01T10:00:00Z";
+    const until="2030-01-22T10:00:00Z";
+    vi.mocked(getRiskPolicies).mockResolvedValue([{...policy,terms_payload:{trade_limits:{debt:"100"}}}]);
+    vi.mocked(getSupply).mockResolvedValue({unit:"SHARE",as_of:from,through:"2030-01-28",
+      members:[operatorId,ownerId,reviewerId],
+      materials:[{id:"lot",number:"A-1",sku:"WHEAT",unit:"KG",free:"8",scale:2,expires_at:null}],
+      routes:[{id:"a",dispatch:"2030-01-02",seller_id:ownerId,product:"FLOUR",unit:"KG",grade:"A",price:"3",
+        fees:"0",free:"7",minimum:"1",divisible:true,destination:"EAST",delivery:"2030-01-03",due:"2030-01-04",
+        valid_until:until,equivalent:"one"}]});
+    vi.mocked(evaluateCycle).mockResolvedValue({unit:"SHARE",as_of:from,through:"2030-03-25",
+      valid_until:until,product_unit:"KG",baseline:["24","24","24"],best:null,failed_limits:0,
+      example:{buyers:[operatorId],period:3,reason:"buyer_cash",shortage:"2",resource:operatorId},
+      checked:1,held:"0",unconfirmed:"0",blocked:{buyer_cash:1}});
+    renderView(scopedPrincipal("RISK_ADMIN"));
+    await user.click(await screen.findByRole("button",{name:"Производственный цикл"}));
+    await user.selectOptions(await screen.findByLabelText("Предложение производителя"),"a");
+    await user.selectOptions(screen.getByLabelText("Покупатель"),operatorId);
+    const fill=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
+    fill("Количество за период","4");
+    fill("Бюджет на три периода","36");
+    fill("Доступный выпуск за период","5");
+    await user.selectOptions(screen.getByLabelText("Источник сырья"),"lot");
+    fill("Цена единицы сырья","1");
+    fill("Цена пополнения","1,05");
+    fill("Лимит пополнения за период","5");
+    fill("Срок поставки, дней","4");
+    fill("Минут в смене","60");
+    fill("Расходы за минуту","0");
+    fill("Минут на единицу","2");
+    fill("Расход M1 на единицу, KG","1");
+    fireEvent.change(screen.getByLabelText(/Средства · Оператор/),{target:{value:"36"}});
+    await user.click(screen.getByRole("button",{name:"Проверить три периода"}));
+    expect(await screen.findByText("Нет группы, которая проходит все три периода")).toBeInTheDocument();
+    expect(screen.getByText(/Период 3.*2 SHARE/)).toBeInTheDocument();
+    expect(evaluateCycle).toHaveBeenCalledWith(policy.id,expect.objectContaining({
+      start:"2030-01-01",route:"a",cash:{[operatorId]:"36"},
+      bids:[{buyer_id:operatorId,quantity:"4",budget:"36"}],
+      terms:expect.objectContaining({restock:{M1:{price:"1.05",limit:"5",return_bps:0,lead_days:4}}}),
+    }));
+    await user.click(screen.getByRole("checkbox",{name:/Оставить средства ещё на один заказ/}));
+    expect(screen.queryByText("Нет группы, которая проходит все три периода")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button",{name:"Проверить три периода"}));
+    expect(evaluateCycle).toHaveBeenLastCalledWith(policy.id,expect.objectContaining({
+      terms:expect.objectContaining({require_buffer:true}),
+    }));
+    expect(await screen.findByText("Нет группы, которая проходит все три периода")).toBeInTheDocument();
+    fill("Цена пополнения","1");
+    fireEvent.change(screen.getByLabelText(/Средства · Оператор/),{target:{value:"48"}});
+    await user.click(screen.getByRole("button",{name:"Добавить поставщика M1"}));
+    await user.selectOptions(screen.getByLabelText("Поставщик M1 · 1"),reviewerId);
+    fill("Выпуск за период, KG","5");
+    fill("Внешние расходы на единицу сырья","0,50");
+    fill("Дни обработки","1");
+    fill("Прочие расходы на единицу","1");
+    fill("Максимальный аванс, б. п.","4000");
+    await user.click(screen.getByRole("button",{name:"Добавить оплату труда"}));
+    await user.selectOptions(screen.getByLabelText("Получатель оплаты труда"),operatorId);
+    fill("Оплата за единицу выпуска","1");
+    await user.selectOptions(screen.getByLabelText("Срыв поставки"),"M1");
+    await user.selectOptions(screen.getByLabelText("Период срыва"),"2");
+    const day=(offset:number)=>new Date(Date.parse(from)+offset*86400000).toISOString().slice(0,10);
+    vi.mocked(evaluateCycle).mockResolvedValueOnce({unit:"SHARE",as_of:from,through:day(83),
+      valid_until:until,product_unit:"KG",baseline:["24","24","24"],failed_limits:0,
+      checked:1,held:"0",unconfirmed:"0",blocked:{},example:null,
+      interruption:{period:2,material:"M1",failed_at:day(36),supplier:reviewerId,prepaid:"4",released:"0",
+        refunded:"4",refund_due:"0",loan_due:"0",sales:"24",lost_sales:"12",stock:{M1:"4"},shortage:{M1:"4"},replacement_cost:"4",external:"4",wear:"0",
+        wear_gap:"0",delayed:0,closing:{[operatorId]:"44",[ownerId]:"0",[reviewerId]:"0"},claims:[{kind:"refund",payer:reviewerId,recipient:ownerId,due:day(36),amount:"4",paid:"4",outstanding:"0"}],
+        periods:[55,83].map(i=>({through:day(i),old_arrears:"12",refund_due:"0",loan_due:"0",buyer_gap:"0",funds:"44"}))},
+      best:{buyers:[operatorId],sales:"36",volume:"12",margin:"12",avoided:"12",
+        peak_draw:"0",financing_fees:"0",next_buyer_gap:"0",next_start_gap:"0",
+        closing:{[operatorId]:"36",[ownerId]:"0",[reviewerId]:"6"},
+        periods:[0,1,2].map(i=>({
+          number:i+1,production:day(28*i),sale:day(28*i+3),through:day(28*i+27),
+          goods:"12",freight:"0",outlay:"4",initial_cost:"0",restock_cost:"4",wear:"0",
+          own:"0",advance:"4",draw:"0",repaid:"0",fee:"0",margin:"4",arrears:String(20-i*4),
+          local:{retained:"6",external:"2",wages:{[operatorId]:"4"},
+            steps:[{code:"M1",initial:false,ordered:day(28*i+4),arrival:day(28*i+8),payer:ownerId,member_id:reviewerId,
+              quantity:"4",paid:"4",upstream:"0",external:"2",income:"2"}],
+            buyers:[{buyer:operatorId,opening:String(48-i*4),spent:"12",income:"4",freight_income:"0",legacy_net:"4",closing:String(44-i*4),shortfall:"0"}]},
+          funds:String(46-i*2),cumulative_external:String((i+1)*2),cumulative_wear:"0",
+          materials:[{code:"M1",unit:"KG",opening:"8",initial_purchase:"0",used:"4",returned:"0",
+            purchased:"4",ordered:day(28*i+4),arrival:day(28*i+8),closing:"8",cost:"4"}],
+        }))},
+    });
+    await user.click(screen.getByRole("button",{name:"Проверить три периода"}));
+    expect(await screen.findByText("Группа для трёх выпусков")).toBeInTheDocument();
+    expect(screen.getAllByText(/пополнение 4. Остаток 8/)).toHaveLength(3);
+    expect(screen.getByText(/Просрочка без заказов 24 SHARE, с заказами 12 SHARE/)).toBeInTheDocument();
+    expect(evaluateCycle).toHaveBeenLastCalledWith(policy.id,expect.objectContaining({
+      shock:{period:2,material:"M1"},
+      terms:expect.objectContaining({chain:{wages:{[operatorId]:"1"},
+        sources:{M1:[{member_id:reviewerId,capacity:"5",external:"0.50",days:1}]}}}),
+    }));
+    expect(screen.getAllByText("Покупательная способность")).toHaveLength(3);
+    const fault=screen.getByRole("heading",{name:"Срыв поставки сырья M1"});
+    const normal=screen.getByRole("heading",{name:"Те же заказы при своевременной поставке"});
+    expect(fault.compareDocumentPosition(normal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/Осталось вернуть · 0 SHARE/)).toBeInTheDocument();
+    expect(screen.getByText(/Восстановление запаса · 4 SHARE/)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox",{name:"Выдавать аванс по этапам"}));
+    expect(screen.queryByRole("heading",{name:"Срыв поставки сырья M1"})).not.toBeInTheDocument();
+    fill("При запуске, б. п.","8200");
+    expect(screen.getByRole("button",{name:"Проверить три периода"})).toBeDisabled();
+    fill("При запуске, б. п.","2500");
+    fill("Принятая доля, б. п.","4000");
+    fill("Простой, дней","7");
+    fill("Разовые расходы на восстановление","1,05");
+    await user.click(screen.getByRole("checkbox",{name:"Проверить возобновление выпуска"}));
+    await user.click(screen.getByRole("button",{name:"Проверить три периода"}));
+    expect(evaluateCycle).toHaveBeenLastCalledWith(policy.id,expect.objectContaining({
+      shock:{period:2,material:"M1"},
+      recovery:{accepted_bps:4000,immediate_cover:false,resume:true,repair_days:7,repair_cost:"1.05"},
+      terms:expect.objectContaining({stages:{start_bps:2500,work_bps:2500,cover_bps:0,pledges:{}}}),
+    }));
+    await screen.findByText("Нет группы, которая проходит все три периода");
+    await user.click(screen.getByRole("checkbox",{name:"Подключить резерв восстановления и запасные цепочки"}));
+    await user.click(screen.getByRole("button",{name:"Добавить запасную цепочку"}));
+    await user.selectOptions(screen.getByLabelText("Запасной поставщик 1 · 1"),operatorId);
+    fill("Цена замены за единицу","1,15");
+    fill("Срок замены, дней","4");
+    fill("Мощность звена за период","5");
+    await user.click(screen.getByRole("checkbox",{name:"Срыв в периоде 3"}));
+    fill("Принято при повторном срыве, б. п.","2500");
+    await user.click(screen.getByRole("button",{name:"Проверить три периода"}));
+    expect(evaluateCycle).toHaveBeenLastCalledWith(policy.id,expect.objectContaining({
+      recovery:expect.objectContaining({continuity:{limit:"0",fund:{},outage_days:84,
+        alternatives:[{material:"M1",price:"1.15",lead_days:4,stages:[
+          {member_id:operatorId,capacity:"5",days:1,external:"0"}]}],
+        repeats:[{period:3,material:"M1",accepted_bps:2500}]}}),
+    }));
+    await screen.findByText("Нет группы, которая проходит все три периода");
+    await user.click(screen.getByRole("checkbox",{name:"Проверить устойчивость на 12–24 месяца"}));
+    await user.selectOptions(screen.getByLabelText("Горизонт, месяцев"),"24");
+    await user.click(screen.getByRole("button",{name:"Добавить кризис"}));
+    await user.selectOptions(screen.getByLabelText("Месяц срыва 1"),"18");
+    await user.click(screen.getByRole("button",{name:"Проверить план и долгосрочный сценарий"}));
+    expect(evaluateCycle).toHaveBeenLastCalledWith(policy.id,expect.objectContaining({
+      outlook:{months:24,diversify:false,premium_bps:0,limit:"0",fund:{},outage_days:84,
+        alternatives:[],target:"0",monthly:"0",crises:[{month:18,material:"M1",accepted_bps:0}]},
+    }));
+    fill("Срок поставки, дней","20");
+    expect(screen.queryByText("Группа для трёх выпусков")).not.toBeInTheDocument();
+  });
+
+  it("compares compatible offers without a purchase and clears the result when capacity changes", async () => {
+    const user = userEvent.setup();
+    const from = "2030-01-01T12:00:00Z";
+    const until = "2099-01-01T12:00:00Z";
+    vi.mocked(getRiskPolicies).mockResolvedValue([{...policy,terms_payload:{trade_limits:{debt:"100"}}}]);
+    const route = {id:"a",dispatch:"2030-01-02",seller_id:ownerId,product:"FLOUR",unit:"KG",grade:"A",price:"3",fees:"0",
+      free:"7",minimum:"1",divisible:true,destination:"EAST",delivery:"2030-01-03",due:"2030-01-04",
+      valid_until:until,equivalent:"group-one"};
+    vi.mocked(getSupply).mockResolvedValue({unit:"SHARE",as_of:from,through:"2030-01-28",
+      members:[operatorId,ownerId,reviewerId],
+      materials:[{id:"lot",number:"A-1",sku:"WHEAT",unit:"KG",free:"8",scale:2,expires_at:null}],
+      routes:[route,{...route,id:"b",seller_id:reviewerId},{...route,id:"c",grade:"B",equivalent:"other"}]});
+    const initial={chosen:[],arrears:"24",repaid:"0",redirected:"0",lost:{},used:{},
+      delayed_payments:0,new_debtors:0,shifted:"0",impact:{}};
+    vi.mocked(evaluateDemand).mockResolvedValue({unit:"SHARE",as_of:from,through:"2030-01-28",
+      valid_until:until,blocked:{},first_window:null,checked:2,over_capacity:0,unsafe:0,failed_limits:0,held:"0",unconfirmed:"0",
+      baseline:initial, capacity_only:{...initial,shifted:"3",new_debtors:1,delayed_payments:1,impact:{[ownerId]:{extra_debt:"3",late:1}}},
+      best:{...initial,chosen:["1"],arrears:"12",repaid:"12",redirected:"12",lost:{[ownerId]:"12"}}});
+    renderView(scopedPrincipal("RISK_ADMIN"));
+    await user.click(await screen.findByRole("button",{name:"Встречный спрос"}));
+    await user.selectOptions(await screen.findByLabelText("Покупатель"), operatorId);
+    await user.selectOptions(screen.getByLabelText("Исходное предложение"),"a");
+    const alternative = screen.getByLabelText("Возможная замена");
+    expect(within(alternative).getAllByRole("option")).toHaveLength(2);
+    await user.selectOptions(alternative,"b");
+    await user.type(screen.getByLabelText("Количество"),"4");
+    await user.type(screen.getByLabelText("Свободная мощность"),"4,5");
+    await user.type(screen.getByLabelText("Допустимая потеря поступлений, б. п."),"10000");
+    await user.type(screen.getByLabelText(/Средства · Оператор/),"12");
+    await user.click(screen.getByRole("button",{name:"Сравнить варианты"}));
+    expect(await screen.findByRole("table",{name:"Сравнение вариантов"})).toBeInTheDocument();
+    expect(evaluateDemand).toHaveBeenCalledWith(policy.id,{cash:{[operatorId]:"12"},max_loss_bps:10000,
+      orders:[{buyer_id:operatorId,original:"a",alternative:"b",quantity:"4",spare:"4.5"}]});
+    expect(screen.getByText(/Владелец.*12 SHARE/)).toBeInTheDocument();
+    expect(screen.getByText(/Владелец.*3 SHARE.*1/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Учитывать производство и платежи за 84 дня"));
+    expect(screen.queryByRole("table",{name:"Сравнение вариантов"})).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Источник сырья"),"lot");
+    expect(screen.getByLabelText("Доступный объём")).toHaveValue("8");
+    await user.type(screen.getByLabelText("Цена единицы сырья"),"1,5");
+    await user.type(screen.getByLabelText("Минут в смене"),"60");
+    await user.type(screen.getByLabelText("Расходы за минуту"),"0");
+    for (const minutes of screen.getAllByLabelText("Минут на единицу")) await user.type(minutes,"2");
+    for (const norm of screen.getAllByLabelText(/Расход M1/)) await user.type(norm,"1");
+    const production = {total_cost:"6",margin:"6",outlay:"0",batches:[],resources:[],
+      periods:[{through:"2030-03-25",arrears:"12",repaid:"12",new_debtors:0,
+        delayed_payments:0,funds:"12",lost:"12",shifted:"0",realized_margin:"6"}]};
+    const made={...initial,chosen:["1"],production,arrears:"12"};
+    vi.mocked(evaluateDemand).mockResolvedValueOnce({unit:"SHARE",as_of:from,through:"2030-03-25",
+      valid_until:until,blocked:{material:1},first_window:made,checked:2,over_capacity:0,unsafe:0,failed_limits:0,
+      held:"0",unconfirmed:"0",baseline:{...initial,production},capacity_only:made,best:made});
+    await user.click(screen.getByRole("button",{name:"Сравнить варианты"}));
+    expect(await screen.findByText("Производственный план и себестоимость")).toBeInTheDocument();
+    const sent = vi.mocked(evaluateDemand).mock.calls.at(-1)?.[1].production;
+    expect(sent?.materials[0]).toMatchObject({lot_id:"lot",stock:"8",unit:"KG",price:"1.5"});
+    expect(sent?.jobs["1"]?.alternative).toMatchObject({minutes:"2",parts:{M1:"1"},day:1});
+    expect(screen.getByText(/Нехватка сырья.*1/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Учитывать производство и платежи за 84 дня"));
+    expect(screen.queryByLabelText("Минут в смене")).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Учитывать производство и платежи за 84 дня"));
+    expect(screen.getByLabelText("Минут в смене")).toHaveValue("60");
+    await user.clear(screen.getByLabelText("Минут в смене"));
+    expect(screen.queryByText("Производственный план и себестоимость")).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Свободная мощность"));
+    expect(screen.queryByRole("table",{name:"Сравнение вариантов"})).not.toBeInTheDocument();
+    expect(proposeReserve).not.toHaveBeenCalled();
+  });
+
   const statement: ReserveReport = {
     policy_id: policy.id, unit:"SHARE", scale:2, as_of:"2030-01-02T12:00:00Z", horizon_days:14,
     rules:{target:"50",protected_floor:"10",member_cap:"25",group_cap:"30",horizon_days:14},
@@ -356,7 +571,10 @@ describe("RiskView operational commands", () => {
       arrears:"48", before_support:"58", debtors:1, persistent_debtors:1, oldest_days:35 };
     vi.mocked(getReserve).mockImplementation(async (_, stops, path) => path?.freeze ? {
       ...statement, arrears, snapshot_hash:null, trial:{...statement.trial, stopped:stops},
-      distress: { periods:[step, step, {...step,shock:false}, {...step,during_recovery:true}, step],
+      distress: { periods:[step, step, {...step,shock:false}, {...step,during_recovery:true}, {...step,
+        workout:path.counter_demand ? {scheduled:"12",postponed:"6",shortfall:"12",prepaid:"0",
+          redirected:"0",matched:"20",received:"18",initial_debtors:2,initial_remaining:"5",recovered:1} : null}],
+        control:path.counter_demand ? {arrears:"65",over_horizon:"0",recovered:0,deferred:"15",reserve_paid:"10"} : null,
         final_arrears:{...arrears, total:"48"}, longest_streak:5, relapse_during_recovery:true,
         restoration_target:"50", restoration_gap:"30", periods_to_restore:"3", refill:"10" },
     } : {...statement, arrears});
@@ -382,6 +600,15 @@ describe("RiskView operational commands", () => {
     expect(screen.getByText(/Повторный кризис пришёлся на восстановление/)).toBeInTheDocument();
     expect(getReserve).toHaveBeenLastCalledWith(policy.id,[ownerId],
       {waves:5, refill:"10", freeze:2, relapse:4, pause_credit:true, cashless:true});
+    await user.click(screen.getByLabelText(/Приостановить новые отсрочки/));
+    await user.selectOptions(screen.getByLabelText("Взносов по старому долгу"), "3");
+    await user.selectOptions(screen.getByLabelText("Доля новых отсрочек группы"), "5000");
+    await user.click(screen.getByLabelText("Ускорить встречные покупки"));
+    await user.click(screen.getByRole("button",{name:"Смоделировать дефолт"}));
+    const comparison = await screen.findByRole("table",{name:"Влияние встречного спроса"});
+    expect(within(comparison).getByRole("columnheader",{name:/Из них от/})).toBeInTheDocument();
+    expect(getReserve).toHaveBeenLastCalledWith(policy.id,[ownerId],{waves:5,refill:"10",freeze:2,relapse:4,
+      pause_credit:false,cashless:true,workout_periods:3,credit_bps:5000,counter_demand:true});
     expect(screen.queryByRole("form")).not.toBeInTheDocument();
     expect(proposeReserve).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button",{name:"Вернуться к текущим задержкам"}));
@@ -464,7 +691,7 @@ describe("RiskView operational commands", () => {
     vi.mocked(getRiskPolicies).mockResolvedValue([{...policy, terms_payload: {trade_limits: {debt:"100"}}}]);
     vi.mocked(getLiquidity).mockResolvedValue({
       policy_id: policy.id, as_of: "2030-01-02T12:00:00Z", valid_until: null,
-      horizon_days: 14, weight_bps: 2500, unit: "SHARE", scale: 2, held:"0",unconfirmed:"0",
+      horizon_days: 14, weight_bps: 2500, workout_bps:0, unit: "SHARE", scale: 2, held:"0",unconfirmed:"0",
       members:[{member_id:ownerId,gross:"97",due:"80",delayed:"0",opening:"60",stressed:"80",required:"97",
         budget:"100",deduction:"7",impact:"28",affected:2,ceiling:"93",available:"0",excess:"4",reason:"OVER_LIMIT"}],
     });
@@ -512,6 +739,10 @@ describe("RiskView operational commands", () => {
     expect(form.getByRole("button", {name:"Предложить"})).toBeDisabled();
     await user.type(form.getByLabelText("Горизонт, дней"),"15");
     await user.type(form.getByLabelText("Вес влияния, базисных пунктов"),"5000");
+    const workout = form.getByLabelText("Предел при исполнении графика, базисных пунктов");
+    expect(workout).toHaveValue(0);
+    await user.clear(workout);
+    await user.type(workout,"2500");
     fireEvent.change(form.getByLabelText("Действует до, местное время"),{ target:{ value:"2099-01-01T12:00" } });
     await user.type(form.getByLabelText("Бюджет Владелец · M-1"),"70,25");
     await user.type(form.getByLabelText("Решение органа"), "BOARD-22");
@@ -522,7 +753,7 @@ describe("RiskView operational commands", () => {
     await waitFor(() => expect(proposeRiskPolicy).toHaveBeenCalledWith(expect.objectContaining({
       cooperative_id: cooperativeId,
       trade_limits: { debt: "100", related_debt: "125", receivables: "200", related_receivables: "250" },
-      liquidity: {horizon_days:15,weight_bps:5000,valid_until:new Date("2099-01-01T12:00").toISOString(),budgets:{[ownerId]:"70.25"}},
+      liquidity: {horizon_days:15,weight_bps:5000,workout_bps:2500,valid_until:new Date("2099-01-01T12:00").toISOString(),budgets:{[ownerId]:"70.25"}},
       max_member_exposure: "500",
       max_related_exposure: "900",
       max_guarantee_chain_depth: 4,

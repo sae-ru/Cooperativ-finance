@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, localcontext
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,7 @@ async def payment_calendar(
     *,
     lock: bool = False,
     original_dates: bool = False,
+    obligation_id: UUID | None = None,
 ) -> tuple[list[Payment], Decimal, Decimal]:
     """Recognized cash flows for one valuation unit, independent of future netting."""
     today = now.date()
@@ -53,6 +55,8 @@ async def payment_calendar(
         )
         .order_by(Obligation.id)
     )
+    if obligation_id is not None:
+        query = query.where(Obligation.id == obligation_id)
     if lock:
         query = query.with_for_update(of=Obligation)
     rows = (await session.execute(query)).all()

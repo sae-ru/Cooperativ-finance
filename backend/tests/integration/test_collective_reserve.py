@@ -346,6 +346,23 @@ async def test_shared_pool_workflow(tmp_path: Path, adaptive: bool) -> None:
             assert Decimal(scenario["periods"][0]["paid"]) == 40
             assert Decimal(scenario["periods"][1]["opening_arrears"]) == 80
             assert scenario["periods"][1]["persistent_debtors"] == 3
+            trial = get(
+                {**repeated, "credit_bps": 5000, "workout_periods": 3, "counter_demand": True}
+            )
+            assert not trial["snapshot_hash"] and trial["distress"]["control"]
+            steps = trial["distress"]["periods"]
+            assert steps[0] == scenario["periods"][0]
+            assert (
+                Decimal(steps[1]["workout"]["scheduled"])
+                + Decimal(steps[1]["workout"]["postponed"])
+                == 80
+            )
+            for invalid in (
+                {"workout_periods": 1},
+                {"credit_bps": 5000, "pause_credit": True},
+                {"credit_bps": 10001},
+            ):
+                assert client.get(path, params={**repeated, **invalid}).status_code == 422
             paused = get({**repeated, "pause_credit": True})["distress"]["periods"]
             cashless = get({**repeated, "cashless": True})["distress"]["periods"]
             assert Decimal(cashless[0]["opening_cash"]) == 0

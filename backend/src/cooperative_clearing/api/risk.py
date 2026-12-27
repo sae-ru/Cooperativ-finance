@@ -23,6 +23,18 @@ from cooperative_clearing.api.identity_schemas import CommandResult as ApiComman
 from cooperative_clearing.modules.identity.domain.types import Principal, RoleCode
 from cooperative_clearing.modules.risk.application.common import RiskCommandResult
 from cooperative_clearing.modules.risk.application.compensation import CompensationService
+from cooperative_clearing.modules.risk.application.cycle import (
+    CycleReport,
+    CycleRequest,
+    plan_cycle,
+)
+from cooperative_clearing.modules.risk.application.demand import (
+    DemandReport,
+    DemandRequest,
+    SupplyCatalog,
+    catalog,
+    plan_demand,
+)
 from cooperative_clearing.modules.risk.application.liquidity import LiquidityDraft, LiquidityReport
 from cooperative_clearing.modules.risk.application.reserve import (
     Pool,
@@ -71,6 +83,7 @@ class LiquidityRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     horizon_days: int = Field(ge=1, le=90)
     weight_bps: int = Field(ge=1, le=10000)
+    workout_bps: int = Field(default=0, ge=0, lt=10000, strict=True)
     valid_until: AwareDatetime
     budgets: dict[UUID, Annotated[Decimal, Field(ge=0, max_digits=38, decimal_places=12)]] = Field(
         min_length=1
@@ -597,6 +610,65 @@ async def _private_policy(
     return policy
 
 
+class SupplyEnvelope(BaseModel):
+    data: SupplyCatalog
+    request_id: str
+
+
+class DemandEnvelope(BaseModel):
+    data: DemandReport
+    request_id: str
+
+
+@router.get("/policies/{policy_id}/demand")
+async def demand_options(
+    policy_id: UUID,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+    response: Response,
+) -> SupplyEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        data, _ = await catalog(session, settings, await Pool.load(session, policy))
+    return SupplyEnvelope(data=data, request_id=get_request_id())
+
+
+@router.post("/policies/{policy_id}/demand")
+async def demand_plan(
+    policy_id: UUID,
+    payload: DemandRequest,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+    response: Response,
+) -> DemandEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        data = await plan_demand(session, settings, await Pool.load(session, policy), payload)
+    return DemandEnvelope(data=data, request_id=get_request_id())
+
+
+class CycleEnvelope(BaseModel):
+    data: CycleReport
+    request_id: str
+
+
+@router.post("/policies/{policy_id}/cycle")
+async def production_cycle(
+    policy_id: UUID,
+    payload: CycleRequest,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+    response: Response,
+) -> CycleEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        data = await plan_cycle(session, settings, await Pool.load(session, policy), payload)
+    return CycleEnvelope(data=data, request_id=get_request_id())
+
+
 @router.get("/policies/{policy_id}/reserve", response_model=ReserveEnvelope)
 async def reserve_details(
     policy_id: UUID,
@@ -608,6 +680,9 @@ async def reserve_details(
     freeze: Annotated[int, Query(ge=0, le=12)] = 0,
     relapse: Annotated[int, Query(ge=0, le=12)] = 0,
     pause_credit: bool = False,
+    workout_periods: Annotated[int, Query(ge=0, le=12)] = 0,
+    credit_bps: Annotated[int | None, Query(ge=0, le=10000)] = None,
+    counter_demand: bool = False,
     cashless: bool = False,
     refill: Annotated[Decimal, Query(ge=0, max_digits=38, decimal_places=12)] = Decimal(0),
 ) -> ReserveEnvelope:
@@ -622,6 +697,9 @@ async def reserve_details(
             freeze=freeze,
             relapse=relapse,
             pause_credit=pause_credit,
+            workout_periods=workout_periods,
+            credit_bps=credit_bps,
+            counter_demand=counter_demand,
             cashless=cashless,
         )
     return ReserveEnvelope(data=data, request_id=get_request_id())

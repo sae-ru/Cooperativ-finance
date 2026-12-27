@@ -41,10 +41,13 @@ def liquidity_lines(
     scale: int,
     expired: bool = False,
     proposed: tuple[Payment, ...] = (),
+    workout_limits: dict[str, int] | None = None,
 ) -> list[LiquidityLine]:
     """Only members in gross are assessed. The entire book transmits each shock."""
+    exceptions = workout_limits or {}
     if (
-        not 0 <= scale <= 12
+        any(not 0 <= bps < 10000 for bps in exceptions.values())
+        or not 0 <= scale <= 12
         or not 0 < weight_bps <= 10000
         or not debt_limit.is_finite()
         or debt_limit < ZERO
@@ -103,20 +106,24 @@ def liquidity_lines(
             required = used - due[m] + stressed[m]
             budget = budgets.get(m)
             ceiling = ZERO
+            overdue = bool(late[m] or m in exceptions)
+            fraction = exceptions.get(m, 0)
             if expired:
                 reason = "EXPIRED"
             elif budget is None:
                 reason = "UNASSIGNED"
             elif not budget:
                 reason = "ZERO_BUDGET"
-            elif late[m]:
+            elif overdue and not fraction:
                 reason = "OVERDUE"
             else:
                 before = min(debt_limit, budget + due[m] - stressed[m])
                 ceiling = max(ZERO, before - penalty).quantize(step, rounding=ROUND_FLOOR)
-                reason = (
-                    "OVER_LIMIT" if used > ceiling else "AT_LIMIT" if used == ceiling else "OPEN"
-                )
+                if fraction:
+                    ceiling = (ceiling * fraction / 10000).quantize(step, rounding=ROUND_FLOOR)
+                reason = "WORKOUT" if fraction else "OPEN"
+                if used >= ceiling:
+                    reason = "OVER_LIMIT" if used > ceiling else "AT_LIMIT"
             lines.append(
                 LiquidityLine(
                     m,

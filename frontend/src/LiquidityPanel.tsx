@@ -102,6 +102,7 @@ function Assessment({ policy, principal, members }: Pick<Props, "principal" | "m
         <p>{t("liquidity.asOf", { time: formatLocalDateTime(data.as_of), days: data.horizon_days,
           weight: data.weight_bps, unit: data.unit })}
           {data.valid_until && " · " + t("liquidity.personal", { until: formatLocalDateTime(data.valid_until) })}</p>
+        {data.valid_until && <p>{t("workout.policy", {bps:data.workout_bps ?? 0})} · {t("workout.explain")}</p>}
         <dl className="liquidity-stats">
           <div><dt>{t("liquidity.totalRequired")}</dt><dd>{amount(decimalAdd("0", ...data.members.map(r => r.required)))}</dd></div>
           <div><dt>{t("liquidity.totalExcess")}</dt><dd>{amount(decimalAdd("0", ...data.members.map(r => r.excess)))}</dd></div>

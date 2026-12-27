@@ -1,13 +1,20 @@
 """Closed cash and principal ledgers for a protracted stop and a possible relapse."""
 
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
-from cooperative_clearing.modules.clearing.domain.arrears import Arrears, aging, settle_period
+from cooperative_clearing.modules.clearing.domain.arrears import (
+    Arrears,
+    Settlement,
+    aging,
+    settle_period,
+)
 from cooperative_clearing.modules.clearing.domain.early_warning import Payment, trace_payments
 from cooperative_clearing.modules.risk.domain.adaptive_reserve import PortfolioPeak, assess_reserve
+from cooperative_clearing.modules.risk.domain.rehabilitation import Trial, WorkoutImpact
 from cooperative_clearing.modules.risk.domain.reserve import ZERO, ReserveRules, _units
 from cooperative_clearing.modules.risk.domain.types import exact_amount, risk_error
 
@@ -18,6 +25,7 @@ class Window:
     end: date
     contracts: list[Payment]
     stops: set[str]
+    alternatives: dict[str, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +51,16 @@ class DistressPeriod:
     debtors: int
     persistent_debtors: int
     oldest_days: int
+    workout: WorkoutImpact | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Control:
+    arrears: Decimal
+    over_horizon: Decimal
+    recovered: int
+    deferred: Decimal
+    reserve_paid: Decimal
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +73,7 @@ class DistressReport:
     restoration_gap: Decimal
     periods_to_restore: str | None
     refill: Decimal
+    control: Control | None = None
 
 
 def _sum(rows: list[Payment]) -> Decimal:
@@ -144,6 +163,10 @@ def project(
     peak: PortfolioPeak | None = None,
     pause_credit: bool = False,
     cashless: bool = False,
+    workout_periods: int = 0,
+    credit_bps: int | None = None,
+    counter_demand: bool = False,
+    on_close: Callable[[Settlement], None] | None = None,
 ) -> DistressReport:
     """Each window contains only new contracts, plus existing arrears in the first."""
     with localcontext(prec=80):
@@ -152,6 +175,18 @@ def project(
         step = _units(refill, scale)
         if not 2 <= len(windows) <= 12 or not rules.target <= target <= rules.maximum_target:
             raise risk_error("RESERVE_SCENARIO_INVALID")
+        if (workout_periods and not 2 <= workout_periods <= 12) or (
+            credit_bps is not None and (pause_credit or not 0 <= credit_bps <= 10000)
+        ):
+            raise risk_error("RESERVE_SCENARIO_INVALID")
+        trial = Trial(
+            workout_periods,
+            0 if pause_credit else 10000 if credit_bps is None else credit_bps,
+            counter_demand,
+            scale,
+            groups,
+        )
+        experiment = bool(workout_periods or credit_bps is not None or counter_demand)
         paid_out = spent.copy()
         history = covered.copy()
         first = windows[0]
@@ -184,19 +219,34 @@ def project(
             if (
                 (index and window.start != windows[index - 1].end + timedelta(days=1))
                 or not window.stops <= active
-                or any(p.key in seen or p.delayed or p.deadline < window.start for p in new)
+                or len({p.key for p in new}) != len(new)
+                or any(
+                    p.key in seen
+                    or p.delayed
+                    or not window.start <= p.deadline <= window.end
+                    or p.amount <= ZERO
+                    or p.payer == p.recipient
+                    for p in new
+                )
             ):
                 raise risk_error("RESERVE_SCENARIO_INVALID")
             seen.update(p.key for p in new)
             deferred = ZERO
-            if index and pause_credit:
-                delinquent = {groups.get(p.payer, p.payer) for p in overdue}
-                allowed = [p for p in new if groups.get(p.payer, p.payer) not in delinquent]
+            stopped_groups = {groups.get(m, m) for m in window.stops}
+            stopped = {m for m in members if groups.get(m, m) in stopped_groups}
+            caps: dict[str, Decimal] = {}
+            matched: dict[str, Decimal] = {}
+            redirected = ZERO
+            if index and (experiment or pause_credit):
+                if index == 1:
+                    trial.initial = {p.key: p.payer for p in overdue}
+                caps = trial.installments(overdue, index)
+                allowed, matched, redirected = trial.admit(
+                    overdue, new, window.start, stopped, window.alternatives or {}
+                )
                 deferred = _sum(new) - _sum(allowed)
                 window = replace(window, contracts=allowed)
                 new = allowed
-            stopped_groups = {groups.get(m, m) for m in window.stops}
-            stopped = {m for m in members if groups.get(m, m) in stopped_groups}
             if not index and stopped and not any(p.payer in stopped for p in original):
                 raise risk_error("RESERVE_SCENARIO_INVALID")
             inflow = min(refill, max(ZERO, target - balance)) if index else ZERO
@@ -228,12 +278,19 @@ def project(
                 window.end,
                 stopped,
                 unavailable=frozen,
+                installments=caps,
             )
             result = baseline
+            # Parked principal creates neither a cash need nor grounds for a grant.
+            parked = {p.key: p.amount - caps[p.key] for p in overdue if p.key in caps}
             credits, sources = _support(
                 window,
-                overdue,
-                baseline.unpaid,
+                [replace(p, amount=caps.get(p.key, p.amount)) for p in overdue],
+                [
+                    replace(p, amount=p.amount - parked.get(p.key, ZERO))
+                    for p in baseline.unpaid
+                    if p.amount > parked.get(p.key, ZERO)
+                ],
                 stopped,
                 active=active,
                 groups=groups,
@@ -256,6 +313,7 @@ def project(
                     window.end,
                     stopped,
                     unavailable=frozen,
+                    installments=caps,
                 )
                 if candidate.paid > baseline.paid and len(
                     {p.payer for p in candidate.unpaid}
@@ -284,6 +342,9 @@ def project(
             longest = max(longest, max(streak.values(), default=0))
             periods.append(
                 DistressPeriod(
+                    workout=trial.impact(overdue, new, result.unpaid, caps, matched, redirected)
+                    if index and experiment
+                    else None,
                     shock=shock,
                     during_recovery=relapse,
                     opening=balance,
@@ -310,6 +371,8 @@ def project(
             cash, overdue, balance = result.cash, result.unpaid, closing
         gap = max(ZERO, target - balance)
         count = str((_units(gap, scale) + step - 1) // step) if step else (None if gap else "0")
+        if on_close:
+            on_close(result)
         return DistressReport(
             periods,
             final,
@@ -344,6 +407,9 @@ def recurring_distress(
     peak: PortfolioPeak | None = None,
     pause_credit: bool = False,
     cashless: bool = False,
+    workout_periods: int = 0,
+    credit_bps: int | None = None,
+    counter_demand: bool = False,
 ) -> DistressReport:
     if (
         not 1 <= freeze <= waves <= 12
@@ -372,20 +438,48 @@ def recurring_distress(
                 stops if i < freeze or i + 1 == relapse else set(),
             )
         )
-    return project(
-        windows,
-        active=active,
-        groups=groups,
-        rules=rules,
-        target=target,
-        balance=balance,
-        holds=holds,
-        spent=spent,
-        covered=covered,
-        paid_sources=paid_sources,
-        scale=scale,
-        refill=refill,
-        peak=peak,
-        pause_credit=pause_credit,
-        cashless=cashless,
-    )
+
+    def run(demand: bool) -> DistressReport:
+        # Include cohort outcomes in the control even with no other interventions.
+        fraction = credit_bps
+        if counter_demand and not demand:
+            fraction = 0 if pause_credit else credit_bps if credit_bps is not None else 10000
+        return project(
+            windows,
+            active=active,
+            groups=groups,
+            rules=rules,
+            target=target,
+            balance=balance,
+            holds=holds,
+            spent=spent,
+            covered=covered,
+            paid_sources=paid_sources,
+            scale=scale,
+            refill=refill,
+            peak=peak,
+            pause_credit=pause_credit and fraction is None,
+            cashless=cashless,
+            workout_periods=workout_periods,
+            credit_bps=fraction,
+            counter_demand=demand,
+        )
+
+    report = run(counter_demand)
+    if not counter_demand:
+        return report
+    control = run(False)
+    last = control.periods[-1].workout
+    if last is None:
+        raise risk_error("RESERVE_INCONSISTENT", 409)
+    with localcontext(prec=80):
+        return replace(
+            report,
+            control=Control(
+                control.final_arrears.total,
+                control.final_arrears.over_horizon,
+                last.recovered,
+                sum((w.deferred for w in control.periods), ZERO),
+                sum((w.paid for w in control.periods), ZERO),
+            ),
+        )

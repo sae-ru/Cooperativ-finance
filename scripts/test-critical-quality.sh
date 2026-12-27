@@ -50,6 +50,15 @@ tests=(
   tests/unit/test_collective_reserve.py
   tests/unit/test_adaptive_reserve.py
   tests/unit/test_distress.py
+  tests/unit/test_workout.py
+  tests/unit/test_demand.py
+  tests/unit/test_production.py
+  tests/unit/test_cycle.py
+  tests/unit/test_chain.py
+  tests/unit/test_restart.py
+  tests/unit/test_outlook.py
+  tests/integration/test_workout.py
+  tests/integration/test_demand.py
   tests/unit/test_risk_types.py
   tests/unit/test_crisis_types.py
   tests/unit/test_federated_clearing.py

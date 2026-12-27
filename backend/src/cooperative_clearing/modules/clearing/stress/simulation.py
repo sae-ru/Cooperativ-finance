@@ -12,7 +12,11 @@ from cooperative_clearing.modules.clearing.stress.benchmark import (
     exhaustive,
     load_test,
 )
+from cooperative_clearing.modules.clearing.stress.chain import compare_chains
 from cooperative_clearing.modules.clearing.stress.comparison import compare
+from cooperative_clearing.modules.clearing.stress.continuity import compare_continuity
+from cooperative_clearing.modules.clearing.stress.cycle import compare_cycles
+from cooperative_clearing.modules.clearing.stress.demand import compare_demand
 from cooperative_clearing.modules.clearing.stress.dependencies import compare_dependencies
 from cooperative_clearing.modules.clearing.stress.distress import compare_distress
 from cooperative_clearing.modules.clearing.stress.ledger import Ledger
@@ -27,8 +31,11 @@ from cooperative_clearing.modules.clearing.stress.market import (
     generate,
     scenarios,
 )
+from cooperative_clearing.modules.clearing.stress.production import compare_production
 from cooperative_clearing.modules.clearing.stress.recovery import compare_recovery
 from cooperative_clearing.modules.clearing.stress.reserve import compare_reserve
+from cooperative_clearing.modules.clearing.stress.resilience import compare_resilience
+from cooperative_clearing.modules.clearing.stress.restart import compare_restarts
 from cooperative_clearing.modules.journal.domain.crypto import payload_hash
 
 
@@ -222,6 +229,14 @@ def run_stress(
     reserve: bool = False,
     recovery: bool = False,
     distress: bool = False,
+    workout: bool = False,
+    capacity: bool = False,
+    production: bool = False,
+    cycle: bool = False,
+    chain: bool = False,
+    restart: bool = False,
+    continuity: bool = False,
+    resilience: bool = False,
 ) -> dict[str, object]:
     if not (0 <= seed <= 2**32 - 1 and 50 <= members <= 200 and 27 <= weeks <= 52):
         raise InvalidStressParameters("Expected a uint32 seed, 50..200 members and 27..52 weeks")
@@ -263,6 +278,24 @@ def run_stress(
         "scenarios": results,
         "comparisons": comparisons,
     }
+    if production or cycle or chain or restart or continuity or resilience:
+        horizon = tape if weeks >= 32 else generate(seed, members, 32)[1]
+        if production:
+            report["production"] = compare_production(horizon)
+        if cycle:
+            report["cycle"] = compare_cycles(horizon)
+        if chain:
+            report["chain"] = compare_chains(horizon)
+        if restart:
+            report["restart"] = compare_restarts(horizon)
+        if continuity:
+            report["continuity"] = compare_continuity(horizon)
+        if resilience:
+            report["resilience"] = compare_resilience(horizon)
+    if capacity:
+        report["capacity"] = compare_demand(tape)
+    if workout:
+        report["workout"] = compare_distress(tape, workout=True)
     if distress:
         report["distress"] = compare_distress(tape)
     if recovery:

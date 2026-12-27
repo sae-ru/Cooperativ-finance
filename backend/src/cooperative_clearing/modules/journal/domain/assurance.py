@@ -130,6 +130,8 @@ CRITICAL_EVENT_TYPES = frozenset(
         "rights.commodity_right_issued",
         "rights.commodity_right_transferred",
         "rights.commodity_right_redeemed",
+        "obligations.workout_proposed",
+        "obligations.workout_decided",
         "obligations.fulfillment_recorded",
         "obligations.fulfillment_provenance_reconciled",
         "obligations.fulfillment_accepted",

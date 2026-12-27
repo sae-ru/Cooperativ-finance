@@ -204,6 +204,9 @@ class Pool:
         freeze: int = 0,
         relapse: int = 0,
         pause_credit: bool = False,
+        workout_periods: int = 0,
+        credit_bps: int | None = None,
+        counter_demand: bool = False,
         cashless: bool = False,
     ) -> ReserveReport:
         book = self.book
@@ -211,7 +214,19 @@ class Pool:
         if (
             (waves != 1 and (not stops or not rules or lock))
             or (waves == 1 and (refill or freeze))
-            or ((relapse or pause_credit or cashless) and not freeze)
+            or (
+                (
+                    relapse
+                    or pause_credit
+                    or cashless
+                    or workout_periods
+                    or credit_bps is not None
+                    or counter_demand
+                )
+                and not freeze
+            )
+            or (workout_periods and not 2 <= workout_periods <= 12)
+            or (pause_credit and credit_bps is not None)
         ):
             raise risk_error("RESERVE_SCENARIO_INVALID")
         now = datetime.now(UTC)
@@ -257,6 +272,9 @@ class Pool:
                     freeze=freeze,
                     relapse=relapse,
                     pause_credit=pause_credit,
+                    workout_periods=workout_periods,
+                    credit_bps=credit_bps,
+                    counter_demand=counter_demand,
                     cashless=cashless,
                     stops=stops,
                     active=self.active,

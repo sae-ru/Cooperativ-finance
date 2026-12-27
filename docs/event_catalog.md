@@ -12,7 +12,7 @@
 
 ## Critical command assurance
 
-Реестр содержит 117 типов событий, включая решения об общем резерве, economic finality,
+Реестр содержит 119 типов событий, включая решения о графиках и об общем резерве, economic finality,
 account recovery, break-glass, emergency custody, lifecycle ролей,
 trust/disputes/sanctions/appeals/reputation/rehabilitation, crisis и node
 authority/key lifecycle. Для них обязателен подписанный `_command_assurance` v2
@@ -84,6 +84,8 @@ approvers и следующими ответственными. Отсутств
 | `obligations.obligation_disputed` | obligation, fulfillment, claimant, grounds, evidence |
 | `disputes.obligation_dispute_resolved` | dispute, action, resolver, evidence, resulting status |
 | `obligations.obligation_overdue` | obligation, due, effective time |
+| `obligations.workout_proposed` | debt_workout, terms, proposal_hash, approve=null, signed obligation state |
+| `obligations.workout_decided` | debt_workout, original terms, proposal_hash, approve, signed proposal and obligation state |
 | `obligations.overdue_scan_completed` | cooperative, effective time, marked ids |
 | `logistics.order_offered` | obligation, carrier, quantity, route, deadlines |
 | `logistics.order_accepted` | order, carrier, from/to status |

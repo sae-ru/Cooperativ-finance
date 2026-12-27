@@ -125,3 +125,19 @@
 .logistics-route-cell strong { font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; }
 .logistics-route-cell small { color: var(--muted); font-size: 8px; line-height: 1.35; overflow-wrap: anywhere; }
 .logistics-route-cell code { justify-self: start; color: var(--muted); font-size: 8px; }
+.workout-list { display:grid; gap:14px; padding:18px; }
+.workout-list article { min-width:0; border-top:1px solid var(--line); padding-top:14px; overflow-wrap:anywhere; }
+.workout-list h2, .workout-body p, .workout-body dl, .workout-line dd { margin:0; }
+.workout { padding:14px; border-radius:8px; background:var(--green-soft); color:var(--ink); }
+.workout summary { cursor:pointer; color:var(--green); font-weight:700; }
+.workout-body { display:grid; gap:14px; padding-top:14px; font-variant-numeric:tabular-nums; }
+.workout-body > button { justify-self:start; }
+.workout-line, .workout-actions, .workout form { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+.workout-line { justify-content:space-between; }
+.workout-line dd { font-weight:650; }
+.workout dl { margin-top:8px; padding:4px 12px; background:white; border-radius:6px; }
+.workout dl .workout-line { padding:8px 0; }
+.workout dl .workout-line + .workout-line { border-top:1px solid var(--line); }
+.workout label { display:grid; gap:6px; min-width:0; max-width:100%; font-size:14px; }
+.workout input { min-width:0; max-width:100%; }
+.workout form { margin-top:10px; }
