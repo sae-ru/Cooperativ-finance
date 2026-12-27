@@ -486,6 +486,49 @@
         "title": "AccountingExportResponse",
         "type": "object"
       },
+      "AdaptiveBenefits": {
+        "properties": {
+          "buyer_support": {
+            "title": "Buyer Support",
+            "type": "integer"
+          },
+          "insurance": {
+            "title": "Insurance",
+            "type": "integer"
+          },
+          "maker_support": {
+            "title": "Maker Support",
+            "type": "integer"
+          },
+          "maximum_rate_bps": {
+            "title": "Maximum Rate Bps",
+            "type": "integer"
+          },
+          "minimum_rate_bps": {
+            "title": "Minimum Rate Bps",
+            "type": "integer"
+          },
+          "peak_target": {
+            "title": "Peak Target",
+            "type": "integer"
+          },
+          "postponed": {
+            "title": "Postponed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "peak_target",
+          "minimum_rate_bps",
+          "maximum_rate_bps",
+          "postponed",
+          "insurance",
+          "buyer_support",
+          "maker_support"
+        ],
+        "title": "AdaptiveBenefits",
+        "type": "object"
+      },
       "AdaptiveRules-Input": {
         "properties": {
           "future_waves": {
@@ -1508,6 +1551,300 @@
         "title": "Batch",
         "type": "object"
       },
+      "BatchDecision": {
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "integer"
+          },
+          "buy_gap": {
+            "title": "Buy Gap",
+            "type": "integer"
+          },
+          "buyer_id": {
+            "title": "Buyer Id",
+            "type": "string"
+          },
+          "discount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "expense": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Expense",
+            "type": "string"
+          },
+          "finance_gap": {
+            "title": "Finance Gap",
+            "type": "integer"
+          },
+          "material_gap": {
+            "title": "Material Gap",
+            "type": "integer"
+          },
+          "owned": {
+            "title": "Owned",
+            "type": "integer"
+          },
+          "payment": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Payment",
+            "type": "string"
+          },
+          "producer_id": {
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "sold": {
+            "title": "Sold",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "producer_id",
+          "buyer_id",
+          "sold",
+          "payment",
+          "discount",
+          "expense",
+          "used",
+          "bought",
+          "owned",
+          "buy_gap",
+          "finance_gap",
+          "material_gap"
+        ],
+        "title": "BatchDecision",
+        "type": "object"
+      },
+      "BatchOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "buyer_id": {
+            "format": "uuid",
+            "title": "Buyer Id",
+            "type": "string"
+          },
+          "lots": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Lots",
+            "type": "integer"
+          },
+          "owned": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Owned",
+            "type": "integer"
+          },
+          "producer_id": {
+            "format": "uuid",
+            "title": "Producer Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "producer_id",
+          "buyer_id",
+          "lots"
+        ],
+        "title": "BatchOrder",
+        "type": "object"
+      },
+      "BenefitAudit": {
+        "properties": {
+          "adaptive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdaptiveBenefits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "balance": {
+            "title": "Balance",
+            "type": "integer"
+          },
+          "contributed": {
+            "title": "Contributed",
+            "type": "integer"
+          },
+          "dividends": {
+            "title": "Dividends",
+            "type": "integer"
+          },
+          "margin": {
+            "title": "Margin",
+            "type": "integer"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          },
+          "unpaid_months": {
+            "title": "Unpaid Months",
+            "type": "integer"
+          },
+          "wallet_months": {
+            "title": "Wallet Months",
+            "type": "integer"
+          },
+          "worst_wallet_gap": {
+            "title": "Worst Wallet Gap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "margin",
+          "contributed",
+          "paid",
+          "dividends",
+          "balance",
+          "unpaid_months",
+          "worst_wallet_gap",
+          "wallet_months"
+        ],
+        "title": "BenefitAudit",
+        "type": "object"
+      },
+      "BenefitDecision_Decimal_": {
+        "properties": {
+          "buyer_support": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Buyer Support",
+            "type": "string"
+          },
+          "fund_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fund Gap",
+            "type": "string"
+          },
+          "insurance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Insurance",
+            "type": "string"
+          },
+          "maker_support": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Maker Support",
+            "type": "string"
+          },
+          "postponed": {
+            "title": "Postponed",
+            "type": "integer"
+          },
+          "premium_room": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Premium Room",
+            "type": "string"
+          },
+          "rate_bps": {
+            "title": "Rate Bps",
+            "type": "integer"
+          },
+          "target": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "rate_bps",
+          "postponed",
+          "fund_gap",
+          "premium_room",
+          "insurance",
+          "buyer_support",
+          "maker_support"
+        ],
+        "title": "BenefitDecision",
+        "type": "object"
+      },
+      "BenefitDecision_int_": {
+        "properties": {
+          "buyer_support": {
+            "title": "Buyer Support",
+            "type": "integer"
+          },
+          "fund_gap": {
+            "title": "Fund Gap",
+            "type": "integer"
+          },
+          "insurance": {
+            "title": "Insurance",
+            "type": "integer"
+          },
+          "maker_support": {
+            "title": "Maker Support",
+            "type": "integer"
+          },
+          "postponed": {
+            "title": "Postponed",
+            "type": "integer"
+          },
+          "premium_room": {
+            "title": "Premium Room",
+            "type": "integer"
+          },
+          "rate_bps": {
+            "title": "Rate Bps",
+            "type": "integer"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target",
+          "rate_bps",
+          "postponed",
+          "fund_gap",
+          "premium_room",
+          "insurance",
+          "buyer_support",
+          "maker_support"
+        ],
+        "title": "BenefitDecision",
+        "type": "object"
+      },
+      "BenefitPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "insurance_bps": {
+            "default": 2500,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Insurance Bps",
+            "type": "integer"
+          },
+          "priority_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Priority Bps",
+            "type": "integer"
+          },
+          "window": {
+            "default": 6,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Window",
+            "type": "integer"
+          }
+        },
+        "title": "BenefitPolicy",
+        "type": "object"
+      },
       "BilateralLimitRequest": {
         "properties": {
           "allowed_critical_resources": {
@@ -1883,6 +2220,55 @@
           "available"
         ],
         "title": "BucketBalanceResponse",
+        "type": "object"
+      },
+      "BudgetDecision": {
+        "properties": {
+          "before": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Before",
+            "type": "string"
+          },
+          "buffer": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Buffer",
+            "type": "string"
+          },
+          "free": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Free",
+            "type": "string"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "next_order": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Next Order",
+            "type": "string"
+          },
+          "premium": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Premium",
+            "type": "string"
+          },
+          "spend": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spend",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "spend",
+          "next_order",
+          "buffer",
+          "before",
+          "premium",
+          "free"
+        ],
+        "title": "BudgetDecision",
         "type": "object"
       },
       "BuyingPower": {
@@ -2336,6 +2722,69 @@
           "review_note"
         ],
         "title": "CaseReadyRequest",
+        "type": "object"
+      },
+      "CashProjection": {
+        "properties": {
+          "critical_day": {
+            "format": "date",
+            "title": "Critical Day",
+            "type": "string"
+          },
+          "first_gap": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Gap"
+          },
+          "no_receipts": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "No Receipts",
+            "type": "string"
+          },
+          "normal_low": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Normal Low",
+            "type": "string"
+          },
+          "peak": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Peak",
+            "type": "string"
+          },
+          "planned": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Planned",
+            "type": "string"
+          },
+          "reserve": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Reserve",
+            "type": "string"
+          },
+          "stressed_low": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Stressed Low",
+            "type": "string"
+          }
+        },
+        "required": [
+          "peak",
+          "planned",
+          "reserve",
+          "normal_low",
+          "stressed_low",
+          "no_receipts",
+          "critical_day",
+          "first_gap"
+        ],
+        "title": "CashProjection",
         "type": "object"
       },
       "Chain": {
@@ -5648,6 +6097,11 @@
             "title": "Expected Version",
             "type": "integer"
           },
+          "restore_only": {
+            "default": false,
+            "title": "Restore Only",
+            "type": "boolean"
+          },
           "source_reference": {
             "maxLength": 300,
             "minLength": 2,
@@ -5781,6 +6235,34 @@
         "title": "Control",
         "type": "object"
       },
+      "Controls": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_bps": {
+            "default": 2000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Discount Bps",
+            "type": "integer"
+          },
+          "pace_bps": {
+            "default": 10000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Pace Bps",
+            "type": "integer"
+          },
+          "storage": {
+            "default": 12,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Storage",
+            "type": "integer"
+          }
+        },
+        "title": "Controls",
+        "type": "object"
+      },
       "CooperativeCollection": {
         "properties": {
           "data": {
@@ -5901,6 +6383,193 @@
         "title": "CooperativeTransitionRequest",
         "type": "object"
       },
+      "CoordinationEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CoordinationPlan"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "CoordinationEnvelope",
+        "type": "object"
+      },
+      "CoordinationPlan": {
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "integer"
+          },
+          "deferred": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Deferred",
+            "type": "string"
+          },
+          "discount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetDecision"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/BatchDecision"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "produced": {
+            "title": "Produced",
+            "type": "integer"
+          },
+          "proposed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Proposed",
+            "type": "string"
+          },
+          "stock": {
+            "title": "Stock",
+            "type": "integer"
+          },
+          "storage_limit": {
+            "title": "Storage Limit",
+            "type": "integer"
+          },
+          "unfunded": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unfunded",
+            "type": "string"
+          },
+          "urgent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Urgent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "storage_limit",
+          "produced",
+          "stock",
+          "bought",
+          "discount",
+          "urgent",
+          "deferred",
+          "proposed",
+          "unfunded",
+          "orders",
+          "members"
+        ],
+        "title": "CoordinationPlan",
+        "type": "object"
+      },
+      "CoordinationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_bps": {
+            "default": 2000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Discount Bps",
+            "type": "integer"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/BatchOrder"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Orders",
+            "type": "array"
+          },
+          "pace_bps": {
+            "default": 10000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Pace Bps",
+            "type": "integer"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Raw"
+          },
+          "stock": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Stock",
+            "type": "integer"
+          },
+          "storage": {
+            "default": 12,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Storage",
+            "type": "integer"
+          },
+          "supply": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Supply",
+            "type": "integer"
+          },
+          "wage": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Wage"
+          }
+        },
+        "required": [
+          "price",
+          "raw",
+          "wage",
+          "stock",
+          "supply",
+          "orders"
+        ],
+        "title": "CoordinationRequest",
+        "type": "object"
+      },
       "CostStatus": {
         "enum": [
           "CONFIRMED",
@@ -5908,6 +6577,120 @@
         ],
         "title": "CostStatus",
         "type": "string"
+      },
+      "CoverageBook": {
+        "properties": {
+          "available": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Available",
+            "type": "object"
+          },
+          "decisions": {
+            "additionalProperties": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Decisions",
+            "type": "object"
+          },
+          "denomination": {
+            "title": "Denomination",
+            "type": "string"
+          },
+          "pending": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Pending",
+            "type": "object"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/CoveragePlan"
+          },
+          "settled": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Settled",
+            "type": "object"
+          }
+        },
+        "required": [
+          "denomination",
+          "plan",
+          "settled",
+          "pending",
+          "available",
+          "decisions"
+        ],
+        "title": "CoverageBook",
+        "type": "object"
+      },
+      "CoverageEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CoverageBook"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "CoverageEnvelope",
+        "type": "object"
+      },
+      "CoveragePlan": {
+        "properties": {
+          "layers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Layer"
+            },
+            "title": "Layers",
+            "type": "object"
+          },
+          "limits": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net",
+            "type": "string"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/Scenario"
+            },
+            "title": "Scenarios",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "net",
+          "waiting",
+          "layers",
+          "limits",
+          "scenarios"
+        ],
+        "title": "CoveragePlan",
+        "type": "object"
       },
       "Crisis": {
         "additionalProperties": false,
@@ -7953,6 +8736,49 @@
         "title": "Debtor",
         "type": "object"
       },
+      "Decision": {
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "integer"
+          },
+          "deferred": {
+            "title": "Deferred",
+            "type": "integer"
+          },
+          "discount": {
+            "title": "Discount",
+            "type": "integer"
+          },
+          "owned": {
+            "title": "Owned",
+            "type": "integer"
+          },
+          "storage_limit": {
+            "title": "Storage Limit",
+            "type": "integer"
+          },
+          "urgent": {
+            "title": "Urgent",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "storage_limit",
+          "bought",
+          "used",
+          "owned",
+          "discount",
+          "urgent",
+          "deferred"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
       "DecisionRequest": {
         "properties": {
           "decision": {
@@ -8093,6 +8919,42 @@
         "title": "DeliveryResponse",
         "type": "object"
       },
+      "DemandAudit": {
+        "properties": {
+          "buyers": {
+            "items": {
+              "$ref": "#/components/schemas/DemandFlow"
+            },
+            "title": "Buyers",
+            "type": "array"
+          },
+          "net_margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net Margin",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriorityAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DemandMonth"
+          }
+        },
+        "required": [
+          "totals",
+          "buyers",
+          "net_margin"
+        ],
+        "title": "DemandAudit",
+        "type": "object"
+      },
       "DemandEnvelope": {
         "properties": {
           "data": {
@@ -8108,6 +8970,169 @@
           "request_id"
         ],
         "title": "DemandEnvelope",
+        "type": "object"
+      },
+      "DemandFlow": {
+        "properties": {
+          "additional": {
+            "default": 0,
+            "title": "Additional",
+            "type": "integer"
+          },
+          "arrivals": {
+            "default": 0,
+            "title": "Arrivals",
+            "type": "integer"
+          },
+          "deferred": {
+            "default": 0,
+            "title": "Deferred",
+            "type": "integer"
+          },
+          "delayed": {
+            "default": 0,
+            "title": "Delayed",
+            "type": "integer"
+          },
+          "expired": {
+            "default": 0,
+            "title": "Expired",
+            "type": "integer"
+          },
+          "immediate": {
+            "default": 0,
+            "title": "Immediate",
+            "type": "integer"
+          },
+          "lost": {
+            "default": 0,
+            "title": "Lost",
+            "type": "integer"
+          },
+          "max_wait": {
+            "default": 0,
+            "title": "Max Wait",
+            "type": "integer"
+          },
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "recoverable": {
+            "default": 0,
+            "title": "Recoverable",
+            "type": "integer"
+          },
+          "recovered": {
+            "default": 0,
+            "title": "Recovered",
+            "type": "integer"
+          },
+          "wait_sum": {
+            "default": 0,
+            "title": "Wait Sum",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "title": "DemandFlow",
+        "type": "object"
+      },
+      "DemandMonth": {
+        "properties": {
+          "additional": {
+            "default": 0,
+            "title": "Additional",
+            "type": "integer"
+          },
+          "arrivals": {
+            "default": 0,
+            "title": "Arrivals",
+            "type": "integer"
+          },
+          "cost": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cost",
+            "type": "string"
+          },
+          "deferred": {
+            "default": 0,
+            "title": "Deferred",
+            "type": "integer"
+          },
+          "delayed": {
+            "default": 0,
+            "title": "Delayed",
+            "type": "integer"
+          },
+          "expired": {
+            "default": 0,
+            "title": "Expired",
+            "type": "integer"
+          },
+          "frozen": {
+            "default": 0,
+            "title": "Frozen",
+            "type": "integer"
+          },
+          "immediate": {
+            "default": 0,
+            "title": "Immediate",
+            "type": "integer"
+          },
+          "lost": {
+            "default": 0,
+            "title": "Lost",
+            "type": "integer"
+          },
+          "max_wait": {
+            "default": 0,
+            "title": "Max Wait",
+            "type": "integer"
+          },
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderImpact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recoverable": {
+            "default": 0,
+            "title": "Recoverable",
+            "type": "integer"
+          },
+          "recovered": {
+            "default": 0,
+            "title": "Recovered",
+            "type": "integer"
+          },
+          "wait_sum": {
+            "default": 0,
+            "title": "Wait Sum",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "title": "DemandMonth",
         "type": "object"
       },
       "DemandOutcome": {
@@ -8194,6 +9219,69 @@
           "impact"
         ],
         "title": "DemandOutcome",
+        "type": "object"
+      },
+      "DemandPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "buyer_waits": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 12.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Waits"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quiet_every": {
+            "default": 0,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Quiet Every",
+            "type": "integer"
+          },
+          "recovery_months": {
+            "default": 1,
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Recovery Months",
+            "type": "integer"
+          },
+          "reserve_cost_bps": {
+            "default": 100,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Reserve Cost Bps",
+            "type": "integer"
+          },
+          "wait_months": {
+            "default": 2,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Wait Months",
+            "type": "integer"
+          }
+        },
+        "title": "DemandPolicy",
         "type": "object"
       },
       "DemandReport": {
@@ -9364,6 +10452,130 @@
         "title": "EvidenceResponse",
         "type": "object"
       },
+      "Experiment-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "carry_claims": {
+            "default": true,
+            "title": "Carry Claims",
+            "type": "boolean"
+          },
+          "initial": {
+            "default": 480,
+            "minimum": 0.0,
+            "title": "Initial",
+            "type": "integer"
+          },
+          "linked": {
+            "default": true,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "months": {
+            "default": 60,
+            "maximum": 120.0,
+            "minimum": 12.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "premium": {
+            "default": 65,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Premium",
+            "type": "integer"
+          },
+          "refill": {
+            "default": 14,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Refill",
+            "type": "integer"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/InsuranceRules-Input",
+            "default": {
+              "claim_limit": "90",
+              "deductible": "10",
+              "floor": "60",
+              "group_limit": "3000",
+              "share_bps": 8000,
+              "target": "600"
+            }
+          },
+          "seed": {
+            "default": 42,
+            "exclusiveMaximum": 4294967296.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "title": "Experiment",
+        "type": "object"
+      },
+      "Experiment-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "carry_claims": {
+            "default": true,
+            "title": "Carry Claims",
+            "type": "boolean"
+          },
+          "initial": {
+            "default": 480,
+            "minimum": 0.0,
+            "title": "Initial",
+            "type": "integer"
+          },
+          "linked": {
+            "default": true,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "months": {
+            "default": 60,
+            "maximum": 120.0,
+            "minimum": 12.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "premium": {
+            "default": 65,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Premium",
+            "type": "integer"
+          },
+          "refill": {
+            "default": 14,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Refill",
+            "type": "integer"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/InsuranceRules-Output",
+            "default": {
+              "claim_limit": "90",
+              "deductible": "10",
+              "floor": "60",
+              "group_limit": "3000",
+              "share_bps": 8000,
+              "target": "600"
+            }
+          },
+          "seed": {
+            "default": 42,
+            "exclusiveMaximum": 4294967296.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "title": "Experiment",
+        "type": "object"
+      },
       "ExportPackageRequest": {
         "properties": {
           "epoch_id": {
@@ -9940,6 +11152,60 @@
           "budgets"
         ],
         "title": "Forecast",
+        "type": "object"
+      },
+      "ForecastOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "member_id": {
+            "format": "uuid",
+            "title": "Member Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "day",
+          "amount"
+        ],
+        "title": "ForecastOrder",
+        "type": "object"
+      },
+      "ForecastRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastOrder"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders"
+        ],
+        "title": "ForecastRequest",
         "type": "object"
       },
       "FreezeRightRequest": {
@@ -10749,6 +12015,164 @@
         "title": "Funding",
         "type": "object"
       },
+      "FundingEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FundingPlan"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "FundingEnvelope",
+        "type": "object"
+      },
+      "FundingForecast": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberProjection"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "previous_total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Previous Total",
+            "type": "string"
+          },
+          "reserve_bps": {
+            "title": "Reserve Bps",
+            "type": "integer"
+          },
+          "through": {
+            "format": "date",
+            "title": "Through",
+            "type": "string"
+          },
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "through",
+          "valid_until",
+          "reserve_bps",
+          "previous_total",
+          "members"
+        ],
+        "title": "FundingForecast",
+        "type": "object"
+      },
+      "FundingPlan": {
+        "properties": {
+          "above_target": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Above Target",
+            "type": "string"
+          },
+          "cap_bps": {
+            "title": "Cap Bps",
+            "type": "integer"
+          },
+          "exhausted_groups": {
+            "title": "Exhausted Groups",
+            "type": "integer"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FundingForecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/PremiumLine"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "outstanding": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Outstanding",
+            "type": "string"
+          },
+          "pending": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Pending",
+            "type": "string"
+          },
+          "proposed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Proposed",
+            "type": "string"
+          },
+          "required": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Required",
+            "type": "string"
+          },
+          "shock": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shock",
+            "type": "string"
+          },
+          "shortfall": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shortfall",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "CEILING",
+              "SHORT",
+              "REVIEW",
+              "LIMITED",
+              "SUFFICIENT"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unfunded": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unfunded",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "outstanding",
+          "shock",
+          "required",
+          "shortfall",
+          "above_target",
+          "pending",
+          "proposed",
+          "unfunded",
+          "exhausted_groups",
+          "cap_bps",
+          "members"
+        ],
+        "title": "FundingPlan",
+        "type": "object"
+      },
       "FutureOrder": {
         "additionalProperties": false,
         "properties": {
@@ -11133,6 +12557,675 @@
           "amount"
         ],
         "title": "Installment",
+        "type": "object"
+      },
+      "InsuranceClaim": {
+        "properties": {
+          "amount": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "member_id": {
+            "format": "uuid",
+            "title": "Member Id",
+            "type": "string"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "residual": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Residual",
+            "type": "string"
+          },
+          "risk_id": {
+            "format": "uuid",
+            "title": "Risk Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "risk_id",
+          "reference",
+          "member_id",
+          "residual",
+          "held",
+          "paid"
+        ],
+        "title": "InsuranceClaim",
+        "type": "object"
+      },
+      "InsuranceEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InsuranceReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "InsuranceEnvelope",
+        "type": "object"
+      },
+      "InsuranceMonth": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "integer"
+          },
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "cumulative_gap": {
+            "title": "Cumulative Gap",
+            "type": "integer"
+          },
+          "depleted": {
+            "title": "Depleted",
+            "type": "integer"
+          },
+          "indemnity": {
+            "title": "Indemnity",
+            "type": "integer"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "outstanding": {
+            "title": "Outstanding",
+            "type": "integer"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "integer"
+          },
+          "premium": {
+            "title": "Premium",
+            "type": "integer"
+          },
+          "prior_paid": {
+            "title": "Prior Paid",
+            "type": "integer"
+          },
+          "rebuilt": {
+            "title": "Rebuilt",
+            "type": "integer"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "uncovered": {
+            "title": "Uncovered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "cases",
+          "loss",
+          "personal",
+          "requested",
+          "indemnity",
+          "uncovered",
+          "premium",
+          "rebuilt",
+          "balance",
+          "depleted",
+          "prior_paid",
+          "outstanding",
+          "cumulative_gap"
+        ],
+        "title": "InsuranceMonth",
+        "type": "object"
+      },
+      "InsuranceOutcome": {
+        "properties": {
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "depleted": {
+            "title": "Depleted",
+            "type": "integer"
+          },
+          "ending_balance": {
+            "title": "Ending Balance",
+            "type": "integer"
+          },
+          "indemnity": {
+            "title": "Indemnity",
+            "type": "integer"
+          },
+          "insurance": {
+            "title": "Insurance",
+            "type": "boolean"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "outstanding": {
+            "title": "Outstanding",
+            "type": "integer"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "integer"
+          },
+          "premium": {
+            "title": "Premium",
+            "type": "integer"
+          },
+          "prior_paid": {
+            "title": "Prior Paid",
+            "type": "integer"
+          },
+          "rebuilt": {
+            "title": "Rebuilt",
+            "type": "integer"
+          },
+          "recovery_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Month"
+          },
+          "restoration": {
+            "title": "Restoration",
+            "type": "boolean"
+          },
+          "short_months": {
+            "title": "Short Months",
+            "type": "integer"
+          },
+          "uncovered": {
+            "title": "Uncovered",
+            "type": "integer"
+          },
+          "worst_gap": {
+            "title": "Worst Gap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "insurance",
+          "restoration",
+          "cases",
+          "loss",
+          "personal",
+          "indemnity",
+          "uncovered",
+          "worst_gap",
+          "short_months",
+          "premium",
+          "rebuilt",
+          "ending_balance",
+          "depleted",
+          "recovery_month",
+          "prior_paid",
+          "outstanding"
+        ],
+        "title": "InsuranceOutcome",
+        "type": "object"
+      },
+      "InsuranceProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "allocation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocation Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "evidence_id": {
+            "format": "uuid",
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "member_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id"
+          },
+          "operation": {
+            "enum": [
+              "RULES",
+              "FUND",
+              "ALLOCATE",
+              "PAY",
+              "RELEASE"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsuranceRules-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot_hash": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Hash"
+          }
+        },
+        "required": [
+          "operation",
+          "evidence_id"
+        ],
+        "title": "InsuranceProposal",
+        "type": "object"
+      },
+      "InsuranceReport": {
+        "properties": {
+          "allocated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Allocated",
+            "type": "string"
+          },
+          "available": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Available",
+            "type": "string"
+          },
+          "balance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/InsuranceClaim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "contributions": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Contributions",
+            "type": "string"
+          },
+          "deferred": {
+            "title": "Deferred",
+            "type": "integer"
+          },
+          "depleted": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Depleted",
+            "type": "object"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FundingPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/Grant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "held": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held",
+            "type": "string"
+          },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/ReserveHold"
+            },
+            "title": "Holds",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsuranceRules-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "title": "Scale",
+            "type": "integer"
+          },
+          "snapshot_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Hash"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "scale",
+          "rules",
+          "contributions",
+          "balance",
+          "held",
+          "paid",
+          "available",
+          "allocated",
+          "snapshot_hash",
+          "claims",
+          "deferred",
+          "grants",
+          "holds",
+          "entries",
+          "members",
+          "depleted"
+        ],
+        "title": "InsuranceReport",
+        "type": "object"
+      },
+      "InsuranceRules-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "cap_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Bps"
+          },
+          "claim_limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Claim Limit"
+          },
+          "deductible": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Deductible"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Floor"
+          },
+          "group_limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Group Limit"
+          },
+          "reserve_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Bps"
+          },
+          "share_bps": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Share Bps",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "target",
+          "floor",
+          "deductible",
+          "share_bps",
+          "claim_limit",
+          "group_limit"
+        ],
+        "title": "InsuranceRules",
+        "type": "object"
+      },
+      "InsuranceRules-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "cap_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Bps"
+          },
+          "claim_limit": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+            "title": "Claim Limit",
+            "type": "string"
+          },
+          "deductible": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+            "title": "Deductible",
+            "type": "string"
+          },
+          "floor": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+            "title": "Floor",
+            "type": "string"
+          },
+          "group_limit": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+            "title": "Group Limit",
+            "type": "string"
+          },
+          "reserve_bps": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Bps"
+          },
+          "share_bps": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Share Bps",
+            "type": "integer"
+          },
+          "target": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "floor",
+          "deductible",
+          "share_bps",
+          "claim_limit",
+          "group_limit"
+        ],
+        "title": "InsuranceRules",
         "type": "object"
       },
       "IntegrityEnvelope": {
@@ -11646,6 +13739,724 @@
         "title": "Job",
         "type": "object"
       },
+      "JointEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/JointReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "JointEnvelope",
+        "type": "object"
+      },
+      "JointExperiment-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "buffer": {
+            "default": 10,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Buffer",
+            "type": "integer"
+          },
+          "carry_claims": {
+            "default": true,
+            "title": "Carry Claims",
+            "type": "boolean"
+          },
+          "cash": {
+            "default": 60,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Cash",
+            "type": "integer"
+          },
+          "coordination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Controls"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "demand_cut_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Demand Cut Bps",
+            "type": "integer"
+          },
+          "income": {
+            "default": 12,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Income",
+            "type": "integer"
+          },
+          "initial": {
+            "default": 480,
+            "minimum": 0.0,
+            "title": "Initial",
+            "type": "integer"
+          },
+          "linked": {
+            "default": true,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "months": {
+            "default": 60,
+            "maximum": 120.0,
+            "minimum": 12.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "premium": {
+            "default": 65,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Premium",
+            "type": "integer"
+          },
+          "raw_cut_bps": {
+            "default": 7000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Raw Cut Bps",
+            "type": "integer"
+          },
+          "refill": {
+            "default": 14,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Refill",
+            "type": "integer"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingControls"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "$ref": "#/components/schemas/InsuranceRules-Input",
+            "default": {
+              "claim_limit": "90",
+              "deductible": "10",
+              "floor": "60",
+              "group_limit": "3000",
+              "share_bps": 8000,
+              "target": "600"
+            }
+          },
+          "seed": {
+            "default": 42,
+            "exclusiveMaximum": 4294967296.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "surge": {
+            "default": 40,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Surge",
+            "type": "integer"
+          },
+          "wallet": {
+            "default": 6,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Wallet",
+            "type": "integer"
+          }
+        },
+        "title": "JointExperiment",
+        "type": "object"
+      },
+      "JointExperiment-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "buffer": {
+            "default": 10,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Buffer",
+            "type": "integer"
+          },
+          "carry_claims": {
+            "default": true,
+            "title": "Carry Claims",
+            "type": "boolean"
+          },
+          "cash": {
+            "default": 60,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Cash",
+            "type": "integer"
+          },
+          "coordination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Controls"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "demand_cut_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Demand Cut Bps",
+            "type": "integer"
+          },
+          "income": {
+            "default": 12,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Income",
+            "type": "integer"
+          },
+          "initial": {
+            "default": 480,
+            "minimum": 0.0,
+            "title": "Initial",
+            "type": "integer"
+          },
+          "linked": {
+            "default": true,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "months": {
+            "default": 60,
+            "maximum": 120.0,
+            "minimum": 12.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "premium": {
+            "default": 65,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Premium",
+            "type": "integer"
+          },
+          "raw_cut_bps": {
+            "default": 7000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Raw Cut Bps",
+            "type": "integer"
+          },
+          "refill": {
+            "default": 14,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Refill",
+            "type": "integer"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingControls"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "$ref": "#/components/schemas/InsuranceRules-Output",
+            "default": {
+              "claim_limit": "90",
+              "deductible": "10",
+              "floor": "60",
+              "group_limit": "3000",
+              "share_bps": 8000,
+              "target": "600"
+            }
+          },
+          "seed": {
+            "default": 42,
+            "exclusiveMaximum": 4294967296.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "surge": {
+            "default": 40,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Surge",
+            "type": "integer"
+          },
+          "wallet": {
+            "default": 6,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Wallet",
+            "type": "integer"
+          }
+        },
+        "title": "JointExperiment",
+        "type": "object"
+      },
+      "JointMonth": {
+        "properties": {
+          "arrears": {
+            "title": "Arrears",
+            "type": "integer"
+          },
+          "balance": {
+            "title": "Balance",
+            "type": "integer"
+          },
+          "buy_gap": {
+            "title": "Buy Gap",
+            "type": "integer"
+          },
+          "cash": {
+            "title": "Cash",
+            "type": "integer"
+          },
+          "coordination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaults": {
+            "title": "Defaults",
+            "type": "integer"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extra": {
+            "title": "Extra",
+            "type": "integer"
+          },
+          "finance_gap": {
+            "title": "Finance Gap",
+            "type": "integer"
+          },
+          "income": {
+            "title": "Income",
+            "type": "integer"
+          },
+          "indemnity": {
+            "title": "Indemnity",
+            "type": "integer"
+          },
+          "joint": {
+            "title": "Joint",
+            "type": "boolean"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "material_gap": {
+            "title": "Material Gap",
+            "type": "integer"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "outstanding": {
+            "title": "Outstanding",
+            "type": "integer"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "integer"
+          },
+          "premium": {
+            "title": "Premium",
+            "type": "integer"
+          },
+          "produced": {
+            "title": "Produced",
+            "type": "integer"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "integer"
+          },
+          "raw_gap": {
+            "title": "Raw Gap",
+            "type": "integer"
+          },
+          "rebuilt": {
+            "title": "Rebuilt",
+            "type": "integer"
+          },
+          "required": {
+            "title": "Required",
+            "type": "integer"
+          },
+          "reserve": {
+            "title": "Reserve",
+            "type": "integer"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stock": {
+            "title": "Stock",
+            "type": "integer"
+          },
+          "uncovered": {
+            "title": "Uncovered",
+            "type": "integer"
+          },
+          "unpaid": {
+            "title": "Unpaid",
+            "type": "integer"
+          },
+          "wallet": {
+            "title": "Wallet",
+            "type": "integer"
+          },
+          "withheld": {
+            "title": "Withheld",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "loss",
+          "personal",
+          "premium",
+          "withheld",
+          "reserve",
+          "protected",
+          "rebuilt",
+          "indemnity",
+          "uncovered",
+          "outstanding",
+          "unpaid",
+          "balance",
+          "required",
+          "cash",
+          "wallet",
+          "income",
+          "stock",
+          "delivered",
+          "produced",
+          "raw_gap",
+          "buy_gap",
+          "finance_gap",
+          "material_gap",
+          "missed",
+          "extra",
+          "defaults",
+          "arrears",
+          "joint"
+        ],
+        "title": "JointMonth",
+        "type": "object"
+      },
+      "JointReport": {
+        "properties": {
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/JointExperiment-Output"
+          },
+          "recommended": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SAFE",
+                  "LOCAL",
+                  "SHARED",
+                  "BALANCED",
+                  "RECOVERY",
+                  "PRIORITY",
+                  "GUARDED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/JointTrial"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment",
+          "cases",
+          "trials"
+        ],
+        "title": "JointReport",
+        "type": "object"
+      },
+      "JointTrial": {
+        "properties": {
+          "arrears": {
+            "title": "Arrears",
+            "type": "integer"
+          },
+          "audit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buy_gap": {
+            "title": "Buy Gap",
+            "type": "integer"
+          },
+          "defaults": {
+            "title": "Defaults",
+            "type": "integer"
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extra": {
+            "title": "Extra",
+            "type": "integer"
+          },
+          "finance_gap": {
+            "title": "Finance Gap",
+            "type": "integer"
+          },
+          "first_joint": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Joint"
+          },
+          "indemnity": {
+            "title": "Indemnity",
+            "type": "integer"
+          },
+          "joint_months": {
+            "title": "Joint Months",
+            "type": "integer"
+          },
+          "longest_joint": {
+            "title": "Longest Joint",
+            "type": "integer"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "material_gap": {
+            "title": "Material Gap",
+            "type": "integer"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "FIXED_CONTROL",
+              "FIXED",
+              "ADAPTIVE_CONTROL",
+              "ADAPTIVE",
+              "COORDINATED_CONTROL",
+              "COORDINATED",
+              "LOCAL_CONTROL",
+              "LOCAL",
+              "OPEN_CONTROL",
+              "OPEN",
+              "SAFE_CONTROL",
+              "SAFE",
+              "SHARED_CONTROL",
+              "SHARED",
+              "BALANCED_CONTROL",
+              "BALANCED",
+              "RECOVERY_CONTROL",
+              "RECOVERY",
+              "PRIORITY_CONTROL",
+              "PRIORITY",
+              "GUARDED_CONTROL",
+              "GUARDED"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "objections": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "PERSONAL",
+                    "BUYERS",
+                    "PRODUCERS",
+                    "INSURANCE",
+                    "OUTPUT",
+                    "WAIT",
+                    "LOST",
+                    "COST",
+                    "URGENT",
+                    "DISPLACED",
+                    "ENTRY",
+                    "BASELINE",
+                    "VALUE"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objections"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "integer"
+          },
+          "premium": {
+            "title": "Premium",
+            "type": "integer"
+          },
+          "produced": {
+            "title": "Produced",
+            "type": "integer"
+          },
+          "rebuilt": {
+            "title": "Rebuilt",
+            "type": "integer"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/JointMonth"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "uncovered": {
+            "title": "Uncovered",
+            "type": "integer"
+          },
+          "withheld": {
+            "title": "Withheld",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "joint_months",
+          "first_joint",
+          "longest_joint",
+          "premium",
+          "withheld",
+          "rebuilt",
+          "loss",
+          "personal",
+          "indemnity",
+          "uncovered",
+          "produced",
+          "buy_gap",
+          "finance_gap",
+          "material_gap",
+          "missed",
+          "extra",
+          "defaults",
+          "arrears",
+          "timeline"
+        ],
+        "title": "JointTrial",
+        "type": "object"
+      },
       "KeyRotationDecisionRequest": {
         "properties": {
           "approve": {
@@ -11717,6 +14528,15 @@
         ],
         "title": "KeyRotationRequest",
         "type": "object"
+      },
+      "Layer": {
+        "enum": [
+          "ROLE",
+          "DEBTOR",
+          "SURETY"
+        ],
+        "title": "Layer",
+        "type": "string"
       },
       "LiabilityAssessmentRequest": {
         "properties": {
@@ -12872,6 +15692,123 @@
         "title": "LogisticsTransitionRequest",
         "type": "object"
       },
+      "LossStressRequest": {
+        "additionalProperties": false,
+        "description": "Amounts are hypothetical signed limits, never account or member identifiers.",
+        "properties": {
+          "appeal_pending": {
+            "default": false,
+            "title": "Appeal Pending",
+            "type": "boolean"
+          },
+          "debtor": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Debtor"
+          },
+          "fault": {
+            "$ref": "#/components/schemas/FaultClass"
+          },
+          "loss": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Loss"
+          },
+          "returned": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Returned"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Role"
+          },
+          "role_loss": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Loss"
+          },
+          "scale": {
+            "default": 2,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Scale",
+            "type": "integer"
+          },
+          "sureties": {
+            "items": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 32,
+            "title": "Sureties",
+            "type": "array"
+          }
+        },
+        "required": [
+          "loss",
+          "returned",
+          "role",
+          "role_loss",
+          "debtor",
+          "sureties",
+          "fault"
+        ],
+        "title": "LossStressRequest",
+        "type": "object"
+      },
       "LotAttestRequest": {
         "properties": {
           "evidence_ids": {
@@ -13785,6 +16722,134 @@
           "expires_at"
         ],
         "title": "MaterialLot",
+        "type": "object"
+      },
+      "MemberAudit": {
+        "properties": {
+          "direct_loss": {
+            "title": "Direct Loss",
+            "type": "integer"
+          },
+          "end_change": {
+            "title": "End Change",
+            "type": "integer"
+          },
+          "first_breach": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Breach"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberBenefits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worst_drop": {
+            "title": "Worst Drop",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "role",
+          "number",
+          "direct_loss",
+          "worst_drop",
+          "first_breach",
+          "end_change"
+        ],
+        "title": "MemberAudit",
+        "type": "object"
+      },
+      "MemberBenefits": {
+        "properties": {
+          "buyer_support": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Support"
+          },
+          "compensation": {
+            "title": "Compensation",
+            "type": "integer"
+          },
+          "contribution": {
+            "title": "Contribution",
+            "type": "integer"
+          },
+          "dividend": {
+            "title": "Dividend",
+            "type": "integer"
+          },
+          "first_wallet_gap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Wallet Gap"
+          },
+          "insurance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance"
+          },
+          "maker_support": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maker Support"
+          },
+          "worst_wallet_gap": {
+            "title": "Worst Wallet Gap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contribution",
+          "compensation",
+          "dividend",
+          "worst_wallet_gap",
+          "first_wallet_gap"
+        ],
+        "title": "MemberBenefits",
         "type": "object"
       },
       "MemberCollection": {
@@ -15005,6 +18070,122 @@
         "title": "MemberMergeDecisionRequest",
         "type": "object"
       },
+      "MemberOutcome": {
+        "properties": {
+          "delta": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Delta",
+            "type": "string"
+          },
+          "free_after": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Free After",
+            "type": "string"
+          },
+          "limit": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Limit",
+            "type": "string"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "integer"
+          },
+          "loss": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Loss",
+            "type": "string"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "owned": {
+            "title": "Owned",
+            "type": "integer"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "received": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Received",
+            "type": "string"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShareLine_Decimal_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          },
+          "unpaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unpaid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "locked",
+          "owned",
+          "spent",
+          "received",
+          "paid",
+          "unpaid",
+          "free_after",
+          "delta",
+          "loss",
+          "limit"
+        ],
+        "title": "MemberOutcome",
+        "type": "object"
+      },
+      "MemberProjection": {
+        "properties": {
+          "after": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Before",
+            "type": "string"
+          },
+          "cash": {
+            "$ref": "#/components/schemas/CashProjection"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "suggested": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Suggested",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "cash",
+          "before",
+          "suggested",
+          "after"
+        ],
+        "title": "MemberProjection",
+        "type": "object"
+      },
       "MemberResponse": {
         "properties": {
           "created_at": {
@@ -15275,6 +18456,54 @@
         "title": "MembershipTransitionRequest",
         "type": "object"
       },
+      "MissedInvoice": {
+        "properties": {
+          "cash_before": {
+            "title": "Cash Before",
+            "type": "integer"
+          },
+          "control_missed": {
+            "title": "Control Missed",
+            "type": "integer"
+          },
+          "due": {
+            "title": "Due",
+            "type": "integer"
+          },
+          "member": {
+            "title": "Member",
+            "type": "integer"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          },
+          "premium": {
+            "title": "Premium",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "member",
+          "cash_before",
+          "premium",
+          "due",
+          "paid",
+          "missed",
+          "control_missed"
+        ],
+        "title": "MissedInvoice",
+        "type": "object"
+      },
       "Month": {
         "properties": {
           "action": {
@@ -15438,6 +18667,44 @@
           "rejected"
         ],
         "title": "Month",
+        "type": "object"
+      },
+      "Move": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "TRANSFER",
+              "OWN",
+              "SPOT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lots": {
+            "title": "Lots",
+            "type": "integer"
+          },
+          "producer": {
+            "title": "Producer",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "producer",
+          "buyer",
+          "lots"
+        ],
+        "title": "Move",
         "type": "object"
       },
       "NeedCategory": {
@@ -17048,6 +20315,154 @@
           "issued_crisis_forms"
         ],
         "title": "OperationalSnapshotResponse",
+        "type": "object"
+      },
+      "Order": {
+        "enum": [
+          "ROLE_FIRST_V1",
+          "GUARANTEE_FIRST",
+          "PROPORTIONAL"
+        ],
+        "title": "Order",
+        "type": "string"
+      },
+      "OrderImpact": {
+        "properties": {
+          "displaced": {
+            "title": "Displaced",
+            "type": "integer"
+          },
+          "first": {
+            "title": "First",
+            "type": "integer"
+          },
+          "first_displaced": {
+            "title": "First Displaced",
+            "type": "integer"
+          },
+          "first_filled": {
+            "title": "First Filled",
+            "type": "integer"
+          },
+          "immediate": {
+            "title": "Immediate",
+            "type": "integer"
+          },
+          "late_value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Late Value",
+            "type": "string"
+          },
+          "local_shortfall": {
+            "title": "Local Shortfall",
+            "type": "integer"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "integer"
+          },
+          "protected_filled": {
+            "title": "Protected Filled",
+            "type": "integer"
+          },
+          "urgent": {
+            "title": "Urgent",
+            "type": "integer"
+          },
+          "urgent_displaced": {
+            "title": "Urgent Displaced",
+            "type": "integer"
+          },
+          "urgent_filled": {
+            "title": "Urgent Filled",
+            "type": "integer"
+          },
+          "wait_loss": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wait Loss",
+            "type": "string"
+          }
+        },
+        "required": [
+          "immediate",
+          "urgent",
+          "urgent_filled",
+          "first",
+          "first_filled",
+          "protected",
+          "protected_filled",
+          "displaced",
+          "urgent_displaced",
+          "first_displaced",
+          "local_shortfall",
+          "wait_loss",
+          "late_value"
+        ],
+        "title": "OrderImpact",
+        "type": "object"
+      },
+      "OrderPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "first_months": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 120.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 12,
+                "minItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Months"
+          },
+          "new_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "New Bps",
+            "type": "integer"
+          },
+          "urgent_by_buyer": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 3.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxItems": 12,
+                "minItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgent By Buyer"
+          },
+          "urgent_lots": {
+            "default": 1,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Urgent Lots",
+            "type": "integer"
+          },
+          "wait_cost_bps": {
+            "default": 750,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Wait Cost Bps",
+            "type": "integer"
+          }
+        },
+        "title": "OrderPolicy",
         "type": "object"
       },
       "OriginalDecisionRequest": {
@@ -18747,6 +22162,499 @@
         "title": "PositionResponse",
         "type": "object"
       },
+      "PremiumEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PremiumReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "PremiumEnvelope",
+        "type": "object"
+      },
+      "PremiumExperiment-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "buffer": {
+            "default": 10,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Buffer",
+            "type": "integer"
+          },
+          "carry_claims": {
+            "default": true,
+            "title": "Carry Claims",
+            "type": "boolean"
+          },
+          "cash": {
+            "default": 40,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Cash",
+            "type": "integer"
+          },
+          "income": {
+            "default": 12,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Income",
+            "type": "integer"
+          },
+          "initial": {
+            "default": 480,
+            "minimum": 0.0,
+            "title": "Initial",
+            "type": "integer"
+          },
+          "linked": {
+            "default": true,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "months": {
+            "default": 60,
+            "maximum": 120.0,
+            "minimum": 12.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "premium": {
+            "default": 65,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Premium",
+            "type": "integer"
+          },
+          "refill": {
+            "default": 14,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Refill",
+            "type": "integer"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/InsuranceRules-Input",
+            "default": {
+              "claim_limit": "90",
+              "deductible": "10",
+              "floor": "60",
+              "group_limit": "3000",
+              "share_bps": 8000,
+              "target": "600"
+            }
+          },
+          "seed": {
+            "default": 42,
+            "exclusiveMaximum": 4294967296.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "surge": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Surge",
+            "type": "integer"
+          }
+        },
+        "title": "PremiumExperiment",
+        "type": "object"
+      },
+      "PremiumExperiment-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "buffer": {
+            "default": 10,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Buffer",
+            "type": "integer"
+          },
+          "carry_claims": {
+            "default": true,
+            "title": "Carry Claims",
+            "type": "boolean"
+          },
+          "cash": {
+            "default": 40,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Cash",
+            "type": "integer"
+          },
+          "income": {
+            "default": 12,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Income",
+            "type": "integer"
+          },
+          "initial": {
+            "default": 480,
+            "minimum": 0.0,
+            "title": "Initial",
+            "type": "integer"
+          },
+          "linked": {
+            "default": true,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "months": {
+            "default": 60,
+            "maximum": 120.0,
+            "minimum": 12.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "premium": {
+            "default": 65,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Premium",
+            "type": "integer"
+          },
+          "refill": {
+            "default": 14,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Refill",
+            "type": "integer"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/InsuranceRules-Output",
+            "default": {
+              "claim_limit": "90",
+              "deductible": "10",
+              "floor": "60",
+              "group_limit": "3000",
+              "share_bps": 8000,
+              "target": "600"
+            }
+          },
+          "seed": {
+            "default": 42,
+            "exclusiveMaximum": 4294967296.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "surge": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Surge",
+            "type": "integer"
+          }
+        },
+        "title": "PremiumExperiment",
+        "type": "object"
+      },
+      "PremiumLine": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "capacity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Capacity",
+            "type": "string"
+          },
+          "committed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Committed",
+            "type": "string"
+          },
+          "member_id": {
+            "title": "Member Id",
+            "type": "string"
+          },
+          "spare": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spare",
+            "type": "string"
+          },
+          "weight": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Weight",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "weight",
+          "spare",
+          "committed",
+          "capacity",
+          "amount",
+          "blocked"
+        ],
+        "title": "PremiumLine",
+        "type": "object"
+      },
+      "PremiumMonth": {
+        "properties": {
+          "arrears": {
+            "title": "Arrears",
+            "type": "integer"
+          },
+          "balance": {
+            "title": "Balance",
+            "type": "integer"
+          },
+          "cash": {
+            "title": "Cash",
+            "type": "integer"
+          },
+          "defaults": {
+            "title": "Defaults",
+            "type": "integer"
+          },
+          "depleted": {
+            "title": "Depleted",
+            "type": "integer"
+          },
+          "direct": {
+            "title": "Direct",
+            "type": "integer"
+          },
+          "exhausted_groups": {
+            "title": "Exhausted Groups",
+            "type": "integer"
+          },
+          "extra": {
+            "title": "Extra",
+            "type": "integer"
+          },
+          "income": {
+            "title": "Income",
+            "type": "integer"
+          },
+          "indemnity": {
+            "title": "Indemnity",
+            "type": "integer"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "outstanding": {
+            "title": "Outstanding",
+            "type": "integer"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "integer"
+          },
+          "premium": {
+            "title": "Premium",
+            "type": "integer"
+          },
+          "rebuilt": {
+            "title": "Rebuilt",
+            "type": "integer"
+          },
+          "required": {
+            "title": "Required",
+            "type": "integer"
+          },
+          "uncovered": {
+            "title": "Uncovered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "income",
+          "cash",
+          "rebuilt",
+          "premium",
+          "personal",
+          "indemnity",
+          "loss",
+          "uncovered",
+          "outstanding",
+          "depleted",
+          "balance",
+          "required",
+          "exhausted_groups",
+          "missed",
+          "direct",
+          "extra",
+          "defaults",
+          "arrears"
+        ],
+        "title": "PremiumMonth",
+        "type": "object"
+      },
+      "PremiumReport": {
+        "properties": {
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/PremiumExperiment-Output"
+          },
+          "last_incident": {
+            "title": "Last Incident",
+            "type": "integer"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/PremiumTrial"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment",
+          "cases",
+          "last_incident",
+          "trials"
+        ],
+        "title": "PremiumReport",
+        "type": "object"
+      },
+      "PremiumTrial": {
+        "properties": {
+          "above_target_months": {
+            "title": "Above Target Months",
+            "type": "integer"
+          },
+          "arrears": {
+            "title": "Arrears",
+            "type": "integer"
+          },
+          "defaults": {
+            "title": "Defaults",
+            "type": "integer"
+          },
+          "direct": {
+            "title": "Direct",
+            "type": "integer"
+          },
+          "extra": {
+            "title": "Extra",
+            "type": "integer"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissedInvoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "indemnity": {
+            "title": "Indemnity",
+            "type": "integer"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "NONE",
+              "FLAT",
+              "RISK",
+              "PROTECTED"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "outstanding": {
+            "title": "Outstanding",
+            "type": "integer"
+          },
+          "peak_arrears": {
+            "title": "Peak Arrears",
+            "type": "integer"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "integer"
+          },
+          "premium": {
+            "title": "Premium",
+            "type": "integer"
+          },
+          "rebuilt": {
+            "title": "Rebuilt",
+            "type": "integer"
+          },
+          "short_months": {
+            "title": "Short Months",
+            "type": "integer"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/PremiumMonth"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "uncovered": {
+            "title": "Uncovered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "premium",
+          "rebuilt",
+          "loss",
+          "personal",
+          "indemnity",
+          "uncovered",
+          "outstanding",
+          "short_months",
+          "above_target_months",
+          "direct",
+          "extra",
+          "defaults",
+          "arrears",
+          "peak_arrears",
+          "first",
+          "timeline"
+        ],
+        "title": "PremiumTrial",
+        "type": "object"
+      },
       "PreviewApprovalRequest": {
         "properties": {
           "expected_version": {
@@ -18833,6 +22741,43 @@
           "roles"
         ],
         "title": "PrincipalResponse",
+        "type": "object"
+      },
+      "PriorityAudit": {
+        "properties": {
+          "buyers": {
+            "items": {
+              "$ref": "#/components/schemas/OrderImpact"
+            },
+            "title": "Buyers",
+            "type": "array"
+          },
+          "difference": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Difference",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OrderImpact"
+          },
+          "value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "totals",
+          "buyers",
+          "value",
+          "difference"
+        ],
+        "title": "PriorityAudit",
         "type": "object"
       },
       "PrivacyScope": {
@@ -22355,6 +26300,16 @@
             "title": "Grants",
             "type": "array"
           },
+          "insurance_rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsuranceRules-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "member_id": {
             "anyOf": [
               {
@@ -24002,6 +27957,509 @@
         "title": "RoundingMode",
         "type": "string"
       },
+      "RoutingAudit": {
+        "properties": {
+          "breaches": {
+            "title": "Breaches",
+            "type": "integer"
+          },
+          "freight": {
+            "title": "Freight",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberAudit"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "integer"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenefitAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storage": {
+            "title": "Storage",
+            "type": "integer"
+          },
+          "transferred": {
+            "title": "Transferred",
+            "type": "integer"
+          },
+          "unfinished": {
+            "title": "Unfinished",
+            "type": "integer"
+          },
+          "worst_drop": {
+            "title": "Worst Drop",
+            "type": "integer"
+          },
+          "worst_loss": {
+            "title": "Worst Loss",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "transferred",
+          "replaced",
+          "storage",
+          "freight",
+          "unfinished",
+          "worst_loss",
+          "worst_drop",
+          "breaches",
+          "members"
+        ],
+        "title": "RoutingAudit",
+        "type": "object"
+      },
+      "RoutingControls": {
+        "additionalProperties": false,
+        "properties": {
+          "freight": {
+            "default": 1,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Freight",
+            "type": "integer"
+          },
+          "initial": {
+            "default": 1,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Initial",
+            "type": "integer"
+          },
+          "loss_limit": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Loss Limit",
+            "type": "integer"
+          },
+          "neighbors": {
+            "default": 3,
+            "maximum": 11.0,
+            "minimum": 0.0,
+            "title": "Neighbors",
+            "type": "integer"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharingRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storage_cost": {
+            "default": 1,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Storage Cost",
+            "type": "integer"
+          },
+          "substitute": {
+            "default": true,
+            "title": "Substitute",
+            "type": "boolean"
+          },
+          "transfer": {
+            "default": true,
+            "title": "Transfer",
+            "type": "boolean"
+          },
+          "transfer_price": {
+            "default": 2,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Transfer Price",
+            "type": "integer"
+          }
+        },
+        "title": "RoutingControls",
+        "type": "object"
+      },
+      "RoutingEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoutingPlan"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "RoutingEnvelope",
+        "type": "object"
+      },
+      "RoutingMonth": {
+        "properties": {
+          "debt": {
+            "title": "Debt",
+            "type": "integer"
+          },
+          "dynamic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenefitDecision_int_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freight": {
+            "title": "Freight",
+            "type": "integer"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "optimal": {
+            "title": "Optimal",
+            "type": "boolean"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "integer"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharingTotals_int_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spot": {
+            "title": "Spot",
+            "type": "integer"
+          },
+          "storage": {
+            "title": "Storage",
+            "type": "integer"
+          },
+          "transferred": {
+            "title": "Transferred",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "transferred",
+          "replaced",
+          "spot",
+          "storage",
+          "paid",
+          "debt",
+          "freight",
+          "loss",
+          "optimal"
+        ],
+        "title": "RoutingMonth",
+        "type": "object"
+      },
+      "RoutingPlan": {
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/CoordinationPlan"
+          },
+          "dynamic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenefitDecision_Decimal_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filled": {
+            "title": "Filled",
+            "type": "integer"
+          },
+          "freight": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Freight",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberOutcome"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/Move"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "optimal": {
+            "title": "Optimal",
+            "type": "boolean"
+          },
+          "produced": {
+            "title": "Produced",
+            "type": "integer"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "integer"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharingTotals_Decimal_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spot_used": {
+            "title": "Spot Used",
+            "type": "integer"
+          },
+          "storage": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Storage",
+            "type": "string"
+          },
+          "storage_before": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Storage Before",
+            "type": "string"
+          },
+          "transferred": {
+            "title": "Transferred",
+            "type": "integer"
+          },
+          "unpaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unpaid",
+            "type": "string"
+          },
+          "unrestricted": {
+            "title": "Unrestricted",
+            "type": "integer"
+          },
+          "unrestricted_optimal": {
+            "title": "Unrestricted Optimal",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "baseline",
+          "produced",
+          "filled",
+          "unrestricted",
+          "transferred",
+          "replaced",
+          "spot_used",
+          "storage_before",
+          "storage",
+          "freight",
+          "unpaid",
+          "optimal",
+          "unrestricted_optimal",
+          "moves",
+          "members"
+        ],
+        "title": "RoutingPlan",
+        "type": "object"
+      },
+      "RoutingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_bps": {
+            "default": 2000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Discount Bps",
+            "type": "integer"
+          },
+          "freight": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Freight"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyLink"
+            },
+            "maxItems": 32,
+            "title": "Links",
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/BatchOrder"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Orders",
+            "type": "array"
+          },
+          "pace_bps": {
+            "default": 10000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Pace Bps",
+            "type": "integer"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Raw"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharingRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOffer"
+            },
+            "maxItems": 100,
+            "title": "Sources",
+            "type": "array"
+          },
+          "stock": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Stock",
+            "type": "integer"
+          },
+          "storage": {
+            "default": 12,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Storage",
+            "type": "integer"
+          },
+          "storage_cost": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Storage Cost"
+          },
+          "supply": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Supply",
+            "type": "integer"
+          },
+          "transfer_price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Transfer Price"
+          },
+          "wage": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Wage"
+          }
+        },
+        "required": [
+          "price",
+          "raw",
+          "wage",
+          "stock",
+          "supply",
+          "orders",
+          "storage_cost",
+          "freight",
+          "transfer_price",
+          "sources",
+          "links"
+        ],
+        "title": "RoutingRequest",
+        "type": "object"
+      },
       "RuleCatalogEnvelope": {
         "properties": {
           "data": {
@@ -24309,6 +28767,51 @@
           "created_at"
         ],
         "title": "ScanResponse",
+        "type": "object"
+      },
+      "Scenario": {
+        "properties": {
+          "amounts": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Amounts",
+            "type": "object"
+          },
+          "debtor": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Debtor",
+            "type": "string"
+          },
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "role": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Role",
+            "type": "string"
+          },
+          "surety": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Surety",
+            "type": "string"
+          },
+          "uncovered": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Uncovered",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order",
+          "amounts",
+          "role",
+          "debtor",
+          "surety",
+          "uncovered"
+        ],
+        "title": "Scenario",
         "type": "object"
       },
       "SearchCandidateView": {
@@ -24701,6 +29204,56 @@
           "break_glass_grants"
         ],
         "title": "SecurityStateResponse",
+        "type": "object"
+      },
+      "SeriesEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SeriesReport"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "SeriesEnvelope",
+        "type": "object"
+      },
+      "SeriesReport": {
+        "properties": {
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/InsuranceOutcome"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/Experiment-Output"
+          },
+          "last_incident": {
+            "title": "Last Incident",
+            "type": "integer"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/InsuranceMonth"
+            },
+            "title": "Timeline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment",
+          "last_incident",
+          "comparisons",
+          "timeline"
+        ],
+        "title": "SeriesReport",
         "type": "object"
       },
       "ServiceClientChangeRequest": {
@@ -25658,6 +30211,256 @@
         "title": "ShareContour",
         "type": "string"
       },
+      "ShareLine_Decimal_": {
+        "properties": {
+          "buyer_support": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Support"
+          },
+          "compensation": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Compensation",
+            "type": "string"
+          },
+          "contribution": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Contribution",
+            "type": "string"
+          },
+          "dividend": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Dividend",
+            "type": "string"
+          },
+          "insurance": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance"
+          },
+          "maker_support": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maker Support"
+          },
+          "net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net",
+            "type": "string"
+          },
+          "protected": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Protected",
+            "type": "string"
+          },
+          "unpaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unpaid",
+            "type": "string"
+          },
+          "wallet_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wallet Gap",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contribution",
+          "compensation",
+          "dividend",
+          "net",
+          "protected",
+          "wallet_gap",
+          "unpaid"
+        ],
+        "title": "ShareLine",
+        "type": "object"
+      },
+      "SharingRules": {
+        "additionalProperties": false,
+        "properties": {
+          "adaptive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenefitPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pool_bps": {
+            "default": 7500,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Pool Bps",
+            "type": "integer"
+          },
+          "protect_bps": {
+            "default": 10000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Protect Bps",
+            "type": "integer"
+          },
+          "reserve_lots": {
+            "default": 2,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Reserve Lots",
+            "type": "integer"
+          }
+        },
+        "title": "SharingRules",
+        "type": "object"
+      },
+      "SharingTotals_Decimal_": {
+        "properties": {
+          "balance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "contributed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Contributed",
+            "type": "string"
+          },
+          "dividends": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Dividends",
+            "type": "string"
+          },
+          "margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Margin",
+            "type": "string"
+          },
+          "needed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Needed",
+            "type": "string"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "paid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "unpaid": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unpaid",
+            "type": "string"
+          },
+          "wallet_gap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wallet Gap",
+            "type": "string"
+          },
+          "wallet_need": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Wallet Need",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening",
+          "margin",
+          "contributed",
+          "wallet_need",
+          "wallet_gap",
+          "needed",
+          "paid",
+          "unpaid",
+          "dividends",
+          "balance"
+        ],
+        "title": "SharingTotals",
+        "type": "object"
+      },
+      "SharingTotals_int_": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "integer"
+          },
+          "contributed": {
+            "title": "Contributed",
+            "type": "integer"
+          },
+          "dividends": {
+            "title": "Dividends",
+            "type": "integer"
+          },
+          "margin": {
+            "title": "Margin",
+            "type": "integer"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "opening": {
+            "title": "Opening",
+            "type": "integer"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          },
+          "unpaid": {
+            "title": "Unpaid",
+            "type": "integer"
+          },
+          "wallet_gap": {
+            "title": "Wallet Gap",
+            "type": "integer"
+          },
+          "wallet_need": {
+            "title": "Wallet Need",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opening",
+          "margin",
+          "contributed",
+          "wallet_need",
+          "wallet_gap",
+          "needed",
+          "paid",
+          "unpaid",
+          "dividends",
+          "balance"
+        ],
+        "title": "SharingTotals",
+        "type": "object"
+      },
       "Shift": {
         "additionalProperties": false,
         "properties": {
@@ -26309,6 +31112,56 @@
         "title": "SourceMix",
         "type": "object"
       },
+      "SourceOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "idle_stock": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Idle Stock",
+            "type": "integer"
+          },
+          "loss_limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,26}|(?=[\\d.]{1,39}0*$)\\d{0,26}\\.\\d{0,12}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Loss Limit"
+          },
+          "member_id": {
+            "format": "uuid",
+            "title": "Member Id",
+            "type": "string"
+          },
+          "release": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Release",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member_id"
+        ],
+        "title": "SourceOffer",
+        "type": "object"
+      },
       "Stage": {
         "additionalProperties": false,
         "properties": {
@@ -26522,6 +31375,23 @@
         "title": "StepUpResponse",
         "type": "object"
       },
+      "StressEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CoveragePlan"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "title": "StressEnvelope",
+        "type": "object"
+      },
       "SupplyCatalog": {
         "properties": {
           "as_of": {
@@ -26586,6 +31456,37 @@
           "request_id"
         ],
         "title": "SupplyEnvelope",
+        "type": "object"
+      },
+      "SupplyLink": {
+        "additionalProperties": false,
+        "properties": {
+          "producer_id": {
+            "format": "uuid",
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "substitute": {
+            "default": false,
+            "title": "Substitute",
+            "type": "boolean"
+          },
+          "transfer": {
+            "default": false,
+            "title": "Transfer",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_id",
+          "producer_id"
+        ],
+        "title": "SupplyLink",
         "type": "object"
       },
       "SupplyRoute": {
@@ -48568,6 +53469,54 @@
         ]
       }
     },
+    "/api/v1/risk/liability-cases/{case_id}/coverage": {
+      "get": {
+        "operationId": "preview_coverage_api_v1_risk_liability_cases__case_id__coverage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Coverage",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
     "/api/v1/risk/policies": {
       "get": {
         "operationId": "list_policies_api_v1_risk_policies_get",
@@ -48911,6 +53860,550 @@
         ]
       }
     },
+    "/api/v1/risk/policies/{policy_id}/insurance": {
+      "get": {
+        "operationId": "insurance_details_api_v1_risk_policies__policy_id__insurance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsuranceEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Insurance Details",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/insurance/coordination": {
+      "post": {
+        "operationId": "insurance_coordination_api_v1_risk_policies__policy_id__insurance_coordination_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoordinationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinationEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Insurance Coordination",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/insurance/forecast": {
+      "post": {
+        "operationId": "insurance_forecast_api_v1_risk_policies__policy_id__insurance_forecast_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundingEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Insurance Forecast",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/insurance/joint-stress": {
+      "post": {
+        "operationId": "joint_stress_api_v1_risk_policies__policy_id__insurance_joint_stress_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JointExperiment-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JointEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Joint Stress",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/insurance/premiums/stress": {
+      "post": {
+        "operationId": "premium_stress_api_v1_risk_policies__policy_id__insurance_premiums_stress_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PremiumExperiment-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PremiumEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Premium Stress",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/insurance/proposals": {
+      "post": {
+        "operationId": "propose_insurance_api_v1_risk_policies__policy_id__insurance_proposals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cooperative_clearing__api__identity_schemas__CommandEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Propose Insurance",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/insurance/redistribution": {
+      "post": {
+        "operationId": "insurance_redistribution_api_v1_risk_policies__policy_id__insurance_redistribution_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Insurance Redistribution",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/insurance/stress": {
+      "post": {
+        "operationId": "insurance_stress_api_v1_risk_policies__policy_id__insurance_stress_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Experiment-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Insurance Stress",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/insurance/{proposal_id}/decision": {
+      "post": {
+        "operationId": "decide_insurance_api_v1_risk_policies__policy_id__insurance__proposal_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cooperative_clearing__api__identity_schemas__CommandEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Insurance",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
     "/api/v1/risk/policies/{policy_id}/liquidity": {
       "get": {
         "operationId": "liquidity_details_api_v1_risk_policies__policy_id__liquidity_get",
@@ -49011,6 +54504,64 @@
           }
         ],
         "summary": "Liquidity Details",
+        "tags": [
+          "bounded-risk"
+        ]
+      }
+    },
+    "/api/v1/risk/policies/{policy_id}/loss-stress": {
+      "post": {
+        "operationId": "stress_coverage_api_v1_risk_policies__policy_id__loss_stress_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LossStressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StressEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stress Coverage",
         "tags": [
           "bounded-risk"
         ]

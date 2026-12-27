@@ -39,11 +39,16 @@ from cooperative_clearing.modules.risk.application.common import (
     risk_owner_actor,
     risk_role_actor,
 )
+from cooperative_clearing.modules.risk.application.coverage import coverage_book
 from cooperative_clearing.modules.risk.application.exposure import (
     active_reservations,
     check_commitment_terms,
     lock_cooperative,
     related_group,
+)
+from cooperative_clearing.modules.risk.application.insurance import (
+    depleted_balances,
+    require_uninsured,
 )
 from cooperative_clearing.modules.risk.application.liquidity import (
     LiquidityDraft,
@@ -52,7 +57,12 @@ from cooperative_clearing.modules.risk.application.liquidity import (
     validate_draft,
     valuation,
 )
+from cooperative_clearing.modules.risk.application.receipts import (
+    payment_reference,
+    unique_movement,
+)
 from cooperative_clearing.modules.risk.application.trade import check_group_merge, trade_terms
+from cooperative_clearing.modules.risk.domain.loss_coverage import Order
 from cooperative_clearing.modules.risk.domain.types import (
     AccountAmounts,
     AccountStatus,
@@ -470,6 +480,7 @@ class RiskService:
         expected_version: int,
         idempotency_key: str,
         request_id: UUID | None,
+        restore_only: bool = False,
     ) -> RiskCommandResult:
         account = await session.get(ShareAccount, account_id, with_for_update=True)
         if account is None:
@@ -485,6 +496,8 @@ class RiskService:
             "expected_version": expected_version,
             "evidence_ids": [str(value) for value in evidence_ids],
         }
+        if restore_only:
+            payload["restore_only"] = True
         record, replay = await begin_risk_command(
             session, principal, "RISK_SHARE_CONTRIBUTE", idempotency_key, payload
         )
@@ -498,6 +511,23 @@ class RiskService:
         evidence = await EvidenceService.require_ready(
             session, account.cooperative_id, evidence_ids, required=True
         )
+        await lock_cooperative(session, account.cooperative_id)
+        if restore_only and any(
+            item.kind != "RISK_SHARE_CONTRIBUTION" or item.created_by_user_id != principal.user_id
+            for item in evidence
+        ):
+            raise risk_error("RESTORATION_EVIDENCE", 403)
+        reference = payment_reference(source)
+        for receipt in evidence:
+            await unique_movement(
+                session, account.cooperative_id, reference, receipt.expected_sha256
+            )
+        if restore_only:
+            gaps = await depleted_balances(
+                session, account.cooperative_id, account.denomination, account.id
+            )
+            if contribution > gaps.get(account.id, Decimal(0)):
+                raise risk_error("RESTORATION_EXCEEDS_DEBIT", 409)
         entry_id = uuid4()
         evidence_refs = tuple(self._evidence_payload(evidence))
         event = await self.journal.append(
@@ -509,6 +539,8 @@ class RiskService:
             actor=actor,
             payload={
                 **payload,
+                "reference_hash": reference,
+                "receipt_hashes": [item.expected_sha256 for item in evidence],
                 "contribution_id": str(entry_id),
                 "balance_before": decimal_text(account.balance),
                 "balance_after": decimal_text(new_balance),
@@ -817,6 +849,7 @@ class RiskService:
             "amount_reserved": decimal_text(amount),
             "max_loss": decimal_text(loss),
             "coverage_ratio": decimal_text(ratio),
+            "coverage_rule": Order.ROLE_FIRST.value,
             "starts_at": start.isoformat(),
             "expires_at": expiry.isoformat(),
             "release_condition": self._text(release_condition, "RELEASE_CONDITION_INVALID", 4000),
@@ -1131,6 +1164,7 @@ class RiskService:
         if replay is not None:
             return replay
         self._version(commitment.version, expected_version)
+        await lock_cooperative(session, commitment.cooperative_id)
         if commitment.status not in {
             CommitmentStatus.PROPOSED.value,
             CommitmentStatus.ACTIVE.value,
@@ -1143,6 +1177,21 @@ class RiskService:
             )
         ):
             raise risk_error("COMMITMENT_COMPENSATION_PENDING", 409)
+        if (
+            commitment.status == CommitmentStatus.ACTIVE
+            and datetime.now(UTC) < commitment.expires_at
+        ):
+            # Releasing a senior source would silently make someone else pay its share.
+            claim = await session.scalar(
+                select(LiabilityCase).where(
+                    LiabilityCase.commitment_id == commitment.id,
+                    LiabilityCase.status != LiabilityStatus.CLOSED,
+                )
+            )
+            if claim:
+                book = await coverage_book(session, claim)
+                if book.plan.scenarios[0].amounts.get(str(claim.id)):
+                    raise risk_error("COMMITMENT_LIABILITY_PENDING", 409)
         evidence = await EvidenceService.require_ready(
             session, commitment.cooperative_id, evidence_ids, required=True
         )
@@ -1272,6 +1321,8 @@ class RiskService:
         )
         if replay is not None:
             return replay
+        await lock_cooperative(session, commitment.cooperative_id)
+        await require_uninsured(session, commitment)
         case_id = uuid4()
         event = await self.journal.append(
             session,

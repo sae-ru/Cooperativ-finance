@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, false, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -20,9 +21,32 @@ from cooperative_clearing.api.dependencies import (
 )
 from cooperative_clearing.api.identity_schemas import CommandEnvelope
 from cooperative_clearing.api.identity_schemas import CommandResult as ApiCommandResult
+from cooperative_clearing.modules.clearing.stress.insurance import (
+    Experiment,
+    SeriesReport,
+    simulate,
+)
+from cooperative_clearing.modules.clearing.stress.joint import (
+    JointExperiment,
+    JointReport,
+    compare_joint,
+)
+from cooperative_clearing.modules.clearing.stress.premiums import (
+    PremiumExperiment,
+    PremiumReport,
+    compare_premiums,
+)
 from cooperative_clearing.modules.identity.domain.types import Principal, RoleCode
-from cooperative_clearing.modules.risk.application.common import RiskCommandResult
-from cooperative_clearing.modules.risk.application.compensation import CompensationService
+from cooperative_clearing.modules.risk.application.common import RiskCommandResult, risk_role_actor
+from cooperative_clearing.modules.risk.application.compensation import (
+    COMPENSATION_OPERATOR_ROLES,
+    CompensationService,
+)
+from cooperative_clearing.modules.risk.application.coverage import (
+    CoverageBook,
+    LossStressRequest,
+    coverage_book,
+)
 from cooperative_clearing.modules.risk.application.cycle import (
     CycleReport,
     CycleRequest,
@@ -35,8 +59,14 @@ from cooperative_clearing.modules.risk.application.demand import (
     catalog,
     plan_demand,
 )
+from cooperative_clearing.modules.risk.application.insurance import (
+    InsuranceReport,
+    insurance_report,
+)
 from cooperative_clearing.modules.risk.application.liquidity import LiquidityDraft, LiquidityReport
+from cooperative_clearing.modules.risk.application.premiums import ForecastRequest
 from cooperative_clearing.modules.risk.application.reserve import (
+    InsuranceProposal,
     Pool,
     ReserveDecision,
     ReserveProposal,
@@ -45,6 +75,18 @@ from cooperative_clearing.modules.risk.application.reserve import (
 )
 from cooperative_clearing.modules.risk.application.service import RiskService
 from cooperative_clearing.modules.risk.application.trade import review_liquidity
+from cooperative_clearing.modules.risk.domain.coordination import (
+    CoordinationPlan,
+    CoordinationRequest,
+    coordinate,
+)
+from cooperative_clearing.modules.risk.domain.loss_coverage import CoveragePlan
+from cooperative_clearing.modules.risk.domain.premiums import FundingPlan
+from cooperative_clearing.modules.risk.domain.routing_plan import (
+    RoutingPlan,
+    RoutingRequest,
+    redistribute,
+)
 from cooperative_clearing.modules.risk.domain.types import (
     CommitmentType,
     ExposurePreview,
@@ -132,6 +174,7 @@ class AccountOpenRequest(BaseModel):
 
 
 class ContributionRequest(BaseModel):
+    restore_only: bool = Field(False, strict=True)
     amount: Decimal = Field(gt=0, max_digits=38, decimal_places=12)
     source_reference: str = Field(min_length=2, max_length=300)
     evidence_ids: list[UUID] = Field(min_length=1, max_length=20)
@@ -753,6 +796,214 @@ async def decide_reserve(
     return await _commit_command(database, action)
 
 
+class InsuranceEnvelope(BaseModel):
+    data: InsuranceReport
+    request_id: str
+
+
+class SeriesEnvelope(BaseModel):
+    data: SeriesReport
+    request_id: str
+
+
+class PremiumEnvelope(BaseModel):
+    data: PremiumReport
+    request_id: str
+
+
+@router.get("/policies/{policy_id}/insurance")
+async def insurance_details(
+    policy_id: UUID,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> InsuranceEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        pool = await Pool.load(session, policy, insurance=True)
+        data = await insurance_report(session, pool)
+    return InsuranceEnvelope(data=data, request_id=get_request_id())
+
+
+class FundingEnvelope(BaseModel):
+    data: FundingPlan
+    request_id: str
+
+
+@router.post("/policies/{policy_id}/insurance/forecast")
+async def insurance_forecast(
+    policy_id: UUID,
+    payload: ForecastRequest,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> FundingEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        pool = await Pool.load(session, policy, insurance=True)
+        report = await insurance_report(session, pool, orders=tuple(payload.orders))
+        if report.funding is None:
+            raise risk_error("RESERVE_RULES_REQUIRED", 409)
+    return FundingEnvelope(data=report.funding, request_id=get_request_id())
+
+
+class CoordinationEnvelope(BaseModel):
+    data: CoordinationPlan
+    request_id: str
+
+
+@router.post("/policies/{policy_id}/insurance/coordination")
+async def insurance_coordination(
+    policy_id: UUID,
+    payload: CoordinationRequest,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> CoordinationEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        pool = await Pool.load(session, policy, insurance=True)
+        plan = (await insurance_report(session, pool)).funding
+        if plan is None:
+            raise risk_error("RESERVE_RULES_REQUIRED", 409)
+        if plan.forecast is None:
+            raise risk_error("LIQUIDITY_INVALID", 409)
+        result = coordinate(plan, payload, plan.forecast.reserve_bps, pool.unit.decimal_scale)
+    return CoordinationEnvelope(data=result, request_id=get_request_id())
+
+
+class RoutingEnvelope(BaseModel):
+    data: RoutingPlan
+    request_id: str
+
+
+@router.post("/policies/{policy_id}/insurance/redistribution")
+async def insurance_redistribution(
+    policy_id: UUID,
+    payload: RoutingRequest,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> RoutingEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        pool = await Pool.load(session, policy, insurance=True)
+        plan = (await insurance_report(session, pool)).funding
+        if plan is None:
+            raise risk_error("RESERVE_RULES_REQUIRED", 409)
+        if plan.forecast is None:
+            raise risk_error("LIQUIDITY_INVALID", 409)
+        scale = pool.unit.decimal_scale
+    result = await run_in_threadpool(redistribute, plan, payload, plan.forecast.reserve_bps, scale)
+    return RoutingEnvelope(data=result, request_id=get_request_id())
+
+
+@router.post("/policies/{policy_id}/insurance/stress")
+async def insurance_stress(
+    policy_id: UUID,
+    payload: Experiment,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> SeriesEnvelope:
+    async with database.read_snapshot() as session:
+        await _private_policy(session, policy_id, principal, response)
+    return SeriesEnvelope(
+        data=await run_in_threadpool(simulate, payload), request_id=get_request_id()
+    )
+
+
+class JointEnvelope(BaseModel):
+    data: JointReport
+    request_id: str
+
+
+@router.post("/policies/{policy_id}/insurance/joint-stress")
+async def joint_stress(
+    policy_id: UUID,
+    payload: JointExperiment,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> JointEnvelope:
+    async with database.read_snapshot() as session:
+        await _private_policy(session, policy_id, principal, response)
+    return JointEnvelope(
+        data=await run_in_threadpool(compare_joint, payload), request_id=get_request_id()
+    )
+
+
+@router.post("/policies/{policy_id}/insurance/premiums/stress")
+async def premium_stress(
+    policy_id: UUID,
+    payload: PremiumExperiment,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> PremiumEnvelope:
+    async with database.read_snapshot() as session:
+        await _private_policy(session, policy_id, principal, response)
+    report = await run_in_threadpool(compare_premiums, payload)
+    return PremiumEnvelope(data=report, request_id=get_request_id())
+
+
+@router.post(
+    "/policies/{policy_id}/insurance/proposals", response_model=CommandEnvelope, status_code=201
+)
+async def propose_insurance(
+    policy_id: UUID,
+    payload: InsuranceProposal,
+    idempotency_key: IdempotencyKey,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+) -> CommandEnvelope:
+    async def action(session: AsyncSession) -> RiskCommandResult:
+        return await reserve_command(
+            session,
+            settings,
+            principal,
+            policy_id,
+            payload,
+            None,
+            idempotency_key,
+            _request_uuid(),
+            insurance=True,
+        )
+
+    return await _commit_command(database, action)
+
+
+@router.post(
+    "/policies/{policy_id}/insurance/{proposal_id}/decision",
+    response_model=CommandEnvelope,
+    status_code=201,
+)
+async def decide_insurance(
+    policy_id: UUID,
+    proposal_id: UUID,
+    payload: ReserveDecision,
+    idempotency_key: IdempotencyKey,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    settings: SettingsDependency,
+) -> CommandEnvelope:
+    async def action(session: AsyncSession) -> RiskCommandResult:
+        return await reserve_command(
+            session,
+            settings,
+            principal,
+            policy_id,
+            payload,
+            proposal_id,
+            idempotency_key,
+            _request_uuid(),
+            insurance=True,
+        )
+
+    return await _commit_command(database, action)
+
+
 @router.get("/policies/{policy_id}/liquidity", response_model=LiquidityEnvelope)
 async def liquidity_details(
     policy_id: UUID,
@@ -874,6 +1125,48 @@ async def list_liability_cases(
     async with database.session() as session:
         items = list((await session.execute(statement.limit(500))).scalars())
     return Collection(data=items, request_id=get_request_id())
+
+
+class CoverageEnvelope(BaseModel):
+    data: CoverageBook
+    request_id: str
+
+
+class StressEnvelope(BaseModel):
+    data: CoveragePlan
+    request_id: str
+
+
+@router.get("/liability-cases/{case_id}/coverage")
+async def preview_coverage(
+    case_id: UUID,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> CoverageEnvelope:
+    _require_readable(principal)
+    response.headers["Cache-Control"] = "private, no-store"
+    async with database.read_snapshot() as session:
+        case = await session.get(LiabilityCase, case_id)
+        if case is None:
+            raise risk_error("LIABILITY_CASE_NOT_FOUND", 404)
+        risk_role_actor(principal, case.cooperative_id, COMPENSATION_OPERATOR_ROLES)
+        book = await coverage_book(session, case)
+    return CoverageEnvelope(data=book, request_id=get_request_id())
+
+
+@router.post("/policies/{policy_id}/loss-stress")
+async def stress_coverage(
+    policy_id: UUID,
+    payload: LossStressRequest,
+    principal: PrincipalDependency,
+    database: DatabaseDependency,
+    response: Response,
+) -> StressEnvelope:
+    async with database.read_snapshot() as session:
+        policy = await _private_policy(session, policy_id, principal, response)
+        risk_role_actor(principal, policy.cooperative_id, COMPENSATION_OPERATOR_ROLES)
+    return StressEnvelope(data=payload.compare(), request_id=get_request_id())
 
 
 @router.get("/compensations", response_model=Collection[CompensationResponse])

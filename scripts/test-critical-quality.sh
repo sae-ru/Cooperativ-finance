@@ -57,6 +57,16 @@ tests=(
   tests/unit/test_chain.py
   tests/unit/test_restart.py
   tests/unit/test_outlook.py
+  tests/unit/test_loss_coverage.py
+  tests/unit/test_insurance.py
+  tests/unit/test_premiums.py
+  tests/unit/test_cash_forecast.py
+  tests/unit/test_coordination.py
+  tests/unit/test_redistribution.py
+  tests/unit/test_gain_sharing.py
+  tests/unit/test_adaptive_sharing.py
+  tests/unit/test_deferred_demand.py
+  tests/unit/test_order_priority.py
   tests/integration/test_workout.py
   tests/integration/test_demand.py
   tests/unit/test_risk_types.py

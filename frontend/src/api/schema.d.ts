@@ -4383,6 +4383,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risk/liability-cases/{case_id}/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Coverage */
+        get: operations["preview_coverage_api_v1_risk_liability_cases__case_id__coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/risk/policies": {
         parameters: {
             query?: never;
@@ -4453,6 +4470,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risk/policies/{policy_id}/insurance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insurance Details */
+        get: operations["insurance_details_api_v1_risk_policies__policy_id__insurance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/insurance/coordination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Insurance Coordination */
+        post: operations["insurance_coordination_api_v1_risk_policies__policy_id__insurance_coordination_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/insurance/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Insurance Forecast */
+        post: operations["insurance_forecast_api_v1_risk_policies__policy_id__insurance_forecast_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/insurance/joint-stress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Joint Stress */
+        post: operations["joint_stress_api_v1_risk_policies__policy_id__insurance_joint_stress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/insurance/premiums/stress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Premium Stress */
+        post: operations["premium_stress_api_v1_risk_policies__policy_id__insurance_premiums_stress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/insurance/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose Insurance */
+        post: operations["propose_insurance_api_v1_risk_policies__policy_id__insurance_proposals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/insurance/redistribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Insurance Redistribution */
+        post: operations["insurance_redistribution_api_v1_risk_policies__policy_id__insurance_redistribution_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/insurance/stress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Insurance Stress */
+        post: operations["insurance_stress_api_v1_risk_policies__policy_id__insurance_stress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/insurance/{proposal_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Insurance */
+        post: operations["decide_insurance_api_v1_risk_policies__policy_id__insurance__proposal_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/risk/policies/{policy_id}/liquidity": {
         parameters: {
             query?: never;
@@ -4464,6 +4634,23 @@ export interface paths {
         get: operations["liquidity_details_api_v1_risk_policies__policy_id__liquidity_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risk/policies/{policy_id}/loss-stress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stress Coverage */
+        post: operations["stress_coverage_api_v1_risk_policies__policy_id__loss_stress_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5852,6 +6039,23 @@ export interface components {
             /** Package Hash */
             package_hash: string;
         };
+        /** AdaptiveBenefits */
+        AdaptiveBenefits: {
+            /** Buyer Support */
+            buyer_support: number;
+            /** Insurance */
+            insurance: number;
+            /** Maker Support */
+            maker_support: number;
+            /** Maximum Rate Bps */
+            maximum_rate_bps: number;
+            /** Minimum Rate Bps */
+            minimum_rate_bps: number;
+            /** Peak Target */
+            peak_target: number;
+            /** Postponed */
+            postponed: number;
+        };
         /** AdaptiveRules */
         "AdaptiveRules-Input": {
             /** Future Waves */
@@ -6222,6 +6426,129 @@ export interface components {
             /** Unit Cost */
             unit_cost: string;
         };
+        /** BatchDecision */
+        BatchDecision: {
+            /** Bought */
+            bought: number;
+            /** Buy Gap */
+            buy_gap: number;
+            /** Buyer Id */
+            buyer_id: string;
+            /** Discount */
+            discount: string;
+            /** Expense */
+            expense: string;
+            /** Finance Gap */
+            finance_gap: number;
+            /** Material Gap */
+            material_gap: number;
+            /** Owned */
+            owned: number;
+            /** Payment */
+            payment: string;
+            /** Producer Id */
+            producer_id: string;
+            /** Sold */
+            sold: number;
+            /** Used */
+            used: number;
+        };
+        /** BatchOrder */
+        BatchOrder: {
+            /**
+             * Buyer Id
+             * Format: uuid
+             */
+            buyer_id: string;
+            /** Lots */
+            lots: number;
+            /**
+             * Owned
+             * @default 0
+             */
+            owned: number;
+            /**
+             * Producer Id
+             * Format: uuid
+             */
+            producer_id: string;
+        };
+        /** BenefitAudit */
+        BenefitAudit: {
+            adaptive?: components["schemas"]["AdaptiveBenefits"] | null;
+            /** Balance */
+            balance: number;
+            /** Contributed */
+            contributed: number;
+            /** Dividends */
+            dividends: number;
+            /** Margin */
+            margin: number;
+            /** Paid */
+            paid: number;
+            /** Unpaid Months */
+            unpaid_months: number;
+            /** Wallet Months */
+            wallet_months: number;
+            /** Worst Wallet Gap */
+            worst_wallet_gap: number;
+        };
+        /** BenefitDecision */
+        BenefitDecision_Decimal_: {
+            /** Buyer Support */
+            buyer_support: string;
+            /** Fund Gap */
+            fund_gap: string;
+            /** Insurance */
+            insurance: string;
+            /** Maker Support */
+            maker_support: string;
+            /** Postponed */
+            postponed: number;
+            /** Premium Room */
+            premium_room: string;
+            /** Rate Bps */
+            rate_bps: number;
+            /** Target */
+            target: string;
+        };
+        /** BenefitDecision */
+        BenefitDecision_int_: {
+            /** Buyer Support */
+            buyer_support: number;
+            /** Fund Gap */
+            fund_gap: number;
+            /** Insurance */
+            insurance: number;
+            /** Maker Support */
+            maker_support: number;
+            /** Postponed */
+            postponed: number;
+            /** Premium Room */
+            premium_room: number;
+            /** Rate Bps */
+            rate_bps: number;
+            /** Target */
+            target: number;
+        };
+        /** BenefitPolicy */
+        BenefitPolicy: {
+            /**
+             * Insurance Bps
+             * @default 2500
+             */
+            insurance_bps: number;
+            /**
+             * Priority Bps
+             * @default 5000
+             */
+            priority_bps: number;
+            /**
+             * Window
+             * @default 6
+             */
+            window: number;
+        };
         /** BilateralLimitRequest */
         BilateralLimitRequest: {
             /** Allowed Critical Resources */
@@ -6339,6 +6666,23 @@ export interface components {
             unit_code: string;
             /** Verified */
             verified: string;
+        };
+        /** BudgetDecision */
+        BudgetDecision: {
+            /** Before */
+            before: string;
+            /** Buffer */
+            buffer: string;
+            /** Free */
+            free: string;
+            /** Member Id */
+            member_id: string;
+            /** Next Order */
+            next_order: string;
+            /** Premium */
+            premium: string;
+            /** Spend */
+            spend: string;
         };
         /** BuyingPower */
         BuyingPower: {
@@ -6522,6 +6866,28 @@ export interface components {
             expected_version: number;
             /** Review Note */
             review_note: string;
+        };
+        /** CashProjection */
+        CashProjection: {
+            /**
+             * Critical Day
+             * Format: date
+             */
+            critical_day: string;
+            /** First Gap */
+            first_gap: string | null;
+            /** No Receipts */
+            no_receipts: string;
+            /** Normal Low */
+            normal_low: string;
+            /** Peak */
+            peak: string;
+            /** Planned */
+            planned: string;
+            /** Reserve */
+            reserve: string;
+            /** Stressed Low */
+            stressed_low: string;
         };
         /** Chain */
         Chain: {
@@ -7730,6 +8096,11 @@ export interface components {
             evidence_ids: string[];
             /** Expected Version */
             expected_version: number;
+            /**
+             * Restore Only
+             * @default false
+             */
+            restore_only: boolean;
             /** Source Reference */
             source_reference: string;
         };
@@ -7789,6 +8160,24 @@ export interface components {
             /** Reserve Paid */
             reserve_paid: string;
         };
+        /** Controls */
+        Controls: {
+            /**
+             * Discount Bps
+             * @default 2000
+             */
+            discount_bps: number;
+            /**
+             * Pace Bps
+             * @default 10000
+             */
+            pace_bps: number;
+            /**
+             * Storage
+             * @default 12
+             */
+            storage: number;
+        };
         /** CooperativeCollection */
         CooperativeCollection: {
             /** Data */
@@ -7841,11 +8230,117 @@ export interface components {
             reason_code: string;
             target_status: components["schemas"]["CooperativeStatus"];
         };
+        /** CoordinationEnvelope */
+        CoordinationEnvelope: {
+            data: components["schemas"]["CoordinationPlan"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** CoordinationPlan */
+        CoordinationPlan: {
+            /** Bought */
+            bought: number;
+            /** Deferred */
+            deferred: string;
+            /** Discount */
+            discount: string;
+            /** Members */
+            members: components["schemas"]["BudgetDecision"][];
+            /** Orders */
+            orders: components["schemas"]["BatchDecision"][];
+            /** Produced */
+            produced: number;
+            /** Proposed */
+            proposed: string;
+            /** Stock */
+            stock: number;
+            /** Storage Limit */
+            storage_limit: number;
+            /** Unfunded */
+            unfunded: string;
+            /** Urgent */
+            urgent: string;
+        };
+        /** CoordinationRequest */
+        CoordinationRequest: {
+            /**
+             * Discount Bps
+             * @default 2000
+             */
+            discount_bps: number;
+            /** Orders */
+            orders: components["schemas"]["BatchOrder"][];
+            /**
+             * Pace Bps
+             * @default 10000
+             */
+            pace_bps: number;
+            /** Price */
+            price: number | string;
+            /** Raw */
+            raw: number | string;
+            /** Stock */
+            stock: number;
+            /**
+             * Storage
+             * @default 12
+             */
+            storage: number;
+            /** Supply */
+            supply: number;
+            /** Wage */
+            wage: number | string;
+        };
         /**
          * CostStatus
          * @enum {string}
          */
         CostStatus: "CONFIRMED" | "ESTIMATED";
+        /** CoverageBook */
+        CoverageBook: {
+            /** Available */
+            available: {
+                [key: string]: string;
+            };
+            /** Decisions */
+            decisions: {
+                [key: string]: string;
+            };
+            /** Denomination */
+            denomination: string;
+            /** Pending */
+            pending: {
+                [key: string]: string;
+            };
+            plan: components["schemas"]["CoveragePlan"];
+            /** Settled */
+            settled: {
+                [key: string]: string;
+            };
+        };
+        /** CoverageEnvelope */
+        CoverageEnvelope: {
+            data: components["schemas"]["CoverageBook"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** CoveragePlan */
+        CoveragePlan: {
+            /** Layers */
+            layers: {
+                [key: string]: components["schemas"]["Layer"];
+            };
+            /** Limits */
+            limits: {
+                [key: string]: string;
+            };
+            /** Net */
+            net: string;
+            /** Scenarios */
+            scenarios: components["schemas"]["Scenario"][];
+            /** Waiting */
+            waiting: boolean;
+        };
         /** Crisis */
         Crisis: {
             /** Accepted Bps */
@@ -8640,6 +9135,23 @@ export interface components {
             /** Over Horizon */
             over_horizon: string;
         };
+        /** Decision */
+        Decision: {
+            /** Bought */
+            bought: number;
+            /** Deferred */
+            deferred: number;
+            /** Discount */
+            discount: number;
+            /** Owned */
+            owned: number;
+            /** Storage Limit */
+            storage_limit: number;
+            /** Urgent */
+            urgent: number;
+            /** Used */
+            used: number;
+        };
         /** DecisionRequest */
         DecisionRequest: {
             /**
@@ -8706,11 +9218,167 @@ export interface components {
              */
             recipient_member_id: string;
         };
+        /** DemandAudit */
+        DemandAudit: {
+            /** Buyers */
+            buyers: components["schemas"]["DemandFlow"][];
+            /** Net Margin */
+            net_margin: string;
+            priority?: components["schemas"]["PriorityAudit"] | null;
+            totals: components["schemas"]["DemandMonth"];
+        };
         /** DemandEnvelope */
         DemandEnvelope: {
             data: components["schemas"]["DemandReport"];
             /** Request Id */
             request_id: string;
+        };
+        /** DemandFlow */
+        DemandFlow: {
+            /**
+             * Additional
+             * @default 0
+             */
+            additional: number;
+            /**
+             * Arrivals
+             * @default 0
+             */
+            arrivals: number;
+            /**
+             * Deferred
+             * @default 0
+             */
+            deferred: number;
+            /**
+             * Delayed
+             * @default 0
+             */
+            delayed: number;
+            /**
+             * Expired
+             * @default 0
+             */
+            expired: number;
+            /**
+             * Immediate
+             * @default 0
+             */
+            immediate: number;
+            /**
+             * Lost
+             * @default 0
+             */
+            lost: number;
+            /**
+             * Max Wait
+             * @default 0
+             */
+            max_wait: number;
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
+            /**
+             * Recoverable
+             * @default 0
+             */
+            recoverable: number;
+            /**
+             * Recovered
+             * @default 0
+             */
+            recovered: number;
+            /**
+             * Wait Sum
+             * @default 0
+             */
+            wait_sum: number;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+        };
+        /** DemandMonth */
+        DemandMonth: {
+            /**
+             * Additional
+             * @default 0
+             */
+            additional: number;
+            /**
+             * Arrivals
+             * @default 0
+             */
+            arrivals: number;
+            /**
+             * Cost
+             * @default 0
+             */
+            cost: string;
+            /**
+             * Deferred
+             * @default 0
+             */
+            deferred: number;
+            /**
+             * Delayed
+             * @default 0
+             */
+            delayed: number;
+            /**
+             * Expired
+             * @default 0
+             */
+            expired: number;
+            /**
+             * Frozen
+             * @default 0
+             */
+            frozen: number;
+            /**
+             * Immediate
+             * @default 0
+             */
+            immediate: number;
+            /**
+             * Lost
+             * @default 0
+             */
+            lost: number;
+            /**
+             * Max Wait
+             * @default 0
+             */
+            max_wait: number;
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
+            priority?: components["schemas"]["OrderImpact"] | null;
+            /**
+             * Recoverable
+             * @default 0
+             */
+            recoverable: number;
+            /**
+             * Recovered
+             * @default 0
+             */
+            recovered: number;
+            /**
+             * Wait Sum
+             * @default 0
+             */
+            wait_sum: number;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
         };
         /** DemandOutcome */
         DemandOutcome: {
@@ -8741,6 +9409,32 @@ export interface components {
             used: {
                 [key: string]: string;
             };
+        };
+        /** DemandPolicy */
+        DemandPolicy: {
+            /** Buyer Waits */
+            buyer_waits?: number[] | null;
+            priority?: components["schemas"]["OrderPolicy"] | null;
+            /**
+             * Quiet Every
+             * @default 0
+             */
+            quiet_every: number;
+            /**
+             * Recovery Months
+             * @default 1
+             */
+            recovery_months: number;
+            /**
+             * Reserve Cost Bps
+             * @default 100
+             */
+            reserve_cost_bps: number;
+            /**
+             * Wait Months
+             * @default 2
+             */
+            wait_months: number;
         };
         /** DemandReport */
         DemandReport: {
@@ -9235,6 +9929,104 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Experiment */
+        "Experiment-Input": {
+            /**
+             * Carry Claims
+             * @default true
+             */
+            carry_claims: boolean;
+            /**
+             * Initial
+             * @default 480
+             */
+            initial: number;
+            /**
+             * Linked
+             * @default true
+             */
+            linked: boolean;
+            /**
+             * Months
+             * @default 60
+             */
+            months: number;
+            /**
+             * Premium
+             * @default 65
+             */
+            premium: number;
+            /**
+             * Refill
+             * @default 14
+             */
+            refill: number;
+            /**
+             * @default {
+             *       "claim_limit": "90",
+             *       "deductible": "10",
+             *       "floor": "60",
+             *       "group_limit": "3000",
+             *       "share_bps": 8000,
+             *       "target": "600"
+             *     }
+             */
+            rules: components["schemas"]["InsuranceRules-Input"];
+            /**
+             * Seed
+             * @default 42
+             */
+            seed: number;
+        };
+        /** Experiment */
+        "Experiment-Output": {
+            /**
+             * Carry Claims
+             * @default true
+             */
+            carry_claims: boolean;
+            /**
+             * Initial
+             * @default 480
+             */
+            initial: number;
+            /**
+             * Linked
+             * @default true
+             */
+            linked: boolean;
+            /**
+             * Months
+             * @default 60
+             */
+            months: number;
+            /**
+             * Premium
+             * @default 65
+             */
+            premium: number;
+            /**
+             * Refill
+             * @default 14
+             */
+            refill: number;
+            /**
+             * @default {
+             *       "claim_limit": "90",
+             *       "deductible": "10",
+             *       "floor": "60",
+             *       "group_limit": "3000",
+             *       "share_bps": 8000,
+             *       "target": "600"
+             *     }
+             */
+            rules: components["schemas"]["InsuranceRules-Output"];
+            /**
+             * Seed
+             * @default 42
+             */
+            seed: number;
+        };
         /** ExportPackageRequest */
         ExportPackageRequest: {
             /** Epoch Id */
@@ -9458,6 +10250,26 @@ export interface components {
             through: string;
             /** Wear */
             wear: string;
+        };
+        /** ForecastOrder */
+        ForecastOrder: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Member Id
+             * Format: uuid
+             */
+            member_id: string;
+        };
+        /** ForecastRequest */
+        ForecastRequest: {
+            /** Orders */
+            orders: components["schemas"]["ForecastOrder"][];
         };
         /** FreezeRightRequest */
         FreezeRightRequest: {
@@ -9775,6 +10587,67 @@ export interface components {
             /** Work */
             work: string;
         };
+        /** FundingEnvelope */
+        FundingEnvelope: {
+            data: components["schemas"]["FundingPlan"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** FundingForecast */
+        FundingForecast: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Members */
+            members: components["schemas"]["MemberProjection"][];
+            /** Previous Total */
+            previous_total: string;
+            /** Reserve Bps */
+            reserve_bps: number;
+            /**
+             * Through
+             * Format: date
+             */
+            through: string;
+            /**
+             * Valid Until
+             * Format: date-time
+             */
+            valid_until: string;
+        };
+        /** FundingPlan */
+        FundingPlan: {
+            /** Above Target */
+            above_target: string;
+            /** Cap Bps */
+            cap_bps: number;
+            /** Exhausted Groups */
+            exhausted_groups: number;
+            forecast?: components["schemas"]["FundingForecast"] | null;
+            /** Members */
+            members: components["schemas"]["PremiumLine"][];
+            /** Outstanding */
+            outstanding: string;
+            /** Pending */
+            pending: string;
+            /** Proposed */
+            proposed: string;
+            /** Required */
+            required: string;
+            /** Shock */
+            shock: string;
+            /** Shortfall */
+            shortfall: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "CEILING" | "SHORT" | "REVIEW" | "LIMITED" | "SUFFICIENT";
+            /** Unfunded */
+            unfunded: string;
+        };
         /** FutureOrder */
         FutureOrder: {
             /**
@@ -9916,6 +10789,205 @@ export interface components {
              * Format: date
              */
             due: string;
+        };
+        /** InsuranceClaim */
+        InsuranceClaim: {
+            /**
+             * Amount
+             * @default 0
+             */
+            amount: string;
+            /** Held */
+            held: string;
+            /**
+             * Member Id
+             * Format: uuid
+             */
+            member_id: string;
+            /** Paid */
+            paid: string;
+            /** Reference */
+            reference: string;
+            /** Residual */
+            residual: string;
+            /**
+             * Risk Id
+             * Format: uuid
+             */
+            risk_id: string;
+        };
+        /** InsuranceEnvelope */
+        InsuranceEnvelope: {
+            data: components["schemas"]["InsuranceReport"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** InsuranceMonth */
+        InsuranceMonth: {
+            /** Balance */
+            balance: number;
+            /** Cases */
+            cases: number;
+            /** Cumulative Gap */
+            cumulative_gap: number;
+            /** Depleted */
+            depleted: number;
+            /** Indemnity */
+            indemnity: number;
+            /** Loss */
+            loss: number;
+            /** Month */
+            month: number;
+            /** Outstanding */
+            outstanding: number;
+            /** Personal */
+            personal: number;
+            /** Premium */
+            premium: number;
+            /** Prior Paid */
+            prior_paid: number;
+            /** Rebuilt */
+            rebuilt: number;
+            /** Requested */
+            requested: number;
+            /** Uncovered */
+            uncovered: number;
+        };
+        /** InsuranceOutcome */
+        InsuranceOutcome: {
+            /** Cases */
+            cases: number;
+            /** Depleted */
+            depleted: number;
+            /** Ending Balance */
+            ending_balance: number;
+            /** Indemnity */
+            indemnity: number;
+            /** Insurance */
+            insurance: boolean;
+            /** Loss */
+            loss: number;
+            /** Outstanding */
+            outstanding: number;
+            /** Personal */
+            personal: number;
+            /** Premium */
+            premium: number;
+            /** Prior Paid */
+            prior_paid: number;
+            /** Rebuilt */
+            rebuilt: number;
+            /** Recovery Month */
+            recovery_month: number | null;
+            /** Restoration */
+            restoration: boolean;
+            /** Short Months */
+            short_months: number;
+            /** Uncovered */
+            uncovered: number;
+            /** Worst Gap */
+            worst_gap: number;
+        };
+        /** InsuranceProposal */
+        InsuranceProposal: {
+            /** Allocation Id */
+            allocation_id?: string | null;
+            /** Amount */
+            amount?: number | string | null;
+            /**
+             * Evidence Id
+             * Format: uuid
+             */
+            evidence_id: string;
+            /** Member Id */
+            member_id?: string | null;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "RULES" | "FUND" | "ALLOCATE" | "PAY" | "RELEASE";
+            /** Reference */
+            reference?: string | null;
+            rules?: components["schemas"]["InsuranceRules-Input"] | null;
+            /** Snapshot Hash */
+            snapshot_hash?: string | null;
+        };
+        /** InsuranceReport */
+        InsuranceReport: {
+            /** Allocated */
+            allocated: string;
+            /** Available */
+            available: string;
+            /** Balance */
+            balance: string;
+            /** Claims */
+            claims: components["schemas"]["InsuranceClaim"][];
+            /** Contributions */
+            contributions: string;
+            /** Deferred */
+            deferred: number;
+            /** Depleted */
+            depleted: {
+                [key: string]: string;
+            };
+            /** Entries */
+            entries: components["schemas"]["ReserveEntry"][];
+            funding?: components["schemas"]["FundingPlan"] | null;
+            /** Grants */
+            grants: components["schemas"]["Grant"][];
+            /** Held */
+            held: string;
+            /** Holds */
+            holds: components["schemas"]["ReserveHold"][];
+            /** Members */
+            members: string[];
+            /** Paid */
+            paid: string;
+            rules: components["schemas"]["InsuranceRules-Output"] | null;
+            /** Scale */
+            scale: number;
+            /** Snapshot Hash */
+            snapshot_hash: string | null;
+            /** Unit */
+            unit: string;
+        };
+        /** InsuranceRules */
+        "InsuranceRules-Input": {
+            /** Cap Bps */
+            cap_bps?: number | null;
+            /** Claim Limit */
+            claim_limit: number | string;
+            /** Deductible */
+            deductible: number | string;
+            /** Floor */
+            floor: number | string;
+            /** Group Limit */
+            group_limit: number | string;
+            /** Reserve Bps */
+            reserve_bps?: number | null;
+            /** Share Bps */
+            share_bps: number;
+            /** Target */
+            target: number | string;
+        };
+        /** InsuranceRules */
+        "InsuranceRules-Output": {
+            /** Cap Bps */
+            cap_bps?: number | null;
+            /** Claim Limit */
+            claim_limit: string;
+            /** Deductible */
+            deductible: string;
+            /** Floor */
+            floor: string;
+            /** Group Limit */
+            group_limit: string;
+            /** Reserve Bps */
+            reserve_bps?: number | null;
+            /** Share Bps */
+            share_bps: number;
+            /** Target */
+            target: string;
         };
         /** IntegrityEnvelope */
         IntegrityEnvelope: {
@@ -10135,6 +11207,310 @@ export interface components {
              */
             setup: number;
         };
+        /** JointEnvelope */
+        JointEnvelope: {
+            data: components["schemas"]["JointReport"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** JointExperiment */
+        "JointExperiment-Input": {
+            /**
+             * Buffer
+             * @default 10
+             */
+            buffer: number;
+            /**
+             * Carry Claims
+             * @default true
+             */
+            carry_claims: boolean;
+            /**
+             * Cash
+             * @default 60
+             */
+            cash: number;
+            coordination?: components["schemas"]["Controls"] | null;
+            demand?: components["schemas"]["DemandPolicy"] | null;
+            /**
+             * Demand Cut Bps
+             * @default 5000
+             */
+            demand_cut_bps: number;
+            /**
+             * Income
+             * @default 12
+             */
+            income: number;
+            /**
+             * Initial
+             * @default 480
+             */
+            initial: number;
+            /**
+             * Linked
+             * @default true
+             */
+            linked: boolean;
+            /**
+             * Months
+             * @default 60
+             */
+            months: number;
+            /**
+             * Premium
+             * @default 65
+             */
+            premium: number;
+            /**
+             * Raw Cut Bps
+             * @default 7000
+             */
+            raw_cut_bps: number;
+            /**
+             * Refill
+             * @default 14
+             */
+            refill: number;
+            routing?: components["schemas"]["RoutingControls"] | null;
+            /**
+             * @default {
+             *       "claim_limit": "90",
+             *       "deductible": "10",
+             *       "floor": "60",
+             *       "group_limit": "3000",
+             *       "share_bps": 8000,
+             *       "target": "600"
+             *     }
+             */
+            rules: components["schemas"]["InsuranceRules-Input"];
+            /**
+             * Seed
+             * @default 42
+             */
+            seed: number;
+            /**
+             * Surge
+             * @default 40
+             */
+            surge: number;
+            /**
+             * Wallet
+             * @default 6
+             */
+            wallet: number;
+        };
+        /** JointExperiment */
+        "JointExperiment-Output": {
+            /**
+             * Buffer
+             * @default 10
+             */
+            buffer: number;
+            /**
+             * Carry Claims
+             * @default true
+             */
+            carry_claims: boolean;
+            /**
+             * Cash
+             * @default 60
+             */
+            cash: number;
+            coordination?: components["schemas"]["Controls"] | null;
+            demand?: components["schemas"]["DemandPolicy"] | null;
+            /**
+             * Demand Cut Bps
+             * @default 5000
+             */
+            demand_cut_bps: number;
+            /**
+             * Income
+             * @default 12
+             */
+            income: number;
+            /**
+             * Initial
+             * @default 480
+             */
+            initial: number;
+            /**
+             * Linked
+             * @default true
+             */
+            linked: boolean;
+            /**
+             * Months
+             * @default 60
+             */
+            months: number;
+            /**
+             * Premium
+             * @default 65
+             */
+            premium: number;
+            /**
+             * Raw Cut Bps
+             * @default 7000
+             */
+            raw_cut_bps: number;
+            /**
+             * Refill
+             * @default 14
+             */
+            refill: number;
+            routing?: components["schemas"]["RoutingControls"] | null;
+            /**
+             * @default {
+             *       "claim_limit": "90",
+             *       "deductible": "10",
+             *       "floor": "60",
+             *       "group_limit": "3000",
+             *       "share_bps": 8000,
+             *       "target": "600"
+             *     }
+             */
+            rules: components["schemas"]["InsuranceRules-Output"];
+            /**
+             * Seed
+             * @default 42
+             */
+            seed: number;
+            /**
+             * Surge
+             * @default 40
+             */
+            surge: number;
+            /**
+             * Wallet
+             * @default 6
+             */
+            wallet: number;
+        };
+        /** JointMonth */
+        JointMonth: {
+            /** Arrears */
+            arrears: number;
+            /** Balance */
+            balance: number;
+            /** Buy Gap */
+            buy_gap: number;
+            /** Cash */
+            cash: number;
+            coordination?: components["schemas"]["Decision"] | null;
+            /** Defaults */
+            defaults: number;
+            /** Delivered */
+            delivered: number;
+            demand?: components["schemas"]["DemandMonth"] | null;
+            /** Extra */
+            extra: number;
+            /** Finance Gap */
+            finance_gap: number;
+            /** Income */
+            income: number;
+            /** Indemnity */
+            indemnity: number;
+            /** Joint */
+            joint: boolean;
+            /** Loss */
+            loss: number;
+            /** Material Gap */
+            material_gap: number;
+            /** Missed */
+            missed: number;
+            /** Month */
+            month: number;
+            /** Outstanding */
+            outstanding: number;
+            /** Personal */
+            personal: number;
+            /** Premium */
+            premium: number;
+            /** Produced */
+            produced: number;
+            /** Protected */
+            protected: number;
+            /** Raw Gap */
+            raw_gap: number;
+            /** Rebuilt */
+            rebuilt: number;
+            /** Required */
+            required: number;
+            /** Reserve */
+            reserve: number;
+            routing?: components["schemas"]["RoutingMonth"] | null;
+            /** Stock */
+            stock: number;
+            /** Uncovered */
+            uncovered: number;
+            /** Unpaid */
+            unpaid: number;
+            /** Wallet */
+            wallet: number;
+            /** Withheld */
+            withheld: number;
+        };
+        /** JointReport */
+        JointReport: {
+            /** Cases */
+            cases: number;
+            experiment: components["schemas"]["JointExperiment-Output"];
+            /** Recommended */
+            recommended?: ("SAFE" | "LOCAL" | "SHARED" | "BALANCED" | "RECOVERY" | "PRIORITY" | "GUARDED") | null;
+            /** Trials */
+            trials: components["schemas"]["JointTrial"][];
+        };
+        /** JointTrial */
+        JointTrial: {
+            /** Arrears */
+            arrears: number;
+            audit?: components["schemas"]["RoutingAudit"] | null;
+            /** Buy Gap */
+            buy_gap: number;
+            /** Defaults */
+            defaults: number;
+            demand?: components["schemas"]["DemandAudit"] | null;
+            /** Extra */
+            extra: number;
+            /** Finance Gap */
+            finance_gap: number;
+            /** First Joint */
+            first_joint: number | null;
+            /** Indemnity */
+            indemnity: number;
+            /** Joint Months */
+            joint_months: number;
+            /** Longest Joint */
+            longest_joint: number;
+            /** Loss */
+            loss: number;
+            /** Material Gap */
+            material_gap: number;
+            /** Missed */
+            missed: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "FIXED_CONTROL" | "FIXED" | "ADAPTIVE_CONTROL" | "ADAPTIVE" | "COORDINATED_CONTROL" | "COORDINATED" | "LOCAL_CONTROL" | "LOCAL" | "OPEN_CONTROL" | "OPEN" | "SAFE_CONTROL" | "SAFE" | "SHARED_CONTROL" | "SHARED" | "BALANCED_CONTROL" | "BALANCED" | "RECOVERY_CONTROL" | "RECOVERY" | "PRIORITY_CONTROL" | "PRIORITY" | "GUARDED_CONTROL" | "GUARDED";
+            /** Objections */
+            objections?: ("PERSONAL" | "BUYERS" | "PRODUCERS" | "INSURANCE" | "OUTPUT" | "WAIT" | "LOST" | "COST" | "URGENT" | "DISPLACED" | "ENTRY" | "BASELINE" | "VALUE")[] | null;
+            /** Personal */
+            personal: number;
+            /** Premium */
+            premium: number;
+            /** Produced */
+            produced: number;
+            /** Rebuilt */
+            rebuilt: number;
+            /** Timeline */
+            timeline: components["schemas"]["JointMonth"][];
+            /** Uncovered */
+            uncovered: number;
+            /** Withheld */
+            withheld: number;
+        };
         /** KeyRotationDecisionRequest */
         KeyRotationDecisionRequest: {
             /** Approve */
@@ -10163,6 +11539,11 @@ export interface components {
              */
             valid_until: string;
         };
+        /**
+         * Layer
+         * @enum {string}
+         */
+        Layer: "ROLE" | "DEBTOR" | "SURETY";
         /** LiabilityAssessmentRequest */
         LiabilityAssessmentRequest: {
             /**
@@ -10581,6 +11962,35 @@ export interface components {
             /** Expected Version */
             expected_version: number;
         };
+        /**
+         * LossStressRequest
+         * @description Amounts are hypothetical signed limits, never account or member identifiers.
+         */
+        LossStressRequest: {
+            /**
+             * Appeal Pending
+             * @default false
+             */
+            appeal_pending: boolean;
+            /** Debtor */
+            debtor: number | string;
+            fault: components["schemas"]["FaultClass"];
+            /** Loss */
+            loss: number | string;
+            /** Returned */
+            returned: number | string;
+            /** Role */
+            role: number | string;
+            /** Role Loss */
+            role_loss: number | string | null;
+            /**
+             * Scale
+             * @default 2
+             */
+            scale: number;
+            /** Sureties */
+            sureties: (number | string)[];
+        };
         /** LotAttestRequest */
         LotAttestRequest: {
             /** Evidence Ids */
@@ -10948,6 +12358,41 @@ export interface components {
             sku: string;
             /** Unit */
             unit: string;
+        };
+        /** MemberAudit */
+        MemberAudit: {
+            /** Direct Loss */
+            direct_loss: number;
+            /** End Change */
+            end_change: number;
+            /** First Breach */
+            first_breach: number | null;
+            /** Number */
+            number: number;
+            /** Role */
+            role: string;
+            sharing?: components["schemas"]["MemberBenefits"] | null;
+            /** Worst Drop */
+            worst_drop: number;
+        };
+        /** MemberBenefits */
+        MemberBenefits: {
+            /** Buyer Support */
+            buyer_support?: number | null;
+            /** Compensation */
+            compensation: number;
+            /** Contribution */
+            contribution: number;
+            /** Dividend */
+            dividend: number;
+            /** First Wallet Gap */
+            first_wallet_gap: number | null;
+            /** Insurance */
+            insurance?: number | null;
+            /** Maker Support */
+            maker_support?: number | null;
+            /** Worst Wallet Gap */
+            worst_wallet_gap: number;
         };
         /** MemberCollection */
         MemberCollection: {
@@ -11428,6 +12873,44 @@ export interface components {
             /** Reason Code */
             reason_code: string;
         };
+        /** MemberOutcome */
+        MemberOutcome: {
+            /** Delta */
+            delta: string;
+            /** Free After */
+            free_after: string;
+            /** Limit */
+            limit: string;
+            /** Locked */
+            locked: number;
+            /** Loss */
+            loss: string;
+            /** Member Id */
+            member_id: string;
+            /** Owned */
+            owned: number;
+            /** Paid */
+            paid: string;
+            /** Received */
+            received: string;
+            sharing?: components["schemas"]["ShareLine_Decimal_"] | null;
+            /** Spent */
+            spent: string;
+            /** Unpaid */
+            unpaid: string;
+        };
+        /** MemberProjection */
+        MemberProjection: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            cash: components["schemas"]["CashProjection"];
+            /** Member Id */
+            member_id: string;
+            /** Suggested */
+            suggested: string;
+        };
         /** MemberResponse */
         MemberResponse: {
             /**
@@ -11540,6 +13023,25 @@ export interface components {
             reason_code: string;
             target_status: components["schemas"]["MembershipStatus"];
         };
+        /** MissedInvoice */
+        MissedInvoice: {
+            /** Cash Before */
+            cash_before: number;
+            /** Control Missed */
+            control_missed: number;
+            /** Due */
+            due: number;
+            /** Member */
+            member: number;
+            /** Missed */
+            missed: number;
+            /** Month */
+            month: number;
+            /** Paid */
+            paid: number;
+            /** Premium */
+            premium: number;
+        };
         /** Month */
         Month: {
             /** Action */
@@ -11602,6 +13104,22 @@ export interface components {
             through: string;
             /** Wear */
             wear: string;
+        };
+        /** Move */
+        Move: {
+            /** Buyer */
+            buyer: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "TRANSFER" | "OWN" | "SPOT";
+            /** Lots */
+            lots: number;
+            /** Producer */
+            producer: string;
+            /** Source */
+            source: string;
         };
         /**
          * NeedCategory
@@ -12247,6 +13765,62 @@ export interface components {
             signed_events: number;
             /** Submitted Appeals */
             submitted_appeals: number;
+        };
+        /**
+         * Order
+         * @enum {string}
+         */
+        Order: "ROLE_FIRST_V1" | "GUARANTEE_FIRST" | "PROPORTIONAL";
+        /** OrderImpact */
+        OrderImpact: {
+            /** Displaced */
+            displaced: number;
+            /** First */
+            first: number;
+            /** First Displaced */
+            first_displaced: number;
+            /** First Filled */
+            first_filled: number;
+            /** Immediate */
+            immediate: number;
+            /** Late Value */
+            late_value: string;
+            /** Local Shortfall */
+            local_shortfall: number;
+            /** Protected */
+            protected: number;
+            /** Protected Filled */
+            protected_filled: number;
+            /** Urgent */
+            urgent: number;
+            /** Urgent Displaced */
+            urgent_displaced: number;
+            /** Urgent Filled */
+            urgent_filled: number;
+            /** Wait Loss */
+            wait_loss: string;
+        };
+        /** OrderPolicy */
+        OrderPolicy: {
+            /** First Months */
+            first_months?: number[] | null;
+            /**
+             * New Bps
+             * @default 5000
+             */
+            new_bps: number;
+            /** Urgent By Buyer */
+            urgent_by_buyer?: number[] | null;
+            /**
+             * Urgent Lots
+             * @default 1
+             */
+            urgent_lots: number;
+            /**
+             * Wait Cost Bps
+             * @default 750
+             */
+            wait_cost_bps: number;
         };
         /** OriginalDecisionRequest */
         OriginalDecisionRequest: {
@@ -12954,6 +14528,257 @@ export interface components {
              */
             unit_id: string;
         };
+        /** PremiumEnvelope */
+        PremiumEnvelope: {
+            data: components["schemas"]["PremiumReport"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** PremiumExperiment */
+        "PremiumExperiment-Input": {
+            /**
+             * Buffer
+             * @default 10
+             */
+            buffer: number;
+            /**
+             * Carry Claims
+             * @default true
+             */
+            carry_claims: boolean;
+            /**
+             * Cash
+             * @default 40
+             */
+            cash: number;
+            /**
+             * Income
+             * @default 12
+             */
+            income: number;
+            /**
+             * Initial
+             * @default 480
+             */
+            initial: number;
+            /**
+             * Linked
+             * @default true
+             */
+            linked: boolean;
+            /**
+             * Months
+             * @default 60
+             */
+            months: number;
+            /**
+             * Premium
+             * @default 65
+             */
+            premium: number;
+            /**
+             * Refill
+             * @default 14
+             */
+            refill: number;
+            /**
+             * @default {
+             *       "claim_limit": "90",
+             *       "deductible": "10",
+             *       "floor": "60",
+             *       "group_limit": "3000",
+             *       "share_bps": 8000,
+             *       "target": "600"
+             *     }
+             */
+            rules: components["schemas"]["InsuranceRules-Input"];
+            /**
+             * Seed
+             * @default 42
+             */
+            seed: number;
+            /**
+             * Surge
+             * @default 0
+             */
+            surge: number;
+        };
+        /** PremiumExperiment */
+        "PremiumExperiment-Output": {
+            /**
+             * Buffer
+             * @default 10
+             */
+            buffer: number;
+            /**
+             * Carry Claims
+             * @default true
+             */
+            carry_claims: boolean;
+            /**
+             * Cash
+             * @default 40
+             */
+            cash: number;
+            /**
+             * Income
+             * @default 12
+             */
+            income: number;
+            /**
+             * Initial
+             * @default 480
+             */
+            initial: number;
+            /**
+             * Linked
+             * @default true
+             */
+            linked: boolean;
+            /**
+             * Months
+             * @default 60
+             */
+            months: number;
+            /**
+             * Premium
+             * @default 65
+             */
+            premium: number;
+            /**
+             * Refill
+             * @default 14
+             */
+            refill: number;
+            /**
+             * @default {
+             *       "claim_limit": "90",
+             *       "deductible": "10",
+             *       "floor": "60",
+             *       "group_limit": "3000",
+             *       "share_bps": 8000,
+             *       "target": "600"
+             *     }
+             */
+            rules: components["schemas"]["InsuranceRules-Output"];
+            /**
+             * Seed
+             * @default 42
+             */
+            seed: number;
+            /**
+             * Surge
+             * @default 0
+             */
+            surge: number;
+        };
+        /** PremiumLine */
+        PremiumLine: {
+            /** Amount */
+            amount: string;
+            /** Blocked */
+            blocked: string | null;
+            /** Capacity */
+            capacity: string;
+            /** Committed */
+            committed: string;
+            /** Member Id */
+            member_id: string;
+            /** Spare */
+            spare: string;
+            /** Weight */
+            weight: string;
+        };
+        /** PremiumMonth */
+        PremiumMonth: {
+            /** Arrears */
+            arrears: number;
+            /** Balance */
+            balance: number;
+            /** Cash */
+            cash: number;
+            /** Defaults */
+            defaults: number;
+            /** Depleted */
+            depleted: number;
+            /** Direct */
+            direct: number;
+            /** Exhausted Groups */
+            exhausted_groups: number;
+            /** Extra */
+            extra: number;
+            /** Income */
+            income: number;
+            /** Indemnity */
+            indemnity: number;
+            /** Loss */
+            loss: number;
+            /** Missed */
+            missed: number;
+            /** Month */
+            month: number;
+            /** Outstanding */
+            outstanding: number;
+            /** Personal */
+            personal: number;
+            /** Premium */
+            premium: number;
+            /** Rebuilt */
+            rebuilt: number;
+            /** Required */
+            required: number;
+            /** Uncovered */
+            uncovered: number;
+        };
+        /** PremiumReport */
+        PremiumReport: {
+            /** Cases */
+            cases: number;
+            experiment: components["schemas"]["PremiumExperiment-Output"];
+            /** Last Incident */
+            last_incident: number;
+            /** Trials */
+            trials: components["schemas"]["PremiumTrial"][];
+        };
+        /** PremiumTrial */
+        PremiumTrial: {
+            /** Above Target Months */
+            above_target_months: number;
+            /** Arrears */
+            arrears: number;
+            /** Defaults */
+            defaults: number;
+            /** Direct */
+            direct: number;
+            /** Extra */
+            extra: number;
+            first: components["schemas"]["MissedInvoice"] | null;
+            /** Indemnity */
+            indemnity: number;
+            /** Loss */
+            loss: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "NONE" | "FLAT" | "RISK" | "PROTECTED";
+            /** Outstanding */
+            outstanding: number;
+            /** Peak Arrears */
+            peak_arrears: number;
+            /** Personal */
+            personal: number;
+            /** Premium */
+            premium: number;
+            /** Rebuilt */
+            rebuilt: number;
+            /** Short Months */
+            short_months: number;
+            /** Timeline */
+            timeline: components["schemas"]["PremiumMonth"][];
+            /** Uncovered */
+            uncovered: number;
+        };
         /** PreviewApprovalRequest */
         PreviewApprovalRequest: {
             /** Expected Version */
@@ -12984,6 +14809,18 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** PriorityAudit */
+        PriorityAudit: {
+            /** Buyers */
+            buyers: components["schemas"]["OrderImpact"][];
+            /** Difference */
+            difference: string;
+            /** Reference */
+            reference: string;
+            totals: components["schemas"]["OrderImpact"];
+            /** Value */
+            value: string;
         };
         /**
          * PrivacyScope
@@ -14349,6 +16186,7 @@ export interface components {
             funding_target?: string | null;
             /** Grants */
             grants?: components["schemas"]["Grant"][];
+            insurance_rules?: components["schemas"]["InsuranceRules-Output"] | null;
             /** Member Id */
             member_id?: string | null;
             /**
@@ -14952,6 +16790,176 @@ export interface components {
          * @enum {string}
          */
         RoundingMode: "DOWN" | "HALF_EVEN";
+        /** RoutingAudit */
+        RoutingAudit: {
+            /** Breaches */
+            breaches: number;
+            /** Freight */
+            freight: number;
+            /** Members */
+            members: components["schemas"]["MemberAudit"][];
+            /** Replaced */
+            replaced: number;
+            sharing?: components["schemas"]["BenefitAudit"] | null;
+            /** Storage */
+            storage: number;
+            /** Transferred */
+            transferred: number;
+            /** Unfinished */
+            unfinished: number;
+            /** Worst Drop */
+            worst_drop: number;
+            /** Worst Loss */
+            worst_loss: number;
+        };
+        /** RoutingControls */
+        RoutingControls: {
+            /**
+             * Freight
+             * @default 1
+             */
+            freight: number;
+            /**
+             * Initial
+             * @default 1
+             */
+            initial: number;
+            /**
+             * Loss Limit
+             * @default 0
+             */
+            loss_limit: number;
+            /**
+             * Neighbors
+             * @default 3
+             */
+            neighbors: number;
+            sharing?: components["schemas"]["SharingRules"] | null;
+            /**
+             * Storage Cost
+             * @default 1
+             */
+            storage_cost: number;
+            /**
+             * Substitute
+             * @default true
+             */
+            substitute: boolean;
+            /**
+             * Transfer
+             * @default true
+             */
+            transfer: boolean;
+            /**
+             * Transfer Price
+             * @default 2
+             */
+            transfer_price: number;
+        };
+        /** RoutingEnvelope */
+        RoutingEnvelope: {
+            data: components["schemas"]["RoutingPlan"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** RoutingMonth */
+        RoutingMonth: {
+            /** Debt */
+            debt: number;
+            dynamic?: components["schemas"]["BenefitDecision_int_"] | null;
+            /** Freight */
+            freight: number;
+            /** Loss */
+            loss: number;
+            /** Optimal */
+            optimal: boolean;
+            /** Paid */
+            paid: number;
+            /** Replaced */
+            replaced: number;
+            sharing?: components["schemas"]["SharingTotals_int_"] | null;
+            /** Spot */
+            spot: number;
+            /** Storage */
+            storage: number;
+            /** Transferred */
+            transferred: number;
+        };
+        /** RoutingPlan */
+        RoutingPlan: {
+            baseline: components["schemas"]["CoordinationPlan"];
+            dynamic?: components["schemas"]["BenefitDecision_Decimal_"] | null;
+            /** Filled */
+            filled: number;
+            /** Freight */
+            freight: string;
+            /** Members */
+            members: components["schemas"]["MemberOutcome"][];
+            /** Moves */
+            moves: components["schemas"]["Move"][];
+            /** Optimal */
+            optimal: boolean;
+            /** Produced */
+            produced: number;
+            /** Replaced */
+            replaced: number;
+            sharing?: components["schemas"]["SharingTotals_Decimal_"] | null;
+            /** Spot Used */
+            spot_used: number;
+            /** Storage */
+            storage: string;
+            /** Storage Before */
+            storage_before: string;
+            /** Transferred */
+            transferred: number;
+            /** Unpaid */
+            unpaid: string;
+            /** Unrestricted */
+            unrestricted: number;
+            /** Unrestricted Optimal */
+            unrestricted_optimal: boolean;
+        };
+        /** RoutingRequest */
+        RoutingRequest: {
+            /**
+             * Discount Bps
+             * @default 2000
+             */
+            discount_bps: number;
+            /** Freight */
+            freight: number | string;
+            /** Links */
+            links: components["schemas"]["SupplyLink"][];
+            /** Orders */
+            orders: components["schemas"]["BatchOrder"][];
+            /**
+             * Pace Bps
+             * @default 10000
+             */
+            pace_bps: number;
+            /** Price */
+            price: number | string;
+            /** Raw */
+            raw: number | string;
+            sharing?: components["schemas"]["SharingRules"] | null;
+            /** Sources */
+            sources: components["schemas"]["SourceOffer"][];
+            /** Stock */
+            stock: number;
+            /**
+             * Storage
+             * @default 12
+             */
+            storage: number;
+            /** Storage Cost */
+            storage_cost: number | string;
+            /** Supply */
+            supply: number;
+            /** Transfer Price */
+            transfer_price: number | string;
+            /** Wage */
+            wage: number | string;
+        };
         /** RuleCatalogEnvelope */
         RuleCatalogEnvelope: {
             data: components["schemas"]["RuleCatalogResponse"];
@@ -15091,6 +17099,22 @@ export interface components {
             /** Rule Manifest Hash */
             rule_manifest_hash: string;
         };
+        /** Scenario */
+        Scenario: {
+            /** Amounts */
+            amounts: {
+                [key: string]: string;
+            };
+            /** Debtor */
+            debtor: string;
+            order: components["schemas"]["Order"];
+            /** Role */
+            role: string;
+            /** Surety */
+            surety: string;
+            /** Uncovered */
+            uncovered: string;
+        };
         /** SearchCandidateView */
         SearchCandidateView: {
             /** Cost Status */
@@ -15198,6 +17222,22 @@ export interface components {
             totp_confirmed_at: string | null;
             /** Totp Enabled */
             totp_enabled: boolean;
+        };
+        /** SeriesEnvelope */
+        SeriesEnvelope: {
+            data: components["schemas"]["SeriesReport"];
+            /** Request Id */
+            request_id: string;
+        };
+        /** SeriesReport */
+        SeriesReport: {
+            /** Comparisons */
+            comparisons: components["schemas"]["InsuranceOutcome"][];
+            experiment: components["schemas"]["Experiment-Output"];
+            /** Last Incident */
+            last_incident: number;
+            /** Timeline */
+            timeline: components["schemas"]["InsuranceMonth"][];
         };
         /** ServiceClientChangeRequest */
         ServiceClientChangeRequest: {
@@ -15603,6 +17643,94 @@ export interface components {
          * @enum {string}
          */
         ShareContour: "PRIMARY" | "GUARANTEE" | "ROLE" | "INFRASTRUCTURE" | "SOLIDARITY";
+        /** ShareLine */
+        ShareLine_Decimal_: {
+            /** Buyer Support */
+            buyer_support?: string | null;
+            /** Compensation */
+            compensation: string;
+            /** Contribution */
+            contribution: string;
+            /** Dividend */
+            dividend: string;
+            /** Insurance */
+            insurance?: string | null;
+            /** Maker Support */
+            maker_support?: string | null;
+            /** Net */
+            net: string;
+            /** Protected */
+            protected: string;
+            /** Unpaid */
+            unpaid: string;
+            /** Wallet Gap */
+            wallet_gap: string;
+        };
+        /** SharingRules */
+        SharingRules: {
+            adaptive?: components["schemas"]["BenefitPolicy"] | null;
+            /**
+             * Pool Bps
+             * @default 7500
+             */
+            pool_bps: number;
+            /**
+             * Protect Bps
+             * @default 10000
+             */
+            protect_bps: number;
+            /**
+             * Reserve Lots
+             * @default 2
+             */
+            reserve_lots: number;
+        };
+        /** SharingTotals */
+        SharingTotals_Decimal_: {
+            /** Balance */
+            balance: string;
+            /** Contributed */
+            contributed: string;
+            /** Dividends */
+            dividends: string;
+            /** Margin */
+            margin: string;
+            /** Needed */
+            needed: string;
+            /** Opening */
+            opening: string;
+            /** Paid */
+            paid: string;
+            /** Unpaid */
+            unpaid: string;
+            /** Wallet Gap */
+            wallet_gap: string;
+            /** Wallet Need */
+            wallet_need: string;
+        };
+        /** SharingTotals */
+        SharingTotals_int_: {
+            /** Balance */
+            balance: number;
+            /** Contributed */
+            contributed: number;
+            /** Dividends */
+            dividends: number;
+            /** Margin */
+            margin: number;
+            /** Needed */
+            needed: number;
+            /** Opening */
+            opening: number;
+            /** Paid */
+            paid: number;
+            /** Unpaid */
+            unpaid: number;
+            /** Wallet Gap */
+            wallet_gap: number;
+            /** Wallet Need */
+            wallet_need: number;
+        };
         /** Shift */
         Shift: {
             /**
@@ -15910,6 +18038,34 @@ export interface components {
              */
             peak_bps: number;
         };
+        /** SourceOffer */
+        SourceOffer: {
+            /**
+             * Capacity
+             * @default 0
+             */
+            capacity: number;
+            /**
+             * Idle Stock
+             * @default 0
+             */
+            idle_stock: number;
+            /**
+             * Loss Limit
+             * @default 0
+             */
+            loss_limit: number | string;
+            /**
+             * Member Id
+             * Format: uuid
+             */
+            member_id: string;
+            /**
+             * Release
+             * @default 0
+             */
+            release: number;
+        };
         /** Stage */
         Stage: {
             /** Capacity */
@@ -16000,6 +18156,12 @@ export interface components {
              */
             verified_at: string;
         };
+        /** StressEnvelope */
+        StressEnvelope: {
+            data: components["schemas"]["CoveragePlan"];
+            /** Request Id */
+            request_id: string;
+        };
         /** SupplyCatalog */
         SupplyCatalog: {
             /**
@@ -16026,6 +18188,29 @@ export interface components {
             data: components["schemas"]["SupplyCatalog"];
             /** Request Id */
             request_id: string;
+        };
+        /** SupplyLink */
+        SupplyLink: {
+            /**
+             * Producer Id
+             * Format: uuid
+             */
+            producer_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /**
+             * Substitute
+             * @default false
+             */
+            substitute: boolean;
+            /**
+             * Transfer
+             * @default false
+             */
+            transfer: boolean;
         };
         /** SupplyRoute */
         SupplyRoute: {
@@ -27879,6 +30064,37 @@ export interface operations {
             };
         };
     };
+    preview_coverage_api_v1_risk_liability_cases__case_id__coverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_policies_api_v1_risk_policies_get: {
         parameters: {
             query?: {
@@ -28083,6 +30299,322 @@ export interface operations {
             };
         };
     };
+    insurance_details_api_v1_risk_policies__policy_id__insurance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsuranceEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insurance_coordination_api_v1_risk_policies__policy_id__insurance_coordination_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoordinationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoordinationEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insurance_forecast_api_v1_risk_policies__policy_id__insurance_forecast_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FundingEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    joint_stress_api_v1_risk_policies__policy_id__insurance_joint_stress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JointExperiment-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JointEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    premium_stress_api_v1_risk_policies__policy_id__insurance_premiums_stress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PremiumExperiment-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PremiumEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_insurance_api_v1_risk_policies__policy_id__insurance_proposals_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InsuranceProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cooperative_clearing__api__identity_schemas__CommandEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insurance_redistribution_api_v1_risk_policies__policy_id__insurance_redistribution_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insurance_stress_api_v1_risk_policies__policy_id__insurance_stress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Experiment-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_insurance_api_v1_risk_policies__policy_id__insurance__proposal_id__decision_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                policy_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["cooperative_clearing__api__identity_schemas__CommandEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     liquidity_details_api_v1_risk_policies__policy_id__liquidity_get: {
         parameters: {
             query?: {
@@ -28105,6 +30637,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiquidityEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stress_coverage_api_v1_risk_policies__policy_id__loss_stress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossStressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StressEnvelope"];
                 };
             };
             /** @description Validation Error */

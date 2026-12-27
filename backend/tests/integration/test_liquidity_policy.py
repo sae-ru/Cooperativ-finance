@@ -20,15 +20,18 @@ from cooperative_clearing.modules.journal.infrastructure.models import SignedEve
 from cooperative_clearing.modules.operations.application.restore_consistency import (
     verify_restore_consistency,
 )
+from cooperative_clearing.modules.risk.application.service import RiskService
 from cooperative_clearing.modules.risk.application.trade import (
     Charge,
     check_trade,
     review_liquidity,
 )
+from cooperative_clearing.modules.risk.domain.types import ShareContour
 from cooperative_clearing.modules.risk.infrastructure.models import RiskPolicy
 from cooperative_clearing.shared.core.config import Settings
 from cooperative_clearing.shared.domain.errors import DomainError
 from cooperative_clearing.shared.infrastructure.database import Database
+from tests.integration.insurance_workflow import InsuranceWorkflow
 from tests.integration.test_inventory_flow import create_actors, evidence
 from tests.integration.test_risk_flow import grant_role
 
@@ -172,5 +175,229 @@ async def test_plan_signatures_scopes_and_enforcement(tmp_path: Path) -> None:
             with pytest.raises(DomainError, match="RISK_LIQUIDITY_INCONSISTENT"):
                 await review_liquidity(session, policy)
             await session.rollback()
+        insurance = InsuranceWorkflow(settings, db, coop, people, UUID(pid))
+        with TestClient(insurance.app) as client:
+            rules = await insurance.propose(
+                client,
+                "RULES",
+                rules=dict(
+                    target="100",
+                    floor="10",
+                    deductible="1",
+                    share_bps=8000,
+                    claim_limit="30",
+                    group_limit="80",
+                ),
+            )
+            await insurance.decide(client, rules)
+            plan = insurance.get(client)["funding"]
+            assert Decimal(plan["proposed"]) == Decimal("15.06")
+            url = insurance.path + "/forecast"
+            day = plan["forecast"]["through"]
+            order = {"member_id": str(buyer), "day": day, "amount": "20"}
+            preview = client.post(url, json={"orders": [order]})
+            assert preview.status_code == 200 and "no-store" in preview.headers["cache-control"]
+            data = preview.json()["data"]
+            assert Decimal(data["proposed"]) == Decimal("8.81")
+            projection = next(
+                m for m in data["forecast"]["members"] if m["member_id"] == str(buyer)
+            )
+            assert Decimal(projection["before"]) == Decimal("15.06")
+            assert Decimal(projection["cash"]["reserve"]) == 5
+            assert Decimal(projection["after"]) == Decimal("26.44")
+            assert Decimal(insurance.get(client)["funding"]["proposed"]) == Decimal("15.06")
+            coordination = insurance.path + "/coordination"
+            request = {
+                "stock": 5,
+                "supply": 1,
+                "price": "10.00",
+                "wage": "2",
+                "raw": "4",
+                "orders": [
+                    {
+                        "producer_id": str(members["admin"]),
+                        "buyer_id": str(buyer),
+                        "lots": 3,
+                        "owned": 1,
+                    }
+                ],
+            }
+            result = client.post(coordination, json=request)
+            assert result.status_code == 200 and "no-store" in result.headers["cache-control"]
+            proposal = result.json()["data"]
+            # No producer budget. No expenses, no credit against a promised sale.
+            assert proposal["produced"] == proposal["bought"] == 0
+            assert proposal["orders"][0]["finance_gap"] == 3
+            assert Decimal(proposal["urgent"]) == Decimal(proposal["proposed"]) == 10
+            assert Decimal(proposal["deferred"]) == Decimal("5.06")
+            assert Decimal(insurance.get(client)["funding"]["proposed"]) == Decimal("15.06")
+            for invalid in (
+                {"raw": "4.005"},
+                {"stock": -1},
+                {"storage": 0},
+                {"discount_bps": 10001},
+            ):
+                assert client.post(coordination, json={**request, **invalid}).status_code == 422
+            coordinated = client.post(
+                insurance.path + "/joint-stress",
+                json={"months": 12, "coordination": {"storage": 4}},
+            )
+            assert coordinated.status_code == 200
+            scenario = coordinated.json()["data"]["trials"][-1]
+            assert scenario["mode"] == "COORDINATED"
+            assert all(m["coordination"]["owned"] <= 4 for m in scenario["timeline"])
+            route = insurance.path + "/redistribution"
+            preview = {
+                **request,
+                "storage_cost": "1",
+                "freight": "1",
+                "transfer_price": "2",
+                "sources": [],
+                "links": [],
+            }
+            proposal_response = client.post(route, json=preview)
+            assert (
+                proposal_response.status_code == 200
+                and "no-store" in proposal_response.headers["cache-control"]
+            )
+            allocated = proposal_response.json()["data"]
+            assert allocated["baseline"] == proposal
+            assert allocated["filled"] == 0 and Decimal(allocated["unpaid"]) == 1
+            assert client.post(route, json={**preview, "freight": "0.001"}).status_code == 422
+            series = client.post(
+                insurance.path + "/joint-stress", json={"months": 12, "routing": {}}
+            )
+            assert series.status_code == 200
+            assert series.json()["data"]["trials"][-1]["mode"] == "SAFE"
+            assert "sharing" not in allocated
+            shared = client.post(route, json={**preview, "sharing": {}})
+            assert shared.status_code == 200 and "no-store" in shared.headers["cache-control"]
+            summary = shared.json()["data"]["sharing"]
+            assert Decimal(summary["balance"]) == Decimal(summary["contributed"]) == 0
+            assert (
+                client.post(route, json={**preview, "sharing": {"pool_bps": -5}}).status_code == 422
+            )
+            benefit = client.post(
+                insurance.path + "/joint-stress", json={"months": 12, "routing": {"sharing": {}}}
+            )
+            assert (
+                benefit.status_code == 200
+                and benefit.json()["data"]["trials"][-1]["mode"] == "SHARED"
+            )
+            assert Decimal(insurance.get(client)["funding"]["proposed"]) == Decimal("15.06")
+            adaptive = client.post(route, json={**preview, "sharing": {"adaptive": {}}})
+            assert adaptive.status_code == 200 and "no-store" in adaptive.headers["cache-control"]
+            assert Decimal(adaptive.json()["data"]["dynamic"]["insurance"]) == 0
+            assert (
+                client.post(
+                    route, json={**preview, "sharing": {"adaptive": {"window": 0}}}
+                ).status_code
+                == 422
+            )
+            series = client.post(
+                insurance.path + "/joint-stress",
+                json={"months": 12, "routing": {"sharing": {"adaptive": {}}}},
+            )
+            assert (
+                series.status_code == 200
+                and series.json()["data"]["trials"][-1]["mode"] == "BALANCED"
+            )
+            assert "demand" not in series.json()["data"]["trials"][-1]
+            queued = client.post(
+                insurance.path + "/joint-stress",
+                json={"months": 12, "demand": {"buyer_waits": [0, 1, 2] * 4, "quiet_every": 4}},
+            )
+            assert queued.status_code == 200 and "no-store" in queued.headers["cache-control"]
+            recovery = queued.json()["data"]["trials"][-1]
+            assert recovery["mode"] == "RECOVERY"
+            assert recovery["demand"]["totals"]["arrivals"] == 360
+            assert len(recovery["demand"]["buyers"]) == 12
+            assert Decimal(recovery["timeline"][0]["demand"]["cost"]) == 0
+            protected = client.post(
+                insurance.path + "/joint-stress",
+                json={
+                    "months": 12,
+                    "demand": {"quiet_every": 4, "priority": {"first_months": [1] * 9 + [3, 5, 9]}},
+                },
+            )
+            assert protected.status_code == 200 and "no-store" in protected.headers["cache-control"]
+            guarded = protected.json()["data"]["trials"][-1]
+            assert guarded["mode"] == "GUARDED"
+            assert guarded["demand"]["priority"]["totals"]["first"] == 36
+            assert len(guarded["demand"]["priority"]["buyers"]) == 12
+            assert (
+                client.post(
+                    insurance.path + "/joint-stress",
+                    json={"demand": {"priority": {"urgent_by_buyer": [1, 2]}}},
+                ).status_code
+                == 422
+            )
+            assert (
+                client.post(
+                    insurance.path + "/joint-stress", json={"demand": {"buyer_waits": [1, 2]}}
+                ).status_code
+                == 422
+            )
+            assert Decimal(insurance.get(client)["funding"]["proposed"]) == Decimal("15.06")
+            for bad in ({"amount": "0.005"}, {"member_id": str(uuid4())}, {"day": "2000-01-01"}):
+                assert client.post(url, json={"orders": [{**order, **bad}]}).status_code == 422
+            insurance.user = "controller"
+            assert client.post(coordination, json=request).status_code == 403
+            assert client.post(route, json=preview).status_code == 403
+            assert client.post(url, json={"orders": [order]}).status_code == 403
+            assert all(
+                Decimal(m["amount"]) == 0 and m["blocked"] == "UNASSIGNED"
+                for m in plan["members"]
+                if m["member_id"] != str(buyer)
+            )
+            receipt = await insurance.propose(
+                client, "FUND", member_id=str(buyer), amount="5", reference="dyn-1"
+            )
+            plan = insurance.get(client)["funding"]
+            assert Decimal(plan["pending"]) == 5
+            assert Decimal(plan["shortfall"]) == Decimal(plan["required"])
+            assert Decimal(plan["proposed"]) == Decimal("10.06")
+            await insurance.decide(client, receipt)
+            plan = insurance.get(client)["funding"]
+            assert Decimal(plan["pending"]) == 0
+            assert Decimal(plan["shortfall"]) == Decimal(plan["required"]) - 5
+            assert Decimal(plan["proposed"]) == Decimal("10.06")
+            amended = await insurance.propose(
+                client,
+                "RULES",
+                rules={**rules["terms"]["insurance_rules"], "cap_bps": 1000, "reserve_bps": 0},
+            )
+            assert Decimal(insurance.get(client)["funding"]["proposed"]) == Decimal("10.06")
+            await insurance.decide(client, amended)
+            plan = insurance.get(client)["funding"]
+            assert plan["cap_bps"] == 1000
+            assert plan["forecast"]["reserve_bps"] == 0
+            # Replacing insurance terms cannot reset consumption of a signed budget.
+            assert Decimal(plan["proposed"]) == Decimal("1.02")
+            deposit = await insurance.proof(kind="RISK_SHARE_CONTRIBUTION")
+            async with db.session() as session:
+                await RiskService(settings).open_account(
+                    session,
+                    principal=people["admin"],
+                    policy_id=UUID(pid),
+                    member_id=buyer,
+                    contour=ShareContour.GUARANTEE,
+                    opening_balance=Decimal(10),
+                    protected_amount=Decimal(0),
+                    source_reference="guarantee deposit",
+                    evidence_ids=[UUID(deposit)],
+                    idempotency_key=str(uuid4()),
+                    request_id=None,
+                )
+                await session.commit()
+            # The same 10 units cannot simultaneously fund the premium.
+            assert Decimal(insurance.get(client)["funding"]["proposed"]) == Decimal("0.02")
+            with patch(
+                "cooperative_clearing.modules.risk.application.liquidity.datetime", wraps=datetime
+            ) as clock:
+                clock.now.return_value = datetime.now(UTC) + timedelta(days=4)
+                plan = insurance.get(client)["funding"]
+                assert Decimal(plan["proposed"]) == 0
+                assert {m["blocked"] for m in plan["members"]} == {"EXPIRED"}
     finally:
         await db.dispose()

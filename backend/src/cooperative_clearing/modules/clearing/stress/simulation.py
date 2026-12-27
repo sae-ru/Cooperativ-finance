@@ -4,6 +4,8 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from time import perf_counter
 
+from pydantic import TypeAdapter
+
 from cooperative_clearing.modules.clearing.domain.engine import policy_parameters_payload
 from cooperative_clearing.modules.clearing.stress.benchmark import (
     POLICY,
@@ -15,10 +17,21 @@ from cooperative_clearing.modules.clearing.stress.benchmark import (
 from cooperative_clearing.modules.clearing.stress.chain import compare_chains
 from cooperative_clearing.modules.clearing.stress.comparison import compare
 from cooperative_clearing.modules.clearing.stress.continuity import compare_continuity
+from cooperative_clearing.modules.clearing.stress.coverage import stress_coverage
 from cooperative_clearing.modules.clearing.stress.cycle import compare_cycles
 from cooperative_clearing.modules.clearing.stress.demand import compare_demand
 from cooperative_clearing.modules.clearing.stress.dependencies import compare_dependencies
 from cooperative_clearing.modules.clearing.stress.distress import compare_distress
+from cooperative_clearing.modules.clearing.stress.insurance import (
+    Experiment,
+    SeriesReport,
+    simulate,
+)
+from cooperative_clearing.modules.clearing.stress.joint import (
+    JointExperiment,
+    JointReport,
+    compare_joint,
+)
 from cooperative_clearing.modules.clearing.stress.ledger import Ledger
 from cooperative_clearing.modules.clearing.stress.liquidity import compare_liquidity
 from cooperative_clearing.modules.clearing.stress.market import (
@@ -30,6 +43,11 @@ from cooperative_clearing.modules.clearing.stress.market import (
     Scenario,
     generate,
     scenarios,
+)
+from cooperative_clearing.modules.clearing.stress.premiums import (
+    PremiumExperiment,
+    PremiumReport,
+    compare_premiums,
 )
 from cooperative_clearing.modules.clearing.stress.production import compare_production
 from cooperative_clearing.modules.clearing.stress.recovery import compare_recovery
@@ -237,9 +255,58 @@ def run_stress(
     restart: bool = False,
     continuity: bool = False,
     resilience: bool = False,
+    loss_coverage: bool = False,
+    insurance_months: int | None = None,
+    premium_options: dict[str, int] | None = None,
+    joint_options: dict[str, int] | None = None,
+    coordination_options: dict[str, int] | None = None,
+    routing_options: dict[str, int] | None = None,
+    sharing_options: dict[str, int] | None = None,
+    adaptive_sharing: dict[str, int] | None = None,
+    demand_options: dict[str, object] | None = None,
 ) -> dict[str, object]:
     if not (0 <= seed <= 2**32 - 1 and 50 <= members <= 200 and 27 <= weeks <= 52):
         raise InvalidStressParameters("Expected a uint32 seed, 50..200 members and 27..52 weeks")
+    if insurance_months is not None and not 12 <= insurance_months <= 120:
+        raise InvalidStressParameters("Expected 12..120 insurance months")
+
+    def parameters(options: dict[str, int]) -> dict[str, object]:
+        data: dict[str, object] = {**options, "months": insurance_months or 60, "seed": seed}
+        terms: dict[str, object] = {k: data.pop(k) for k in ("cap_bps", "reserve_bps") if k in data}
+        if terms:
+            data["rules"] = {**Experiment().rules.model_dump(), **terms}
+        return data
+
+    try:
+        premiums = (
+            PremiumExperiment.model_validate(parameters(premium_options))
+            if premium_options is not None
+            else None
+        )
+        joint = None
+        if (
+            joint_options is not None
+            or coordination_options is not None
+            or routing_options is not None
+            or sharing_options is not None
+            or adaptive_sharing is not None
+            or demand_options is not None
+        ):
+            values = parameters(joint_options or {})
+            if demand_options is not None:
+                values["demand"] = demand_options
+            if coordination_options is not None:
+                values["coordination"] = coordination_options
+            if sharing_options is not None or adaptive_sharing is not None:
+                sharing: dict[str, object] = dict(sharing_options or {})
+                if adaptive_sharing is not None:
+                    sharing["adaptive"] = adaptive_sharing
+                values["routing"] = {**(routing_options or {}), "sharing": sharing}
+            elif routing_options is not None:
+                values["routing"] = routing_options
+            joint = JointExperiment.model_validate(values)
+    except ValueError as exc:
+        raise InvalidStressParameters(str(exc)) from exc
     categories, tape = generate(seed, members, weeks)
     purchases: Counter[str] = Counter()
     for orders in tape[: FIRST_SHOCK - 1]:
@@ -278,6 +345,20 @@ def run_stress(
         "scenarios": results,
         "comparisons": comparisons,
     }
+    if joint is not None:
+        report["joint_crisis"] = TypeAdapter(JointReport).dump_python(
+            compare_joint(joint), mode="json"
+        )
+    if premiums is not None:
+        report["insurance_premiums"] = TypeAdapter(PremiumReport).dump_python(
+            compare_premiums(premiums), mode="json"
+        )
+    if insurance_months is not None:
+        report["insurance"] = TypeAdapter(SeriesReport).dump_python(
+            simulate(Experiment(months=insurance_months, seed=seed)), mode="json"
+        )
+    if loss_coverage:
+        report["loss_coverage"] = stress_coverage(seed, members)
     if production or cycle or chain or restart or continuity or resilience:
         horizon = tape if weeks >= 32 else generate(seed, members, 32)[1]
         if production:

@@ -13,11 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cooperative_clearing.modules.journal.infrastructure.models import SignedEvent
 from cooperative_clearing.modules.risk.domain.adaptive_reserve import ReserveAdjustment
+from cooperative_clearing.modules.risk.domain.insurance import InsuranceRules
 from cooperative_clearing.modules.risk.domain.reserve import ZERO, Grant, ReserveRules
 from cooperative_clearing.modules.risk.domain.types import risk_error
 
 FORMAT = "collective-reserve-v1"
 AGGREGATE = "liquidity_reserve"
+INSURANCE = "mutual_insurance"
+INSURANCE_FORMAT = "mutual-insurance-v1"
 Operation = Literal["RULES", "FUND", "ALLOCATE", "PAY", "RELEASE"]
 
 
@@ -27,6 +30,7 @@ class ReserveTerms(BaseModel):
     policy_hash: str
     rule_id: UUID | None
     rules: ReserveRules | None = None
+    insurance_rules: InsuranceRules | None = None
     amount: Decimal = ZERO
     member_id: UUID | None = None
     reference_hash: str | None = None
@@ -60,6 +64,7 @@ class ReserveHold:
 @dataclass
 class ReserveBook:
     entries: dict[UUID, ReserveEntry] = field(default_factory=dict)
+    approval_sequence: dict[UUID, int] = field(default_factory=dict)
     users: dict[UUID, UUID] = field(default_factory=dict)
     holds: dict[tuple[UUID, UUID], ReserveHold] = field(default_factory=dict)
     contributed: dict[str, Decimal] = field(default_factory=lambda: defaultdict(Decimal))
@@ -68,6 +73,8 @@ class ReserveBook:
     paid_sources: dict[str, Decimal] = field(default_factory=lambda: defaultdict(Decimal))
     rule_id: UUID | None = None
     rules: ReserveRules | None = None
+    insurance_rules: InsuranceRules | None = None
+    effective_since: int = 0
     paid: Decimal = ZERO
 
     @property
@@ -84,11 +91,20 @@ class ReserveBook:
             max(ZERO, self.balance - self.held - self.rules.protected_floor) if self.rules else ZERO
         )
 
+    def held_insurance_rules(self, key: UUID) -> InsuranceRules | None:
+        # A policy replacement pauses new allocations. An existing hold is still
+        # governed by the rules that authorized it, even before the next vote.
+        entry = self.entries.get(key)
+        if not entry or entry.status != "APPROVED" or entry.terms.operation != "RULES":
+            raise risk_error("RESERVE_INCONSISTENT", 409)
+        return entry.terms.insurance_rules
+
     def apply(self, entry: ReserveEntry, policy_id: UUID) -> None:
         terms = entry.terms
         if terms.operation == "RULES":
             if terms.policy_id == policy_id:
                 self.rules = terms.rules
+                self.insurance_rules = terms.insurance_rules
                 self.rule_id = entry.id
         elif terms.operation == "FUND":
             self.contributed[str(terms.member_id)] += terms.amount
@@ -125,14 +141,14 @@ class ReserveBook:
 
 
 async def read_book(
-    session: AsyncSession, coop: UUID, unit_id: UUID, policy_id: UUID
+    session: AsyncSession, coop: UUID, unit_id: UUID, policy_id: UUID, *, insurance: bool = False
 ) -> ReserveBook:
     # One unit survives policy replacement. Only a new, explicitly approved set
     # of rules can enable new spending after replacement.
     rows = await session.scalars(
         select(SignedEvent)
         .where(
-            SignedEvent.aggregate_type == AGGREGATE,
+            SignedEvent.aggregate_type == (INSURANCE if insurance else AGGREGATE),
             SignedEvent.actor_organization_id == coop,
             SignedEvent.payload["unit_id"].astext == str(unit_id),
         )
@@ -142,7 +158,9 @@ async def read_book(
     with localcontext(prec=80):
         for event in rows:
             data = event.payload
-            if data.get("format") != FORMAT or data.get("cooperative_id") != str(coop):
+            if data.get("format") != (INSURANCE_FORMAT if insurance else FORMAT) or data.get(
+                "cooperative_id"
+            ) != str(coop):
                 raise risk_error("RESERVE_INCONSISTENT", 409)
             key = event.aggregate_id
             if event.event_type == "risk.reserve_proposed" and key not in book.entries:
@@ -169,6 +187,12 @@ async def read_book(
                 entry.decision_evidence_id = UUID(str(data["evidence_id"]))
                 entry.status = "APPROVED" if data["approve"] is True else "REJECTED"
                 if entry.status == "APPROVED":
+                    book.approval_sequence[key] = event.local_sequence
+                    if entry.terms.operation == "RULES":
+                        if insurance != bool(entry.terms.insurance_rules):
+                            raise risk_error("RESERVE_INCONSISTENT", 409)
+                        if not book.effective_since:
+                            book.effective_since = event.local_sequence
                     book.apply(entry, policy_id)
             else:
                 raise risk_error("RESERVE_INCONSISTENT", 409)

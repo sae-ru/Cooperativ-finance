@@ -154,11 +154,11 @@ async def _positions(
     return debt, receivables
 
 
-async def review_liquidity(
+async def review_calendar(
     session: AsyncSession,
     policy: RiskPolicy,
     simulation: tuple[int, int, Decimal | None] | None = None,
-) -> LiquidityReport:
+) -> tuple[LiquidityReport, list[Payment]]:
     if policy.status not in {"PROPOSED", "ACTIVE"} or ("liquidity" in policy.terms_payload) == (
         simulation is not None
     ):
@@ -169,6 +169,15 @@ async def review_liquidity(
     return await assess(
         session, policy, {m: debt[m] for m in members}, limits["debt"], simulation=simulation
     )
+
+
+async def review_liquidity(
+    session: AsyncSession,
+    policy: RiskPolicy,
+    simulation: tuple[int, int, Decimal | None] | None = None,
+) -> LiquidityReport:
+    report, _ = await review_calendar(session, policy, simulation)
+    return report
 
 
 async def check_trade(
@@ -230,7 +239,7 @@ async def preview_trade(
     }
     ceilings: dict[UUID, Decimal] = {}
     if "liquidity" in policy.terms_payload:
-        report = await assess(
+        report, _ = await assess(
             session,
             policy,
             {c.buyer: debt[c.buyer] for c in charges},
@@ -356,7 +365,7 @@ async def trade_positions(
             "policy_id": str(policy.id),
         }
         if "liquidity" in policy.terms_payload:
-            report = await assess(session, policy, {member_id: debt[member_id]}, limits["debt"])
+            report, _ = await assess(session, policy, {member_id: debt[member_id]}, limits["debt"])
             line = report.members[0]
             row.update(
                 {

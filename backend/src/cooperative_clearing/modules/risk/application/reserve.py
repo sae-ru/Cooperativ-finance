@@ -3,11 +3,10 @@
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, localcontext
-from unicodedata import normalize
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cooperative_clearing.modules.clearing.application.payment_calendar import payment_calendar
@@ -28,7 +27,6 @@ from cooperative_clearing.modules.journal.domain.assurance import (
     member_party,
 )
 from cooperative_clearing.modules.journal.domain.crypto import payload_hash
-from cooperative_clearing.modules.journal.infrastructure.models import SignedEvent
 from cooperative_clearing.modules.risk.application.common import (
     RiskCommandResult,
     begin_risk_command,
@@ -36,10 +34,17 @@ from cooperative_clearing.modules.risk.application.common import (
     risk_role_actor,
 )
 from cooperative_clearing.modules.risk.application.exposure import lock_cooperative
+from cooperative_clearing.modules.risk.application.insurance import check_payment, insurance_report
 from cooperative_clearing.modules.risk.application.liquidity import active_members, valuation
+from cooperative_clearing.modules.risk.application.receipts import (
+    payment_reference,
+    unique_movement,
+)
 from cooperative_clearing.modules.risk.application.reserve_book import (
     AGGREGATE,
     FORMAT,
+    INSURANCE,
+    INSURANCE_FORMAT,
     Operation,
     ReserveBook,
     ReserveEntry,
@@ -55,6 +60,7 @@ from cooperative_clearing.modules.risk.domain.adaptive_reserve import (
     portfolio_peak,
 )
 from cooperative_clearing.modules.risk.domain.distress import DistressReport, recurring_distress
+from cooperative_clearing.modules.risk.domain.insurance import InsuranceRules, units
 from cooperative_clearing.modules.risk.domain.reserve import (
     ZERO,
     ReserveRules,
@@ -68,11 +74,11 @@ from cooperative_clearing.modules.risk.infrastructure.models import RelatedParty
 from cooperative_clearing.shared.core.config import Settings
 
 
-class ReserveProposal(BaseModel):
+class FundProposal[Rules: (ReserveRules, InsuranceRules)](BaseModel):
     model_config = ConfigDict(extra="forbid")
     operation: Operation
     evidence_id: UUID
-    rules: ReserveRules | None = None
+    rules: Rules | None = None
     member_id: UUID | None = None
     amount: Decimal | None = Field(None, gt=0, max_digits=38, decimal_places=12)
     reference: str | None = Field(None, min_length=3, max_length=160)
@@ -101,12 +107,7 @@ class ReserveProposal(BaseModel):
         supplied = self.model_dump(exclude_none=True, exclude={"operation", "evidence_id"})
         if supplied.keys() != expected[self.operation]:
             raise risk_error("RESERVE_INVALID")
-        digest = None
-        if self.reference:
-            canonical = " ".join(normalize("NFKC", self.reference).casefold().split())
-            if len(canonical) < 3:
-                raise risk_error("RESERVE_INVALID")
-            digest = payload_hash({"payment_reference": canonical})
+        digest = payment_reference(self.reference, fund=True) if self.reference else None
         amount = self.amount or ZERO
         if self.allocation_id and self.member_id:
             hold = book.holds.get((self.allocation_id, self.member_id))
@@ -118,13 +119,22 @@ class ReserveProposal(BaseModel):
             policy_id=policy.id,
             policy_hash=policy.terms_hash,
             rule_id=book.rule_id,
-            rules=self.rules,
+            rules=self.rules if isinstance(self.rules, ReserveRules) else None,
+            insurance_rules=self.rules if isinstance(self.rules, InsuranceRules) else None,
             member_id=self.member_id,
             amount=amount,
             reference_hash=digest,
             snapshot_hash=self.snapshot_hash,
             allocation_id=self.allocation_id,
         )
+
+
+class ReserveProposal(FundProposal[ReserveRules]):
+    pass
+
+
+class InsuranceProposal(FundProposal[InsuranceRules]):
+    pass
 
 
 class ReserveDecision(BaseModel):
@@ -173,7 +183,9 @@ class Pool:
     book: ReserveBook
 
     @classmethod
-    async def load(cls, session: AsyncSession, policy: RiskPolicy) -> "Pool":
+    async def load(
+        cls, session: AsyncSession, policy: RiskPolicy, *, insurance: bool = False
+    ) -> "Pool":
         coop = policy.cooperative_id
         if (
             policy.status != "ACTIVE"
@@ -191,7 +203,13 @@ class Pool:
         )
         groups = related_components((str(a), str(b)) for a, b in links)
         active = {str(m) for m in await active_members(session, coop)}
-        return cls(policy, unit, groups, active, await read_book(session, coop, unit.id, policy.id))
+        return cls(
+            policy,
+            unit,
+            groups,
+            active,
+            await read_book(session, coop, unit.id, policy.id, insurance=insurance),
+        )
 
     async def report(
         self,
@@ -377,12 +395,22 @@ class Pool:
                 or terms.rule_id != book.rule_id
             ):
                 raise risk_error("RESERVE_STALE", 409)
-            if op != "RULES" and not book.rules:
+            if op != "RULES" and not (book.rules or book.insurance_rules):
                 raise risk_error("RESERVE_RULES_REQUIRED", 409)
+        if op == "RULES" and terms.insurance_rules:
+            terms.insurance_rules.validate_unit(self.unit.decimal_scale)
+            if terms.insurance_rules.target < book.balance or book.holds:
+                raise risk_error("INSURANCE_INVALID", 409)
         if op == "RULES" and terms.rules:
             terms.rules.validate(self.unit.decimal_scale)
             if terms.rules.maximum_target < book.balance:
                 raise risk_error("RESERVE_INVALID")
+        if op == "FUND" and book.insurance_rules:
+            units(terms.amount, self.unit.decimal_scale)
+            if str(terms.member_id) not in self.active:
+                raise risk_error("MEMBER_NOT_ELIGIBLE", 409)
+            if book.balance + terms.amount > book.insurance_rules.target:
+                raise risk_error("RESERVE_TARGET", 409)
         if op == "FUND" and book.rules:
             amount = exact_amount(terms.amount)
             if str(terms.member_id) not in self.active:
@@ -400,7 +428,17 @@ class Pool:
                 terms.funding_target = target
             if book.balance + amount > target:
                 raise risk_error("RESERVE_TARGET", 409)
-        if op == "ALLOCATE":
+        if op == "ALLOCATE" and book.insurance_rules:
+            allocation = await insurance_report(session, self, with_funding=False)
+            if not allocation.snapshot_hash or allocation.snapshot_hash != terms.snapshot_hash:
+                raise risk_error("RESERVE_STALE", 409)
+            if entry and (
+                terms.grants != allocation.grants or terms.amount != allocation.allocated
+            ):
+                raise risk_error("RESERVE_STALE", 409)
+            terms.grants = allocation.grants
+            terms.amount = allocation.allocated
+        elif op == "ALLOCATE":
             report = await self.report(session, set(), lock=True)
             if not report.snapshot_hash or terms.snapshot_hash != report.snapshot_hash:
                 raise risk_error("RESERVE_STALE", 409)
@@ -418,6 +456,13 @@ class Pool:
             hold = book.holds.get((terms.allocation_id, terms.member_id))
             if not hold or terms.amount != hold.amount:
                 raise risk_error("RESERVE_STALE", 409)
+            if op == "PAY":
+                rule_id = book.entries[hold.allocation_id].terms.rule_id
+                if not rule_id:
+                    raise risk_error("RESERVE_INCONSISTENT", 409)
+                rules = book.held_insurance_rules(rule_id)
+                if rules:
+                    await check_payment(session, self, hold, rules)
             if not entry and any(
                 e.status == "PENDING"
                 and e.terms.allocation_id == hold.allocation_id
@@ -432,45 +477,22 @@ class Pool:
             raise risk_error("RESERVE_CONFLICT", 403)
 
 
-async def _unique_movement(session: AsyncSession, coop: UUID, reference: str, proof: str) -> None:
-    # Check all units under the same cooperative lock, including undecided receipts.
-    rows = await session.scalars(
-        select(SignedEvent.aggregate_id).where(
-            SignedEvent.actor_organization_id == coop,
-            SignedEvent.aggregate_type == AGGREGATE,
-            SignedEvent.event_type == "risk.reserve_proposed",
-            SignedEvent.payload["terms"]["operation"].astext.in_(("FUND", "PAY")),
-            or_(
-                SignedEvent.payload["terms"]["reference_hash"].astext == reference,
-                SignedEvent.payload["proof_hash"].astext == proof,
-            ),
-        )
-    )
-    ids = set(rows)
-    if ids:
-        rejected = await session.scalars(
-            select(SignedEvent.aggregate_id).where(
-                SignedEvent.aggregate_type == AGGREGATE,
-                SignedEvent.aggregate_id.in_(ids),
-                SignedEvent.event_type == "risk.reserve_decided",
-                SignedEvent.payload["approve"].astext == "false",
-            )
-        )
-        if ids - set(rejected):
-            raise risk_error("RESERVE_DUPLICATE", 409)
-
-
 async def reserve_command(
     session: AsyncSession,
     settings: Settings,
     principal: Principal,
     policy_id: UUID,
-    payload: ReserveProposal | ReserveDecision,
+    payload: ReserveProposal | InsuranceProposal | ReserveDecision,
     proposal_id: UUID | None,
     idempotency_key: str,
     request_id: UUID | None,
+    *,
+    insurance: bool = False,
 ) -> RiskCommandResult:
     decision = isinstance(payload, ReserveDecision)
+    if not decision and insurance != isinstance(payload, InsuranceProposal):
+        raise risk_error("INSURANCE_INVALID")
+    aggregate = INSURANCE if insurance else AGGREGATE
     role = RoleCode.RISK_ADMIN if decision else RoleCode.COOPERATIVE_ADMIN
     policy = await session.get(RiskPolicy, policy_id)
     if not any(g.role == role and g.cooperative_id is not None for g in principal.roles):
@@ -483,6 +505,8 @@ async def reserve_command(
     scoped = replace(principal, roles=tuple(g for g in principal.roles if g.cooperative_id == coop))
     actor = risk_role_actor(scoped, coop, {role})
     action = "RISK_RESERVE_DECIDE" if decision else "RISK_RESERVE_PROPOSE"
+    if insurance:
+        action = "RISK_INSURANCE_DECIDE" if decision else "RISK_INSURANCE_PROPOSE"
     command = payload.model_dump(mode="json")
     # Preserve the original request fingerprint on retries of fixed rules.
     if isinstance(payload, ReserveProposal) and payload.rules and not payload.rules.adaptive:
@@ -502,7 +526,7 @@ async def reserve_command(
         return replay
     await lock_cooperative(session, coop)
     await session.refresh(policy)
-    pool = await Pool.load(session, policy)
+    pool = await Pool.load(session, policy, insurance=insurance)
     if str(actor.person_id) not in pool.active:
         raise risk_error("MEMBER_NOT_ELIGIBLE", 409)
     evidence = await EvidenceService.require_ready(
@@ -516,7 +540,7 @@ async def reserve_command(
     proof = evidence[0].expected_sha256
     key = proposal_id or uuid4()
     details: dict[str, object] = {
-        "format": FORMAT,
+        "format": INSURANCE_FORMAT if insurance else FORMAT,
         "unit": pool.unit.code,
         "scale": pool.unit.decimal_scale,
         "cooperative_id": str(coop),
@@ -526,13 +550,16 @@ async def reserve_command(
         "proof_hash": proof,
     }
     with localcontext(prec=80):
-        if isinstance(payload, ReserveProposal):
+        if isinstance(payload, (ReserveProposal, InsuranceProposal)):
             terms = payload.draft(policy, pool.book)
             await pool.validate(session, terms, actor.person_id, entry=None)
             if terms.reference_hash:
-                await _unique_movement(session, coop, terms.reference_hash, proof)
+                await unique_movement(session, coop, terms.reference_hash, proof)
             details.update(
-                terms=terms.model_dump(mode="json"), proposer_user_id=str(principal.user_id)
+                terms=terms.model_dump(
+                    mode="json", exclude=set() if insurance else {"insurance_rules"}
+                ),
+                proposer_user_id=str(principal.user_id),
             )
             effect = ExposureEffect.REQUEST
         else:
@@ -566,7 +593,7 @@ async def reserve_command(
     event = await RiskService(settings).journal.append(
         session,
         event_type="risk.reserve_decided" if decision else "risk.reserve_proposed",
-        aggregate_type=AGGREGATE,
+        aggregate_type=aggregate,
         aggregate_id=key,
         aggregate_version=2 if decision else 1,
         actor=actor,
@@ -576,7 +603,7 @@ async def reserve_command(
             exposure=ExposureClaim(
                 category=ExposureCategory.LIQUIDITY,
                 effect=effect,
-                subject_type=AGGREGATE,
+                subject_type=aggregate,
                 subject_id=key,
                 amount=terms.amount or None,
                 unit=pool.unit.code if terms.amount else None,
@@ -588,8 +615,8 @@ async def reserve_command(
             approvers=(signer,) if decision else (),
         ),
     )
-    RiskService._link_evidence(session, evidence, event.event_id, AGGREGATE, key)
+    RiskService._link_evidence(session, evidence, event.event_id, aggregate, key)
     await RiskService._audit(
-        session, principal, coop, action, AGGREGATE, key, event.event_id, request_id
+        session, principal, coop, action, aggregate, key, event.event_id, request_id
     )
     return complete_risk_command(record, event.event_id, key)

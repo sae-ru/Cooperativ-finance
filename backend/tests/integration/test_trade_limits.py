@@ -21,8 +21,12 @@ from cooperative_clearing.modules.exchange.infrastructure.models import Deal, Ob
 from cooperative_clearing.modules.identity.domain.types import RoleCode
 from cooperative_clearing.modules.inventory.application.catalog import CatalogService
 from cooperative_clearing.modules.risk.application.liquidity import LiquidityDraft
+from cooperative_clearing.modules.risk.application.premiums import funding_plan
+from cooperative_clearing.modules.risk.application.reserve import Pool
 from cooperative_clearing.modules.risk.application.service import RiskService
 from cooperative_clearing.modules.risk.application.trade import review_liquidity, trade_positions
+from cooperative_clearing.modules.risk.domain.coordination import CoordinationRequest, coordinate
+from cooperative_clearing.modules.risk.domain.insurance import InsuranceRules
 from cooperative_clearing.modules.risk.infrastructure.models import RiskPolicy
 from cooperative_clearing.shared.core.config import Settings
 from cooperative_clearing.shared.domain.errors import DomainError
@@ -242,6 +246,53 @@ async def test_last_consents_share_one_line_but_do_not_block_repayment(
                 first = report.members[0]
                 assert first.member_id == str(members["admin"]) and first.impact == 30
                 assert first.ceiling == 85 and first.excess == 15 and first.gross == 100
+                pool = await Pool.load(session, active, insurance=True)
+                terms = InsuranceRules(
+                    target=Decimal(500),
+                    floor=Decimal(50),
+                    deductible=Decimal(1),
+                    share_bps=8000,
+                    claim_limit=Decimal(100),
+                    group_limit=Decimal(200),
+                )
+                plan = await funding_plan(session, pool, terms, [], {}, 0, ())
+                assert plan.forecast
+                projected = {m.member_id: m for m in plan.forecast.members}
+                # The receipt on day two cannot cover day one's deadline.
+                payer = projected[first.member_id]
+                assert payer.cash.normal_low == -15 and payer.cash.reserve == 25
+                assert payer.cash.first_gap == (start + timedelta(days=1)).date()
+                assert payer.after == -40 and payer.suggested == 0
+                # Do not subtract the dated 30 twice or lend against the incoming 60.
+                supplier = projected[str(members["custodian_a"])]
+                assert supplier.cash.stressed_low == Decimal("62.50")
+                assert supplier.suggested == Decimal("15.62")
+                decision = coordinate(
+                    plan,
+                    CoordinationRequest.model_validate(
+                        {
+                            "raw": "4",
+                            "wage": "2",
+                            "price": "10",
+                            "stock": 4,
+                            "supply": 0,
+                            "orders": [
+                                {
+                                    "buyer_id": members["controller"],
+                                    "producer_id": members["custodian_a"],
+                                    "lots": 2,
+                                }
+                            ],
+                        }
+                    ),
+                    plan.forecast.reserve_bps,
+                    2,
+                )
+                assert decision.produced == 2 and decision.orders[0].payment == 20
+                assert decision.orders[0].expense == 12 + 4 * decision.bought
+                limits = {m.member_id: m for m in decision.members}
+                assert limits[supplier.member_id].premium < supplier.suggested
+                assert limits[first.member_id].premium == 0
                 (own,) = await trade_positions(session, [coop], members["admin"])
                 assert Decimal(own["debt_limit"]) == 85 and Decimal(own["debt_available"]) == 0
             else:
@@ -258,6 +309,48 @@ async def test_last_consents_share_one_line_but_do_not_block_repayment(
                 rows,
             )
             assert all(item.eligible for item in inputs)
+            if dynamic:
+                invoice = next(r for r in rows if r.debtor_member_id == members["custodian_a"])
+                version = invoice.version
+                submission = await exchange.submit_fulfillment(
+                    session,
+                    principal=people["custodian_a"],
+                    obligation_id=invoice.id,
+                    quantity=Decimal(12),
+                    quality_claim="First installment",
+                    location_text="Local ledger",
+                    performed_at=datetime.now(UTC),
+                    logistics_order_id=None,
+                    source_redemption_id=None,
+                    evidence_ids=[],
+                    expected_version=version,
+                    idempotency_key=str(uuid4()),
+                    request_id=None,
+                )
+                await exchange.accept_fulfillment(
+                    session,
+                    principal=people["admin"],
+                    fulfillment_id=submission.object_id,
+                    accepted_quantity=Decimal(12),
+                    quality_status="Accepted",
+                    notes="Partial payment confirmed",
+                    evidence_ids=[proof],
+                    expected_fulfillment_version=1,
+                    expected_obligation_version=version + 1,
+                    idempotency_key=str(uuid4()),
+                    request_id=None,
+                )
+                await session.flush()
+                # Paying 12 reduces the remaining peak, not the original outlay of 30.
+                paid = await funding_plan(session, pool, terms, [], {}, 0, ())
+                assert paid.forecast
+                updated = next(
+                    m for m in paid.forecast.members if m.member_id == supplier.member_id
+                )
+                assert updated.cash.peak == 18 and updated.cash.reserve == Decimal("4.50")
+                assert updated.cash.no_receipts == Decimal("65.50")
+                assert updated.suggested == Decimal("16.37")
+                await session.rollback()
         if dynamic:
             # Both deals fit the statutory 100 and group 110, but together
             # exceed this buyer's approved revolving coverage budget of 50.

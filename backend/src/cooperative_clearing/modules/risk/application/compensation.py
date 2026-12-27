@@ -30,11 +30,13 @@ from cooperative_clearing.modules.risk.application.common import (
     risk_owner_actor,
     risk_role_actor,
 )
+from cooperative_clearing.modules.risk.application.coverage import coverage_book, decision_loss
 from cooperative_clearing.modules.risk.application.exposure import (
     active_reservations,
     check_commitment_terms,
     lock_cooperative,
 )
+from cooperative_clearing.modules.risk.application.insurance import require_uninsured
 from cooperative_clearing.modules.risk.domain.types import (
     AccountStatus,
     CommitmentStatus,
@@ -53,7 +55,6 @@ from cooperative_clearing.modules.risk.infrastructure.models import (
     ShareAccount,
 )
 from cooperative_clearing.modules.trust.infrastructure.models import (
-    Appeal,
     ArbitrationDecision,
     TrustCase,
 )
@@ -135,7 +136,7 @@ class CompensationService:
         decision = await session.get(ArbitrationDecision, trust_decision_id)
         if trust_case is None or decision is None:
             raise risk_error("COMPENSATION_DECISION_NOT_FOUND", 404)
-        final_loss = await self._final_loss(session, liability, trust_case, decision)
+        final_loss = await decision_loss(session, liability, trust_case, decision)
         authorized_at = datetime.now(UTC)
         self._validate_source(commitment, liability, source, destination, authorized_at)
         recipient_member_id = trust_case.claimant_member_id
@@ -187,6 +188,9 @@ class CompensationService:
         prior = await self._check_shared_loss(
             session, commitment, source.denomination, final_loss, compensation_amount
         )
+        await require_uninsured(session, commitment)
+        coverage = await coverage_book(session, liability)
+        coverage.require(liability.id, decision.id, compensation_amount)
         await self._ensure_account_capacity(session, source)
         evidence = await EvidenceService.require_ready(
             session, liability.cooperative_id, evidence_ids, required=True
@@ -213,6 +217,11 @@ class CompensationService:
                 "denomination": source.denomination,
                 "risk_id": str(commitment.risk_id),
                 "prior_compensation": decimal_text(prior),
+                "coverage_rule": commitment.terms_payload.get("coverage_rule"),
+                "coverage_layer": coverage.plan.layers[str(liability.id)].value,
+                "coverage_ceiling": decimal_text(coverage.available[str(liability.id)]),
+                "incident_loss": decimal_text(coverage.plan.net),
+                "coverage_decisions": {k: str(v) for k, v in coverage.decisions.items()},
                 "consent_event_id": str(commitment.accepted_event_id),
                 "terms_hash": commitment.terms_hash,
                 "max_loss": decimal_text(commitment.max_loss),
@@ -356,10 +365,13 @@ class CompensationService:
             or transfer.responsible_member_id != source.member_id
         ):
             raise risk_error("COMPENSATION_DECISION_SOURCE_MISMATCH", 409)
-        final_loss = await self._final_loss(session, liability, trust_case, decision)
+        final_loss = await decision_loss(session, liability, trust_case, decision)
         await self._check_shared_loss(
             session, commitment, source.denomination, final_loss, Decimal(0)
         )
+        await require_uninsured(session, commitment)
+        coverage = await coverage_book(session, liability)
+        coverage.require(liability.id, decision.id, transfer.amount, accepting=True)
         await self._ensure_account_capacity(session, source)
         source_before = source.balance
         destination_before = destination.balance
@@ -560,55 +572,6 @@ class CompensationService:
             request_id,
         )
         return complete_risk_command(record, event.event_id, transfer.id)
-
-    @staticmethod
-    async def _final_loss(
-        session: AsyncSession,
-        liability: LiabilityCase,
-        trust_case: TrustCase,
-        decision: ArbitrationDecision,
-    ) -> Decimal:
-        if (
-            trust_case.id != decision.case_id
-            or trust_case.cooperative_id != liability.cooperative_id
-            or trust_case.source_type != "LIABILITY"
-            or trust_case.source_reference != str(liability.id)
-            or trust_case.subject_member_id != liability.responsible_member_id
-            or liability.assessed_event_id is None
-            or str(liability.assessed_event_id) not in trust_case.source_event_ids
-        ):
-            raise risk_error("COMPENSATION_DECISION_SOURCE_MISMATCH", 409)
-        now = datetime.now(UTC)
-        if decision.stage == "ORIGINAL":
-            appeal = await session.scalar(select(Appeal.id).where(Appeal.case_id == trust_case.id))
-            if (
-                trust_case.status != "DECIDED"
-                or trust_case.appeal_until is None
-                or trust_case.appeal_until > now
-                or liability.appeal_until is None
-                or liability.appeal_until > now
-                or appeal is not None
-                or decision.outcome not in {"SUBSTANTIATED", "PARTLY_SUBSTANTIATED"}
-            ):
-                raise risk_error("COMPENSATION_DECISION_NOT_FINAL", 409)
-        elif decision.stage == "APPEAL":
-            appeal = await session.scalar(
-                select(Appeal).where(
-                    Appeal.case_id == trust_case.id,
-                    Appeal.appeal_decision_id == decision.id,
-                    Appeal.status == "DECIDED",
-                )
-            )
-            if trust_case.status != "CLOSED" or appeal is None or decision.outcome != "AFFIRMED":
-                raise risk_error("COMPENSATION_DECISION_NOT_FINAL", 409)
-        else:
-            raise risk_error("COMPENSATION_DECISION_NOT_FINAL", 409)
-        if decision.established_loss is None:
-            raise risk_error("COMPENSATION_DECISION_LOSS_REQUIRED", 409)
-        loss = exact_amount(decision.established_loss, allow_zero=True)
-        if loss <= 0:
-            raise risk_error("COMPENSATION_DECISION_LOSS_REQUIRED", 409)
-        return loss
 
     @staticmethod
     def _validate_accounts(

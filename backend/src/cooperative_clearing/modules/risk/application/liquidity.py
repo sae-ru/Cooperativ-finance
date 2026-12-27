@@ -163,7 +163,7 @@ async def assess(
     *,
     simulation: tuple[int, int, Decimal | None] | None = None,
     proposed: tuple[Payment, ...] = (),
-) -> LiquidityReport:
+) -> tuple[LiquidityReport, list[Payment]]:
     unit = await valuation(session, policy.cooperative_id, policy.denomination)
     bps = 0
     if simulation is not None:
@@ -217,4 +217,4 @@ async def assess(
         unconfirmed,
         lines,
         bps,
-    )
+    ), payments

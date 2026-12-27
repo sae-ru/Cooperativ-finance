@@ -173,7 +173,7 @@ async def seed_demo_risk(session: AsyncSession, settings: Settings) -> None:
         role_assignment_id=None,
         amount_reserved=Decimal("30"),
         max_loss=Decimal("25"),
-        coverage_ratio=Decimal("0.833333"),
+        coverage_ratio=Decimal("1"),
         starts_at=datetime(2026, 1, 1, tzinfo=UTC),
         expires_at=datetime(2035, 1, 31, tzinfo=UTC),
         release_condition="Verified fulfillment or an independent release decision.",

@@ -356,6 +356,88 @@ def _parser() -> argparse.ArgumentParser:
     stress.add_argument("--members", type=int, default=100, metavar="50..200")
     stress.add_argument("--weeks", type=int, default=27, metavar="27..52")
     stress.add_argument(
+        "--insurance", action="store_true", help="Run linked loss and refill trials"
+    )
+    stress.add_argument("--insurance-months", type=int, metavar="12..120")
+    stress.add_argument(
+        "--insurance-premiums", action="store_true", help="Compare four premium collection methods"
+    )
+    stress.add_argument(
+        "--joint-crisis",
+        action="store_true",
+        help="Compare fixed and forward reserves under joint shortages",
+    )
+    stress.add_argument("--raw-cut-bps", type=int, metavar="BPS")
+    stress.add_argument(
+        "--coordinated", action="store_true", help="Coordinate inventory, demand and premiums"
+    )
+    stress.add_argument(
+        "--balance-gains",
+        action="store_true",
+        help="Adapt the compensation reserve, sharing and insurance contributions",
+    )
+    for flag in ("sharing-window", "insurance-share-bps", "priority-bps"):
+        stress.add_argument("--" + flag, type=int)
+    stress.add_argument(
+        "--track-demand", action="store_true", help="Track waiting buyers and recover lapsed orders"
+    )
+    stress.add_argument(
+        "--prioritize-orders",
+        action="store_true",
+        help="Protect urgent demand and first-time buyers during order recovery",
+    )
+    for flag in ("urgent-lots", "new-order-bps", "wait-cost-bps"):
+        stress.add_argument("--" + flag, type=int)
+    for flag, label in (
+        ("first-months", "First order month"),
+        ("urgent-by-buyer", "Urgent lots per month"),
+        ("buyer-waits", "Waiting limit in months"),
+    ):
+        stress.add_argument(
+            "--" + flag,
+            type=int,
+            nargs=12,
+            metavar="N",
+            help=label + " for each of the 12 buyers, in buyer order",
+        )
+    for flag in ("wait-months", "recovery-months", "reserve-cost-bps", "quiet-every"):
+        stress.add_argument("--" + flag, type=int)
+    stress.add_argument(
+        "--share-gains",
+        action="store_true",
+        help="Compare purchasing-power protection, loss compensation and member dividends",
+    )
+    for flag in ("pool-bps", "protect-bps", "reserve-lots"):
+        stress.add_argument("--" + flag, type=int)
+    stress.add_argument(
+        "--redistribute",
+        action="store_true",
+        help="Compare residual supplies with personal loss limits",
+    )
+    for flag in (
+        "initial-stock",
+        "storage-cost",
+        "freight",
+        "transfer-price",
+        "loss-limit",
+        "neighbors",
+    ):
+        stress.add_argument("--" + flag, type=int)
+    stress.add_argument("--storage", type=int, metavar="LOTS")
+    stress.add_argument("--discount-bps", type=int, metavar="BPS")
+    stress.add_argument("--pace-bps", type=int, metavar="BPS")
+    stress.add_argument("--demand-cut-bps", type=int, metavar="BPS")
+    stress.add_argument("--reserve-bps", type=int, metavar="BPS")
+    stress.add_argument("--premium-income", type=int, metavar="UNITS")
+    stress.add_argument("--premium-surge", type=int, metavar="UNITS")
+    stress.add_argument("--premium-buffer", type=int, metavar="UNITS")
+    stress.add_argument("--premium-cap-bps", type=int, metavar="BPS")
+    stress.add_argument(
+        "--loss-coverage",
+        action="store_true",
+        help="Compare role, guarantee and proportional coverage over two incidents",
+    )
+    stress.add_argument(
         "--resilience",
         action="store_true",
         help="Compare 12 and 24 months of production, recurring contributions and supply shocks",
@@ -426,6 +508,86 @@ def main() -> None:
             run_stress,
         )
 
+        options = {
+            k: v
+            for k, v in {
+                "income": args.premium_income,
+                "surge": args.premium_surge,
+                "buffer": args.premium_buffer,
+                "cap_bps": args.premium_cap_bps,
+            }.items()
+            if v is not None
+        }
+        joint_options = {
+            k: v
+            for k, v in {
+                "raw_cut_bps": args.raw_cut_bps,
+                "demand_cut_bps": args.demand_cut_bps,
+                "reserve_bps": args.reserve_bps,
+            }.items()
+            if v is not None
+        }
+        coordination = {
+            key: value
+            for key in ("storage", "discount_bps", "pace_bps")
+            if (value := getattr(args, key)) is not None
+        }
+        routing = {
+            ("initial" if key == "initial_stock" else key): value
+            for key in (
+                "initial_stock",
+                "storage_cost",
+                "freight",
+                "transfer_price",
+                "loss_limit",
+                "neighbors",
+            )
+            if (value := getattr(args, key)) is not None
+        }
+        sharing = {
+            key: value
+            for key in ("pool_bps", "protect_bps", "reserve_lots")
+            if (value := getattr(args, key)) is not None
+        }
+        adaptive = {
+            k: v
+            for k, v in (
+                ("window", args.sharing_window),
+                ("insurance_bps", args.insurance_share_bps),
+                ("priority_bps", args.priority_bps),
+            )
+            if v is not None
+        }
+        demand: dict[str, object] = {
+            key: value
+            for key in (
+                "wait_months",
+                "recovery_months",
+                "reserve_cost_bps",
+                "quiet_every",
+                "buyer_waits",
+            )
+            if (value := getattr(args, key)) is not None
+        }
+        priorities = {
+            k: v
+            for k, v in (
+                ("urgent_lots", args.urgent_lots),
+                ("first_months", args.first_months),
+                ("urgent_by_buyer", args.urgent_by_buyer),
+                ("new_bps", args.new_order_bps),
+                ("wait_cost_bps", args.wait_cost_bps),
+            )
+            if v is not None
+        }
+        if args.prioritize_orders or priorities:
+            demand["priority"] = priorities
+        track = args.track_demand or bool(demand)
+        balanced = args.balance_gains or bool(adaptive) or track
+        shared = args.share_gains or bool(sharing) or balanced
+        routed = args.redistribute or bool(routing) or shared
+        coordinated = args.coordinated or bool(coordination) or routed
+        joint = args.joint_crisis or bool(joint_options) or coordinated
         try:
             report = run_stress(
                 seed=args.seed,
@@ -445,6 +607,19 @@ def main() -> None:
                 restart=args.restart,
                 continuity=args.continuity,
                 resilience=args.resilience,
+                loss_coverage=args.loss_coverage,
+                insurance_months=args.insurance_months
+                if args.insurance_months is not None
+                else (60 if args.insurance else None),
+                premium_options=options
+                if args.insurance_premiums or (options and not joint)
+                else None,
+                joint_options={**options, **joint_options} if joint else None,
+                coordination_options=coordination if coordinated else None,
+                routing_options=routing if routed else None,
+                sharing_options=sharing if shared else None,
+                adaptive_sharing=adaptive if balanced else None,
+                demand_options=demand if track else None,
                 benchmark=args.benchmark,
             )
         except InvalidStressParameters as error:
