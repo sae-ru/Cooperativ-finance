@@ -1,0 +1,6 @@
+# Workbox 7.4.1 pins glob 11, which pulls in vulnerable minimatch and cross-spawn.
+# Keep the override local to this parent until Workbox upgrades its glob range.
+overrides:
+  'workbox-build@7.4.1>glob': '14.0.9'
+  # Redocly 1.34.17 requires exactly 4.2.0, even when a patched 4.x is available.
+  '@redocly/openapi-core@1.34.17>js-yaml': '4.3.3'

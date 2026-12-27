@@ -6,7 +6,7 @@ ARG NGINX_IMAGE=nginx:1.29.8-alpine3.23-slim
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@11.9.0 --activate
-COPY frontend/package.json frontend/pnpm-lock.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/. .
 COPY lang /lang
@@ -15,7 +15,7 @@ RUN pnpm build
 FROM ${NODE_IMAGE} AS test
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@11.9.0 --activate
-COPY frontend/package.json frontend/pnpm-lock.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/. .
 COPY lang /lang
