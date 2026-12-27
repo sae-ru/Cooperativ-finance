@@ -29,7 +29,7 @@
 | OD-021 | Юридическая модель паевых контуров | Legal/Accounting | shares | OPEN |
 | OD-022 | Protected amount и max role bond | Legal/Risk | liability execution | OPEN |
 | OD-023 | Aggregate exposure участника/household/related | Risk/Privacy | guarantees | OPEN |
-| OD-024 | Coverage waterfall и additional contribution | Legal/Risk | liability execution | OPEN |
+| OD-024 | Утвердить [порядок покрытия](loss_coverage.md) и основания дополнительного взноса | Legal/Risk | liability execution | OPEN |
 | OD-025 | Классификатор fault | Legal/Audit | sanctions/liability | OPEN |
 | OD-026 | Формы и критерии solidarity aid | Fund governance | solidarity | OPEN |
 | OD-027 | Residue/refund/audit campaign rules | Fund/Accounting | campaign close | OPEN |

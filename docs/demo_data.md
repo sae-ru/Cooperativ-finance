@@ -98,7 +98,7 @@ journal. Основной marketplace путь остаётся без авто�
 - гарантийный паевой счёт Анны: balance 100, protected amount 40;
 - прозрачный паевой счёт учебного пайщика `farmer`: balance 50, protected amount 10, источник DEMO-SHARE-REGISTER-FARMER-V1;
 - personally accepted `DIRECT_OBLIGATION`: reserve `30`, max loss `25`,
-  coverage ratio `0.833333`;
+  доля покрытия `1` по [правилу `ROLE_FIRST_V1`](loss_coverage.md);
 - READY evidence предложения/утверждения policy и открытия паевого счёта;
 - исходный bounded-risk seed не выполняет автоматического взыскания;
   отдельный Slice 30 добавляет финальный контролируемый compensation case.
