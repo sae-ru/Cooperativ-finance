@@ -1,165 +1,105 @@
-# Экономика без денег
+# Кооперативный клиринг
 
-### Economy Without Money
+**Cooperative Clearing** помогает кооперативам обмениваться товарами и услугами, когда у участников есть работа и встречные заказы, а денег на одновременную оплату всех счетов не хватает.
 
-**Cooperative Clearing**
+[Первый урок](docs/user-guide/first-lesson.md) · [Тренажёр](docs/user-guide/practice.html) · [Пособие в Word](Uchebnoe_posobie_kooperativnyj_kliring.docx) · [Концепция](docs/concept.md) · [Установка](docs/deployment.md) · [English](#english)
 
-[Русский](#русский) | [English](#english)
+## Зачем мы это делаем
 
-## Русский
+Пекарне нужна мука. Мельнице пора отремонтировать привод. Мастерская заказывает обеды для своей смены в пекарне. Каждому есть что предложить, но ни одна пара не может обменяться напрямую. Если все будут ждать оплаты первого счёта, встанут три предприятия.
 
-**Cooperative Clearing** - открытая local-first система для обмена товарами и услугами между кооперативами, фермерами, мастерскими, перевозчиками и местными сообществами. Она помогает продолжать хозяйственный обмен, даже когда обычные платежные сети, банки или связь работают нестабильно.
+Участники могут согласовать условия заранее, выполнить заказы и подтвердить приёмку. Тогда часть встречных долгов можно погасить вместе. Такой расчёт называется **клирингом**. Дальше остаётся вопрос, от которого зависит жизнь кооператива. Хватит ли к следующей смене сырья, денег на работу и покупателей, способных принять и оплатить продукцию?
 
-Человек видит простой рынок: выбирает молоко, гвозди, капусту или другой товар, указывает количество и место доставки, а система ищет предложения на доступных узлах. Цена показывается сразу вместе с логистикой и обязательными сборами. После подтверждения товар и доставка резервируются, а действия участников попадают в подписанный журнал.
+### Можно ли обойтись без денег?
 
-### Что дает система
+Взаимный зачёт уменьшает потребность в одновременных платежах. Если поставщик топлива требует предоплату в рублях, пекарю придётся найти рубли к дате поставки. Поэтому вместе с долгами мы проверяем, кто, когда и из каких средств покроет оставшиеся расходы. Это и задаёт практические границы идеи «экономики без денег».
 
-- локальную работу узла без постоянного Интернета;
-- поиск товаров и доставки по федерации независимых серверов;
-- детерминированный клиринг встречных обязательств;
-- понятную цепочку персональной ответственности на каждом этапе;
-- ограниченную ответственность паями только по заранее принятому риску;
-- отдельный контур добровольной помощи без долга и покупки репутации;
-- роли, права, независимые проверки, споры и апелляции;
-- объяснимые сигналы аномалий с временным удержанием и независимым решением;
-- подписанные события, доказательства и восстановление после разрыва связи;
-- русский и английский интерфейс, светлую и темную темы;
-- Docker-развертывание на Linux и лицензию MIT.
+## Во что мы верим
 
-### Запуск одной командой
+- **Участники управляют общим делом.** Кооператив определяет правила, избирает ответственных по своим процедурам и устанавливает пределы риска. Участник видит условия до согласия и может оспорить результат.
+- **Ценность создаётся работой.** Мешок муки, ремонт и доставка требуют разных подтверждений. Подпись показывает, кто сделал заявление. Количество и качество проверяет получатель.
+- **Солидарность добровольна.** Помощь семье не создаёт у неё встречного долга. Членский пай, обеспечение конкретного риска и помощь учитываются отдельно.
+- **Местное сообщество сохраняет самостоятельность.** Кооператив ведёт свой узел. Независимые узлы могут обмениваться подписанными предложениями и результатами. При обрыве связи для завершения такой сделки нужно дождаться ответа второго узла.
+- **Устойчивость проверяется следующей поставкой.** Важны остатки у каждого участника, сроки платежей, запас сырья и возможность повторить выпуск. Крупная сумма зачёта сама по себе этого не показывает.
 
-Для деморежима нужен только Docker Desktop на Windows либо Docker Engine с Compose на Linux. Production verifier дополнительно требует Python 3.
+Подробное обоснование есть в [концепции системы](docs/concept.md) и [редакции для чтения и печати](Concept_cooperative_clearing_full_risks.docx).
+
+## Один расчёт от начала до конца
+
+Пекарня заказала 100 кг муки по 2 расчётные единицы (COOP) за килограмм. Приняла по двум актам 40 и 30 кг. Из стоимости принятой муки уже погасила 20 напрямую и 10 в предыдущем цикле. В текущем расчёте остаётся **70 × 2 − 20 − 10 = 110**. Ещё 30 кг стоимостью 60 ждут приёмки.
+
+Все три признанных долга выражены в одной единице. Сроки наступили, спорных строк нет, разрешено частичное погашение. Для первой строки установлен предел 80 на цикл.
+
+| Кто кому должен | За что | Долг до расчёта | Допущено | Зачтено | Осталось |
+|---|---|---:|---:|---:|---:|
+| Пекарня → Мельница | Мука | 110 | 80 | 60 | 50 |
+| Мельница → Мастерская | Ремонт | 90 | 90 | 60 | 30 |
+| Мастерская → Пекарня | Обеды | 60 | 60 | 60 | 0 |
+| **Всего** | | **260** | **230** | **180** | **80** |
+
+По кругу можно погасить **по 60**. У каждого участника на 60 уменьшаются и долг перед одним соседом, и требование к другому. Запись «зачтено 180» складывается из трёх строк. На счетах не появилось 180 свободных денег. Пекарне остаётся заплатить 50 за принятую муку. Оставшиеся 30 кг рассматриваются отдельно.
+
+Если мастерская оспорит счёт за обеды до расчёта, этот круг разомкнётся. При отсутствии других связей все 260 сохранятся. Попробуйте изменить условия в [тренажёре](docs/user-guide/practice.html). Скачайте файл через **Download raw file** на GitHub и откройте в браузере. Он работает без сервера.
+
+## Что можно делать в программе
+
+| Задача | Где начать | Что проверить |
+|---|---|---|
+| Купить, продать, заказать доставку | [Рынок и сделки](docs/user_guide.md) | Полную цену, доступный объём, срок, факт приёмки и расхождения |
+| Сверить обязательства | [Клиринг](docs/clearing_algorithm.md) | Основание каждой суммы, исключения, подтверждения и остатки в выписке |
+| Договориться о выплатах | [График погашения](docs/debt_workout.md) | Согласие кредитора, ближайший срок и уже подтверждённые платежи |
+| Обсудить нехватку денег | [Ликвидность](docs/liquidity_limits.md) и [общий резерв](docs/collective_reserve.md) | Кому и когда нужны средства, какие платежи зависят от одного участника |
+| Проверить следующий выпуск | [Производственный цикл](docs/production_cycle.md) | Себестоимость, оборудование, сырьё, аванс и деньги покупателей |
+| Подготовиться к срыву поставки | [Устойчивость на 12–24 месяца](docs/production_resilience.md) | Общих поставщиков, пределы взносов, длительность простоя и возможность повторного запуска |
+
+**Граница расчёта.** Предварительный просмотр не меняет долги. Проведение зачёта требует отдельной проверки и подтверждений. Сценарии производства и восстановления не заключают сделки, не переводят деньги и не списывают сырьё. COOP в демонстрации обозначает единицу оценки. Участник не получает свободно обращающуюся валюту.
+
+### Что показала проверка на два года
+
+В [эксперименте на синтетических данных](docs/production_resilience.md) каждую из 48 групп проверили с двумя стратегиями закупок. С резервом и выбором поставщика по цене группы суммарно выпустили 520 партий. При распределении заказов между цепочками получилось 532, а непогашенные возвраты поставщиков выросли с 6 до 13 единиц. Даже в варианте без новых аварий к 24-му месяцу у 46 групп покупателям не хватило средств на очередной заказ.
+
+Это результат заданных условий. Он помогает поставить вопрос для своего кооператива — **из каких подтверждённых поступлений покупатель оплатит следующую партию?**
+
+## Как попробовать
+
+### Без установки
+
+[Начните с урока на 15 минут](docs/user-guide/first-lesson.md). В нём есть задания с ответами и ссылки на два разбора со снимками экрана — [заказ ремонта](docs/user-guide/computer-repair-for-milk.md) и [поставка с перевозчиком](docs/user-guide/logistics-provider-transaction.md).
+
+### На демонстрационном узле
+
+В корне копии репозитория запустите одну команду. Для Windows нужен Docker Desktop, для Linux — Docker Engine с Compose.
+
+**Windows**
 
 ```bat
 start.bat
 ```
 
-```bash
+**Linux**
+
+```sh
 sh ./start.sh
 ```
 
-Обе команды создают конфигурацию и секреты, собирают контейнеры, применяют миграции, загружают демоданные и проверяют готовность узла. После запуска откройте `http://127.0.0.1:8080`. Демо-логины и пароли приведены в [руководстве по развёртыванию](docs/deployment.md#демонстрационные-учетные-записи).
+Сценарий создаёт конфигурацию, собирает контейнеры, применяет миграции, загружает учебные данные и проверяет готовность узла. Откройте [локальный интерфейс](http://127.0.0.1:8080), войдите как `farmer` с [демонстрационным паролем](docs/deployment.md#демонстрационные-учетные-записи) и сравните предложения на **Рынке**. Операторские разделы зависят от прав. Данные примера про пекарню предназначены для самостоятельного расчёта.
 
-Production-режим не собирает локальный исходный код и не запускается поверх демоузла. Для чистого узла передайте подписанный offline bundle, независимо полученный public key, ожидаемый release и утверждённый SHA-256 license policy:
+**Для реальной эксплуатации** предусмотрен отдельный запуск из подписанного комплекта. Для его проверки нужен Python 3. Не используйте демонстрационную установку для реальных участников. До пилота согласуйте правила, сверьте остатки и проведите контрольные расчёты без списаний. См. [проверку и запуск подписанного комплекта](docs/deployment.md#чистый-production-запуск), [порядок пилота](docs/pilot_runbook.md) и [открытые решения](docs/open_decisions.md).
 
-```bat
-start.bat production <bundle-directory> <public-key> <release> <policy-sha256>
-```
+## Разработчикам и проверяющим
 
-```bash
-sh ./start.sh production <bundle-directory> <public-key> <release> <policy-sha256>
-```
+Сервер на Python и FastAPI хранит данные в PostgreSQL. Веб-клиент на React и TypeScript обращается к API узла. Хозяйственные изменения сопровождаются подписанными событиями. Исправления сохраняют историю. Для воспроизведения важны версия алгоритма, исходные данные и действовавшие ограничения.
 
-Команда проверяет подпись и полный состав bundle, загружает образы, создаёт случайные начальные пароли и запускает Compose только с `--no-build --pull never`. Проверенные абсолютные пути bundle/public key и policy hash сохраняются для последующих backup/update.
-
-### Простой путь покупки
-
-1. Откройте **Рынок**.
-2. Выберите популярный товар или введите название.
-3. Укажите количество и место доставки.
-4. Сравните карточки по полной цене с доставкой.
-5. Нажмите **Зарезервировать** и подтвердите резервирование в разделе **Мои заказы**.
-
-### Документация
-
-- [Концепция и границы системы](docs/concept.md)
-- [Руководство пользователя](docs/user_guide.md)
-- [Установка и эксплуатация](docs/deployment.md)
-- [Архитектура](docs/architecture.md)
-- [Архитектура интерфейса](docs/gui_architecture.md)
-- [Алгоритм клиринга](docs/clearing_algorithm.md)
-- [Экономическая устойчивость и стресс-тесты](docs/clearing_stress.md)
-- [Управление ликвидностью и динамическими лимитами](docs/liquidity_limits.md)
-- [Коллективный резерв и стресс-тест совместного дефолта](docs/collective_reserve.md)
-- [Динамический размер фонда, лимиты выплат и восстановление после серии кризисов](docs/adaptive_reserve.md)
-- [Просроченные долги и кризис во время пополнения фонда](docs/prolonged_distress.md)
-- [Графики погашения, частичные лимиты и выход из просрочки](docs/debt_workout.md)
-- [Подбор встречных заказов с учётом мощности и выплат поставщиков](docs/demand_optimization.md)
-- [Производственный план, общее сырьё и оборудование, себестоимость и платежи за 84 дня](docs/production_planning.md)
-- [Воспроизводство ресурсов, финансирование цикла и подбор новых повторных заказов](docs/production_cycle.md)
-- [Производственные цепочки внутри кооператива, заработок покупателей и срыв поставки после аванса](docs/internal_supply.md)
-- [Поэтапное финансирование, защита авансов и восстановление выпуска](docs/staged_recovery.md)
-- [Резерв восстановления, запасные поставщики и повторные срывы](docs/production_continuity.md)
-- [Устойчивость производства, накопление резерва и диверсификация на 12–24 месяца](docs/production_resilience.md)
-- [Как выбрать встречную поставку и проверить риск цепочки неплатежей](docs/payment_dependencies.md)
-- [Федеративный поиск каталога](docs/federated_catalog_search.md)
-- [Администрирование пользователей, ролей и прав](docs/admin_console.md)
-- [Безопасность учётной записи](docs/user-guide/account-security.md)
-- [Как добавить язык интерфейса](lang/README.md)
-- [Полный индекс документации](docs/README.md)
-
-> Система является инженерной основой для пилотов. Экономические лимиты, правила ответственности и юридически значимые процедуры должны быть утверждены участниками и проверены для конкретной юрисдикции до реального использования.
+[Архитектура](docs/architecture.md) · [Сервер и команды](backend/README.md) · [API](docs/api.md) · [Тестирование](docs/testing_strategy.md) · [План и результаты](docs/clearing_remediation_plan.md) · [Индекс документации](docs/README.md) · [Лицензия MIT](LICENSE)
 
 ## English
 
-**Cooperative Clearing** is an open local-first system for exchanging goods and services among cooperatives, farmers, workshops, carriers, and local communities. It is designed to keep practical trade moving when normal payment networks, banks, or connectivity become unreliable.
+**Cooperative Clearing** helps independent cooperatives trade goods and services, document delivery and settle reciprocal debts when cash is scarce. Each community runs its own node, sets risk limits and decides how to approve or dispute a settlement. Voluntary aid, membership shares and collateral have separate purposes.
 
-A person sees a simple marketplace: choose milk, nails, cabbage, or another product, enter the quantity and delivery area, and let the system search reachable nodes. The delivered price includes logistics and mandatory fees. After confirmation, goods and delivery are reserved, while participant actions are recorded in a signed journal.
+A bakery owes a mill 110 for accepted flour. The mill owes a workshop 90 for repairs. The workshop owes the bakery 60 for meals. With a per-cycle cap of 80 on the first claim, and partial settlement allowed, each party can offset 60. Recognized debts fall from 260 to 80. The three reductions add up to 180. Nobody receives 180 in cash. Any flour still awaiting acceptance stays outside this calculation.
 
-### What the system provides
+The production planner tests whether members can fund another batch, including after repeated supply failures. Monthly scenarios carry cash, budgets, stock and debts for 12–24 months. Forecasts do not place orders or move funds.
 
-- local node operation without permanent Internet access;
-- product and delivery search across a federation of independent servers;
-- deterministic clearing of mutual obligations;
-- an explicit chain of personal responsibility at every stage;
-- share-backed liability limited to risks accepted in advance;
-- a separate voluntary aid circuit that creates neither debt nor reputation;
-- roles, permissions, independent checks, disputes, and appeals;
-- explainable anomaly signals with temporary holds and independent decisions;
-- signed events, evidence, and recovery after connectivity loss;
-- Russian and English UI with light and dark themes;
-- Linux Docker deployment under the MIT license.
+For a fresh demo, run `start.bat` on Windows with Docker Desktop or `sh ./start.sh` on Linux with Docker Compose. Open [the local node](http://127.0.0.1:8080) and sign in using a [demo account](docs/deployment.md#demo-accounts). A live node requires a separate verified release and locally approved operating rules.
 
-### One-command startup
-
-Demo mode only requires Docker Desktop on Windows or Docker Engine with Compose on Linux. The production verifier additionally requires Python 3.
-
-```bat
-start.bat
-```
-
-```bash
-sh ./start.sh
-```
-
-Both commands create configuration and secrets, build containers, apply migrations, load demo data, and verify node readiness. Then open `http://127.0.0.1:8080`. Demo credentials are listed in the [deployment guide](docs/deployment.md#demo-accounts).
-
-Production mode neither builds local source nor starts over a demo node. On a clean node, provide the signed offline bundle, an independently obtained public key, the expected release, and the approved license-policy SHA-256:
-
-```bat
-start.bat production <bundle-directory> <public-key> <release> <policy-sha256>
-```
-
-```bash
-sh ./start.sh production <bundle-directory> <public-key> <release> <policy-sha256>
-```
-
-The command verifies the signature and complete bundle inventory, loads the images, creates random bootstrap passwords, and starts Compose only with `--no-build --pull never`. Verified absolute bundle/public-key paths and the policy hash are persisted for later backup/update operations.
-
-### Simple buying flow
-
-1. Open **Market**.
-2. Choose a popular product or type its name.
-3. Enter the quantity and delivery area.
-4. Compare product cards by the full delivered price.
-5. Select **Reserve** and confirm reservations under **My orders**.
-
-### Documentation
-
-- [System concept and boundaries](docs/concept.md)
-- [User guide](docs/user_guide.md)
-- [Installation and operations](docs/deployment.md)
-- [Architecture](docs/architecture.md)
-- [Interface architecture](docs/gui_architecture.md)
-- [Clearing algorithm](docs/clearing_algorithm.md)
-- [Federated catalog search](docs/federated_catalog_search.md)
-- [User, role, and permission administration](docs/admin_console.md)
-- [Account security](docs/user-guide/account-security.md)
-- [Adding an interface language](lang/README.md)
-- [Complete documentation index](docs/README.md)
-
-> The system is an engineering foundation for pilots. Economic limits, liability rules, and legally significant procedures must be approved by participants and reviewed for the applicable jurisdiction before real-world use.
-
-## License
-
-Source code is distributed under the [MIT License](LICENSE).
+[Concept](docs/concept.md#english) · [User guide](docs/user_guide.md#english) · [Deployment](docs/deployment.md) · [Backend](backend/README.md) · [Documentation](docs/README.md) · [MIT license](LICENSE)

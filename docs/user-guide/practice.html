@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>От муки до новой партии — Кооперативный клиринг</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #173b34;
+      --green: #10624e;
+      --paper: #f6f4ec;
+      --gold: #ffce70;
+      --rule: #ccd6cc;
+      --muted: #505f59;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      accent-color: var(--green);
+    }
+    main { max-width: 1080px; margin: auto; padding: 32px 4%; }
+    header, footer, .line, .actions, button { display: flex; align-items: center; gap: 12px; }
+    header, footer, .line, .actions { justify-content: space-between; }
+    header strong { display: flex; align-items: center; gap: 10px; }
+    header { padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+    button {
+      font: inherit;
+      font-weight: 600;
+      color: inherit;
+      border: 1px solid var(--rule);
+      background: transparent;
+      border-radius: 12px;
+      padding: 11px 15px;
+      justify-content: center;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--green); background: #e8ede2; }
+    :focus-visible { outline: 3px solid #b35412; outline-offset: 4px; }
+    #reset { font-size: 0.9rem; }
+    h1, h2, .big { font-family: Georgia, "Times New Roman", serif; line-height: 1.07; font-weight: 500; }
+    h1 { font-size: clamp(2rem, 4.5vw, 3.4rem); margin: 28px 0 10px; }
+    h2 { font-size: clamp(1.65rem, 3vw, 2.15rem); margin: 8px 0 16px; }
+    p { margin: 0 0 18px; }
+    .quiet, footer { color: var(--muted); font-size: 0.92rem; }
+    nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin: 22px 0 16px; }
+    nav span { font-size: 0.82rem; opacity: 0.85; }
+    nav [aria-current], #next { background: var(--green); color: white; border-color: var(--green); }
+    #next:hover { background: var(--ink); }
+    nav [aria-current] span { color: var(--gold); opacity: 1; }
+    .spread { display: grid; grid-template-columns: 1fr 1.12fr; background: white; border-radius: 22px; }
+    .task, aside { padding: clamp(22px, 3.25vw, 38px); min-width: 0; }
+    .kicker { text-transform: uppercase; font-size: 0.76rem; font-weight: 700; letter-spacing: .09em; }
+    .task .kicker { color: var(--green); }
+    label { cursor: pointer; font-weight: 600; }
+    output { font-weight: 700; color: var(--green); white-space: nowrap; font-size: 1.15rem; }
+    input[type=range] { width: 100%; height: 32px; margin: 4px 0 12px; cursor: pointer; }
+    input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 3px 0; }
+    .check { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 15px; }
+    .hint { background: #f6f3e8; border-left: 4px solid var(--gold); padding: 12px 15px; margin: 12px 0 0; }
+    aside { color: white; background: var(--ink); border-radius: 22px; }
+    aside .kicker { color: #baddce; }
+    .big { font-size: clamp(2.2rem, 5vw, 3.6rem); color: var(--gold); margin: 8px 0 20px; }
+    .bar { display: flex; background: #49675f; height: 14px; border-radius: 8px; overflow: hidden; }
+    .bar span { background: var(--gold); }
+    .key { color: #daebe4; margin: 8px 0 0; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: .94rem; }
+    td, th { padding: 8px 0; text-align: right; border-bottom: 1px solid #ffffff38; }
+    td:first-child, th:first-child { text-align: left; }
+    th { font-size: .86rem; color: #daebe4; }
+    .months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0; }
+    .months span { text-align: center; border: 1px dashed #a3b6aa; padding: 8px 0; border-radius: 7px; }
+    .months .paid { color: var(--ink); background: var(--gold); border: 1px solid var(--gold); font-weight: 700; }
+    aside p:last-child { margin-bottom: 0; }
+    .actions { margin-top: 18px; }
+    footer { margin-top: 28px; align-items: flex-start; flex-wrap: wrap; gap: 6px; }
+    h2:focus-visible { outline: none; text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
+    [hidden] { display: none; }
+    @media (max-width: 760px) {
+      main { padding: 16px 4%; }
+      .spread { display: block; }
+      nav { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+      button { padding: 10px 8px; gap: 6px; font-size: .93rem; }
+      header strong { font-size: .9rem; line-height: 1.2; }
+      header svg { flex-shrink: 0; }
+      .task, aside { padding: 20px; }
+      .actions span { display: none; }
+      .months { grid-template-columns: repeat(4, 1fr); }
+      td, th { font-size: .84rem; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <strong>
+      <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+        <path d="M18 6 31 28 5 28Z" fill="none" stroke="#10624e" stroke-width="3"/>
+        <g fill="#10624e"><circle cx="5" cy="28" r="5"/><circle cx="31" cy="28" r="5"/></g>
+        <circle cx="18" cy="6" r="6" fill="#e9a631"/>
+      </svg>
+      Кооперативный клиринг
+    </strong>
+    <button id="reset" type="button">Сбросить</button>
+  </header>
+  <h1>От муки до новой партии</h1>
+  <p class="quiet">Четыре задачи на 15 минут. Сначала сделайте прогноз, затем измените одно условие.</p>
+  <noscript>Для интерактивного расчёта включите JavaScript. Задания с решениями есть и в файле first-lesson.md.</noscript>
+  <nav aria-label="Задачи">
+    <button aria-current="step"><span>01</span>Приёмка</button>
+    <button><span>02</span>Зачёт</button>
+    <button><span>03</span>График</button>
+    <button><span>04</span>Закупки</button>
+  </nav>
+  <div class="spread">
+    <div class="task">
+      <section>
+        <div class="kicker">Пекарня и мельница</div>
+        <h2 tabindex="-1">Сколько стоит принятая мука?</h2>
+        <p>Заказали 100 кг по 2 COOP. В двух актах указано 40 и 30 кг. Уже уплатили 20 и погасили зачётом ещё 10.</p>
+        <div class="line"><label for="kg">Принято по всем актам</label><output for="kg"></output></div>
+        <input id="kg" type="range" min="0" max="100" value="70">
+        <p class="hint">Попробуйте принять 10 кг. Хватит ли стоимости товара, чтобы объяснить прежние погашения?</p>
+      </section>
+      <section hidden>
+        <div class="kicker">Три участника</div>
+        <h2 tabindex="-1">Сколько пройдёт по кругу?</h2>
+        <p>Пекарня должна мельнице за муку, мельница мастерской за ремонт, мастерская пекарне за обеды. Других долгов нет. Частичный зачёт разрешён.</p>
+        <div class="line"><label for="cap">Предел для муки</label><output for="cap"></output></div>
+        <input id="cap" type="range" min="0" max="170" value="80">
+        <label class="check"><input id="dispute" type="checkbox">Счёт за обеды оспорен</label>
+        <p class="hint">Количество муки взято из первой задачи. Сравните пределы 80 и 40. Затем откройте спор.</p>
+      </section>
+      <section hidden>
+        <div class="kicker">Отдельный долг в 10,01 COOP</div>
+        <h2 tabindex="-1">Что изменит первый платёж?</h2>
+        <p>График согласован на три срока. Первый срок истёк. Покупатель сообщил, что отправил 5,02. Прямой платёж учитывается после подтверждения получателем.</p>
+        <label class="check"><input id="received" type="checkbox">Кредитор подтвердил получение 5,02</label>
+        <p class="hint">Проверьте сумму всех оставшихся взносов. Последняя дата погашения остаётся прежней.</p>
+      </section>
+      <section hidden>
+        <div class="kicker">Отдельный план на год</div>
+        <h2 tabindex="-1">Хватит ли денег на 12 заказов?</h2>
+        <p>Бюджет 504, денег 126. В начале месяца можно купить одну партию за 40 с доставкой за 2. Товар всегда доступен. Кредита нет.</p>
+        <div class="line"><label for="income">Платёж по договору</label><output for="income"></output></div>
+        <input id="income" type="range" min="0" max="42" value="0">
+        <p class="hint">Девять платежей поступают в конце месяцев с 3-го по 11-й. Деньги доступны на следующий день. Сравните 41 и 42.</p>
+      </section>
+    </div>
+    <aside aria-label="Расчёт" aria-live="polite" aria-atomic="true"></aside>
+  </div>
+  <div class="actions">
+    <button id="back" disabled>← Назад</button>
+    <span class="quiet" id="count"></span>
+    <button id="next">Дальше →</button>
+  </div>
+  <footer>
+    <span>Учебные суммы в COOP. Нет связи с реальными сделками.</span>
+    <span>Тренажёр работает без сети.</span>
+  </footer>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const tasks = [...document.querySelectorAll("section")];
+  const steps = [...document.querySelectorAll("nav button")];
+  const result = document.querySelector("aside");
+  let step = 0;
+
+  function table(headers, rows) {
+    const head = headers.map(title => '<th scope="col">' + title + '</th>').join("");
+    const body = rows.map(row => "<tr><td>" + row.join("</td><td>") + "</td></tr>").join("");
+    return "<table><thead><tr>" + head + "</tr></thead><tbody>" + body + "</tbody></table>";
+  }
+
+  function show(title, amount, details) {
+    result.innerHTML = '<div class="kicker">' + title + '</div><div class="big">' + amount + '</div>' + details;
+  }
+
+  function acceptance(kg, debt) {
+    show("Остаток долга за муку", debt + " COOP",
+      '<div class="bar"><span style="width:' + kg + '%"></span></div>' +
+      '<p class="key">Принято ' + kg + ' из 100 кг. Осталось принять ' + (100 - kg) + ' кг.</p>' +
+      table(["Основание", "COOP"], [
+        ["Стоимость принятого", kg * 2],
+        ["Уже погашено", 30],
+        ["В ожидании приёмки", (100 - kg) * 2]
+      ]) + "<p>" + kg + " × 2 − 20 − 10 = <b>" + debt + "</b>. В расчёт входит только принятая часть.</p>");
+  }
+
+  function clearing(debt) {
+    const cap = Math.min(debt, byId("cap").valueAsNumber);
+    const meals = byId("dispute").checked ? 0 : 60;
+    const offset = Math.min(cap, 90, meals);
+    show("Погашение на каждом звене", offset + " COOP",
+      table(["Долг", "Было", "Допуск", "Остаток"], [
+        ["Мука", debt, cap, debt - offset],
+        ["Ремонт", 90, 90, 90 - offset],
+        ["Обеды", 60, meals, 60 - offset],
+        ["Итого", debt + 150, cap + 90 + meals, debt + 150 - 3 * offset]
+      ]) + (meals ? "<p>Наименьший допуск равен " + offset + ".</p>" :
+        "<p>Спор разомкнул круг. Счёт за обеды сохраняется.</p>") +
+      "<p>Сумма уменьшений по трём счетам равна <b>" + 3 * offset + "</b>. Денежное поступление равно нулю.</p>");
+  }
+
+  function schedule() {
+    // Считаем в сотых. К моменту проверки истёк один из трёх сроков.
+    const money = cents => (cents / 100).toFixed(2).replace(".", ",");
+    const paid = byId("received").checked ? 502 : 0;
+    const remaining = 1001 - paid;
+    const due = Math.max(0, Math.ceil(1001 / 3) - paid);
+    const next = Math.ceil((remaining - due) / 2);
+    show("Осталось погасить", money(remaining) + " COOP",
+      table(["Срок", "В начале", "Теперь"], [
+        ["Сейчас", "3,34", money(due)],
+        ["Второй", "3,34", money(next)],
+        ["Последний", "3,33", money(remaining - due - next)]
+      ]) + (paid ? "<p>Первый взнос покрыт. Оставшиеся 4,99 распределены по двум датам с шагом 0,01.</p>" :
+        "<p>Сообщение плательщика ещё не подтверждено. Первый взнос 3,34 остаётся к оплате. Перед повторным переводом сверьте документы.</p>"));
+  }
+
+  function purchases() {
+    const income = byId("income").valueAsNumber;
+    let cash = 126, budget = 504, orders = 0, firstMiss = 0, months = "";
+    for (let month = 1; month <= 12; month++) {
+      const buy = cash >= 42 && budget >= 42;
+      if (buy) {
+        cash -= 42;
+        budget -= 42;
+        orders++;
+      } else if (!firstMiss) {
+        firstMiss = month;
+      }
+      months += '<span class="' + (buy ? "paid" : "") + '">' + month + (buy ? " ✓" : " –") + '</span>';
+      if (month >= 3 && month <= 11) cash += income;
+    }
+    show("Оплаченные заказы", orders + " из 12",
+      '<div class="months">' + months + '</div><p class="key">✓ Купили &nbsp; – Пропустили</p>' +
+      table(["За год", "COOP"], [
+        ["Получено по договорам", 9 * income], ["Потрачено", 42 * orders],
+        ["Денег осталось", cash], ["Бюджета осталось", budget]
+      ]) + (firstMiss ? "<p>Первая пропущенная закупка в месяце № " + firstMiss + ". До поступления следующего платежа не хватило " + (42 - income) + ".</p>" :
+        "<p>126 + 9 × 42 = 504. Все заказы оплачены. На следующий год понадобятся и деньги, и новый бюджет.</p>"));
+  }
+
+  function calculate() {
+    const kg = byId("kg").valueAsNumber;
+    const debt = 2 * kg - 20 - 10;
+    for (const output of document.querySelectorAll("output")) {
+      const id = output.getAttribute("for");
+      output.value = byId(id).value + (id === "kg" ? " кг" : " COOP");
+    }
+    if (step < 2 && debt < 0) {
+      show("Погашено больше принятого", "Нужна сверка",
+        "<p>По актам принято на " + kg * 2 + ", а погашено 30. Расхождение равно " + (-debt) + " COOP.</p>" +
+        "<p>Расчёт остановлен. Проверьте акты, платежи и прежние зачёты. В первой задаче верните исходные 70 кг.</p>");
+      return;
+    }
+    if (step === 0) acceptance(kg, debt);
+    if (step === 1) clearing(debt);
+    if (step === 2) schedule();
+    if (step === 3) purchases();
+  }
+
+  function go(index, focus = true) {
+    step = index;
+    tasks.forEach((task, i) => {
+      task.hidden = i !== step;
+      if (i === step) steps[i].setAttribute("aria-current", "step");
+      else steps[i].removeAttribute("aria-current");
+    });
+    byId("back").disabled = step === 0;
+    byId("back").style.visibility = step === 0 ? "hidden" : "visible";
+    byId("count").textContent = "Задача " + (step + 1) + " из " + steps.length;
+    byId("next").textContent = step === steps.length - 1 ? "К началу ↑" : "Дальше →";
+    calculate();
+    if (focus) tasks[step].querySelector("h2").focus();
+  }
+
+  steps.forEach((button, index) => button.addEventListener("click", () => go(index)));
+  document.querySelectorAll("input").forEach(input => input.addEventListener("input", calculate));
+  byId("back").addEventListener("click", () => go(step - 1));
+  byId("next").addEventListener("click", () => go((step + 1) % steps.length));
+  byId("reset").addEventListener("click", () => {
+    for (const input of document.querySelectorAll("input")) {
+      if (input.type === "checkbox") input.checked = input.defaultChecked;
+      else input.value = input.defaultValue;
+    }
+    go(0);
+  });
+  go(0, false);
+</script>
+</body>
+</html>

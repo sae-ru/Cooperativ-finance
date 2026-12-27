@@ -4,6 +4,8 @@
 
 ## Русский
 
+Начните с [одного заказа за 15 минут](user-guide/first-lesson.md). В [тренажёре](user-guide/practice.html) можно менять объём приёмки, лимит зачёта и деньги покупателя. Скачайте HTML и откройте его в браузере. Подключение к узлу не требуется.
+
 ### Первый вход
 
 1. Откройте адрес узла, обычно `http://localhost:8080` в локальной установке.
@@ -92,9 +94,20 @@
 4. Фермер входит по временному паролю, меняет его и во вкладке **Предложить** публикует 100 литров молока.
 5. Во вкладке **Товары** фермер выбирает **Гвозди**, указывает 100 штук и сравнивает полную стоимость с доставкой.
 6. В **Моих заказах** фермер резервирует товар, затем доставку и подтверждает обмен.
-7. В **Сделках** фермер видит завершённый заказ со статусом **Обмен подтверждён**.
+7. В **Сделках** фермер видит **Обмен подтверждён**. Условия зафиксированы. После передачи гвоздей фермер отмечает фактически принятый объём и прикладывает подтверждение.
 
 Публикация молока создаёт предложение. После заказа и приёмки возникает подтверждённое требование к покупателю. Зачёт возможен только при наличии совместимых встречных требований или замкнутой цепочки. Остаток остаётся за должником.
+
+### Как проверить остаток и договориться о платеже
+
+1. В **Сделках** сравните принятое количество с актом. Если привезли 70 из 100 кг, примите фактические 70 кг и укажите расхождение. [Пример с перевозчиком](user-guide/logistics-provider-transaction.md) показывает обе стороны передачи.
+2. В выписке сверьте стоимость принятой части, подтверждённые оплаты и завершённые зачёты. Для 70 кг по 2 с оплатой 20 и прежним зачётом 10 остаток равен 110. Предварительный расчёт его не меняет.
+3. Если срок прошёл, откройте **Сделки → Просроченные расчёты → График погашения**. Предложение доступно для полностью признанной делимой суммы без спора и ожидающего подтверждения. [Условия и сроки](debt_workout.md) объясняют и другие причины отказа.
+4. Проверьте ближайшую дату по UTC. После платежа должник сообщает об исполнении, кредитор подтверждает получение с документом. До этого долг сохраняется.
+
+### Как проверить следующий заказ
+
+Если ваша роль даёт доступ к разделу **Риск и паи**, начните с **Встречного спроса**. Проверьте, кто действительно нуждается в товаре и сохранится ли выпуск у прежнего поставщика. В **Производственном цикле** сравните план на три периода и [долгосрочный сценарий](production_resilience.md). Найдите первый месяц остановки, участника и причину. Вклад в [общий резерв](collective_reserve.md) подтверждается отдельно. Сценарий не распоряжается средствами.
 
 ### Пользователи, роли и права
 
@@ -240,9 +253,17 @@ The carrier finds goods in the market and publishes a signed quote for a specifi
 4. The farmer signs in with the temporary password, changes it, and publishes 100 litres of milk under **Offer**.
 5. Under **Goods**, the farmer selects **Nails**, enters 100 pieces, and compares delivered totals.
 6. Under **My orders**, the farmer reserves goods, reserves delivery, and confirms the exchange.
-7. Under **Deals**, the farmer sees the completed order with **Exchange confirmed** status.
+7. In **Deals**, **Exchange confirmed** means the parties have committed their reservations. After handover, the farmer records the actual quantity accepted and attaches evidence.
 
 Listing milk creates an offer. After the buyer orders and accepts it, the supplier has a confirmed claim. Clearing requires reciprocal claims or a closed cycle in compatible units. The debtor remains responsible for any outstanding amount.
+
+### Check an outstanding balance
+
+For 70 accepted kilograms at 2 per kilogram, subtract confirmed direct payments of 20 and previous final offsets of 10. The balance is 110. A preview leaves it unchanged. If the claim is overdue, check eligibility for a repayment schedule in **Deals**. The creditor must agree before the first instalment day begins in UTC. Report payments already made and have the creditor confirm receipt with evidence. A new schedule preserves the original debt and its age.
+
+### Check the next order
+
+With the appropriate risk permissions, check buyer demand and the effect on the original supplier. Compare the three-period production plan with the 12–24 month scenario. Identify the first missed batch and the member short of cash, stock or capacity. Forecasts do not spend reserves or place orders.
 
 ### Users, roles, and permissions
 
