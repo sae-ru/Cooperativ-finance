@@ -386,6 +386,19 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Protect urgent demand and first-time buyers during order recovery",
     )
+    stress.add_argument(
+        "--forecast-demand",
+        action="store_true",
+        help="Reserve production for forecast orders before releasing spare lines",
+    )
+    for flag in (
+        "forecast-window",
+        "forecast-season",
+        "forecast-horizon",
+        "forecast-buffer-bps",
+        "max-extra-lots",
+    ):
+        stress.add_argument("--" + flag, type=int)
     for flag in ("urgent-lots", "new-order-bps", "wait-cost-bps"):
         stress.add_argument("--" + flag, type=int)
     for flag, label in (
@@ -569,7 +582,7 @@ def main() -> None:
             )
             if (value := getattr(args, key)) is not None
         }
-        priorities = {
+        priorities: dict[str, object] = {
             k: v
             for k, v in (
                 ("urgent_lots", args.urgent_lots),
@@ -580,6 +593,19 @@ def main() -> None:
             )
             if v is not None
         }
+        forecast = {
+            key: value
+            for key, value in (
+                ("window", args.forecast_window),
+                ("season", args.forecast_season),
+                ("horizon", args.forecast_horizon),
+                ("buffer_bps", args.forecast_buffer_bps),
+                ("max_extra", args.max_extra_lots),
+            )
+            if value is not None
+        }
+        if args.forecast_demand or forecast:
+            priorities["forecast"] = forecast
         if args.prioritize_orders or priorities:
             demand["priority"] = priorities
         track = args.track_demand or bool(demand)

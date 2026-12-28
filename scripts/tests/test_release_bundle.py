@@ -3,6 +3,8 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
+import stat
 import tarfile
 import tempfile
 import unittest
@@ -18,6 +20,18 @@ SPEC.loader.exec_module(release_bundle)
 
 
 class ReleaseSourceTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX executable permissions")
+    def test_postgres_init_script_is_executable_in_checkout_and_release(self) -> None:
+        root = SCRIPT.parents[1]
+        init = "infra/postgres/init-runtime-role.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory)
+            release_bundle.copy_node_payload(root, bundle)
+            for script in (root / init, bundle / "node" / init):
+                with self.subTest(script=script):
+                    # The PostgreSQL container runs this bind mount as a different user.
+                    self.assertTrue(script.stat().st_mode & stat.S_IXOTH)
+
     def test_federated_version_matches_the_shared_clearing_engine(self) -> None:
         root = SCRIPT.parents[1]
         engine = root / "backend/src/cooperative_clearing/modules/clearing/domain/engine.py"

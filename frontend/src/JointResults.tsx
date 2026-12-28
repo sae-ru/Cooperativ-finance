@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { JointReport } from "./api/risk";
 import { BenefitAudit, Settlement } from "./GainSharing";
 import { InsuranceChart } from "./InsuranceChart";
+import { ForecastResults, MonthlyCapacity } from "./DemandForecast";
 import { OrderComparison, OrderResults } from "./OrderPriority";
 import { DemandMonth, DemandResults } from "./DeferredDemand";
 
@@ -23,9 +24,11 @@ export function JointResults({ report }: { report: JointReport }) {
   const recovery = report.trials.find((r) => r.mode === "RECOVERY");
   const priority = report.trials.find((r) => r.mode === "PRIORITY");
   const guarded = report.trials.find((r) => r.mode === "GUARDED");
-  const benchmark = guarded ? priority! : recovery ? balanced! : balanced ? shared! :
+  const plan = report.trials.find(r => r.mode === "FORECAST");
+  const reserved = report.trials.find(r => r.mode === "RESERVED");
+  const benchmark = reserved ? plan! : guarded ? priority! : recovery ? balanced! : balanced ? shared! :
     report.trials.find((r) => r.mode === (shared ? "SAFE" : routed ? "LOCAL" : "ADAPTIVE"))!;
-  const combined = guarded ?? recovery ?? balanced ?? shared ?? report.trials.find((r) => r.mode === (routed ? "SAFE" : "COORDINATED"));
+  const combined = reserved ?? guarded ?? recovery ?? balanced ?? shared ?? report.trials.find((r) => r.mode === (routed ? "SAFE" : "COORDINATED"));
   const columns = balanced ? interests : compare;
   const [selected, choose] = useState(combined ?? benchmark);
   const { mode, first_joint, timeline, audit } = selected;
@@ -54,9 +57,11 @@ export function JointResults({ report }: { report: JointReport }) {
           })} {t(balanced ? "adaptive.criteria" : shared ? "sharing.criteria" : "routing.criteria")}
           {recovery && " " + t("backlog.criteria")}
           {guarded && " " + t("orders.criteria")}
+          {reserved && <><br/><strong>{t("capacityPlan.selection")}</strong></>}
         </p>
       )}
-      {guarded && recovery && <OrderComparison recovery={recovery} guarded={guarded}/>}
+      {reserved && plan && <ForecastResults plan={plan} reserved={reserved} index={index} select={select}/>}
+      {!reserved && guarded && recovery && <OrderComparison recovery={recovery} guarded={guarded}/>}
       <div className="coverage-scroll">
         <table>
           <thead>
@@ -92,7 +97,7 @@ export function JointResults({ report }: { report: JointReport }) {
       <p>{t(balanced ? "adaptive.definition" : "joint.definition")}</p>
       {combined && (
         <section className="coord-comparison">
-          <h3>{t(guarded ? "orders.compare" : recovery ? "backlog.compare" : balanced ? "adaptive.compare" : shared ? "sharing.compare" : routed ? "routing.compare" : "coord.compare")}</h3>
+          <h3>{t(reserved ? "capacityPlan.compare" : guarded ? "orders.compare" : recovery ? "backlog.compare" : balanced ? "adaptive.compare" : shared ? "sharing.compare" : routed ? "routing.compare" : "coord.compare")}</h3>
           <dl className="liquidity-stats">
             {(["produced", "uncovered", "arrears", "joint_months"] as const).map((k) => {
               const difference = combined[k] - benchmark[k];
@@ -109,7 +114,7 @@ export function JointResults({ report }: { report: JointReport }) {
             delivered:fmt(combined.demand.totals.additional), recovered:fmt(combined.demand.totals.recovered),
             before:fmt(benchmark.produced), after:fmt(combined.produced),
           })}</p>}
-          {shared && combined.audit?.sharing && benchmark.audit?.sharing && (
+          {!reserved && shared && combined.audit?.sharing && benchmark.audit?.sharing && (
             <p className="sharing-impact">{t("sharing.impact", {
               before: benchmark.audit.sharing.wallet_months, after: combined.audit.sharing.wallet_months,
               members: benchmark.audit.breaches, remaining: combined.audit.breaches,
@@ -170,6 +175,7 @@ export function JointResults({ report }: { report: JointReport }) {
         {output.map((k) => <li key={k}><span className={k} />{label(k)} <b>{fmt(regular[k])}</b></li>)}
       </ul>
       <p>{t("joint.order", { gap: fmt(row.raw_gap) })}</p>
+      {row.forecast && <MonthlyCapacity row={row}/>}
       {row.demand && <DemandMonth value={row.demand} reference={selected.demand?.priority?.reference}/>}
       <dl className="liquidity-stats">
         {monthly.map((k) => <div key={k}><dt>{label(k)}</dt><dd>{fmt(row[k])}</dd></div>)}

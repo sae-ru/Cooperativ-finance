@@ -48,7 +48,7 @@ def check(spec, path, base):
         assert 0 <= t.recovered <= min(retry, t.additional)
         assert t.frozen == opening and t.waiting == pending
         assert t.cost == Decimal(opening * q.reserve_cost_bps) / 10000
-        assert not t.additional or path.mode.startswith(("RECOVERY", "GUARDED"))
+        assert not t.additional or path.mode.startswith(("RECOVERY", "GUARDED", "RESERVED"))
         exposure += opening
         paid += m.produced
         pending, retry = t.pending, t.recoverable

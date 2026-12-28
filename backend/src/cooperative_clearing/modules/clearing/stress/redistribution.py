@@ -132,6 +132,7 @@ class RoutingState:
         self.deliveries: list[int] = []
         self.wallets: list[list[int]] = []
         self.primary: list[list[int]] = []
+        self.openings: list[tuple[list[int], list[int]]] = []
         self.payments: list[Distribution] = []
         self.balance = self.cursor = self.margin = 0
         if not self.dynamic and rules.sharing and rules.sharing.adaptive:
@@ -386,6 +387,13 @@ class RoutingState:
                 wallets[i] += payment.lines[str(i + LINES)].net
             for k in range(2 * LINES):
                 values[k] += payment.lines[str(k)].net
+        if book and book.policy.priority and book.policy.priority.forecast and not self.links:
+            # The forecast overlay only uses the funded base plan for this date.
+            free = [
+                0 if late[i] or self.debt[i] else max(0, room[i] - owned[i] * t.storage)
+                for i in range(LINES)
+            ]
+            self.openings.append(([s.sold for s in sales], free))
         self.wallets.append(wallets.copy())
         self.primary.append([s.revenue for s in sales])
         self.positions.append(values)

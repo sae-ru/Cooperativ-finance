@@ -20,7 +20,7 @@ class RuntimeEnvironmentTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(
             prefix="runtime-environment-test-"
         )
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name).resolve()
         (self.root / ".env.example").write_text(
             "# node settings\n"
             "COOP_ENVIRONMENT=dev\n"

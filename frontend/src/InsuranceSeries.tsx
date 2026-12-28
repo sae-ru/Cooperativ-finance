@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { stressInsurance, stressPremiums, stressJoint, type JointExperiment, type SeriesReport } from "./api/risk";
 import { SharingFields, sharingInput } from "./GainSharing";
+import { ForecastFields } from "./DemandForecast";
 import { OrderFields } from "./OrderPriority";
 import { DemandFields, demandInput } from "./DeferredDemand";
 import { JointResults } from "./JointResults";
@@ -15,7 +16,7 @@ const budget = { cash: 40, income: 12, buffer: 10, cap_bps: 2500, surge: 0 };
 const stress = { wallet: 6, raw_cut_bps: 7000, demand_cut_bps: 5000, reserve_bps: 2500 };
 const controls = { storage: 12, discount_bps: 2000, pace_bps: 10000 };
 const routing = { initial_stock: 1, neighbors: 3, storage_cost: 1, freight: 1, transfer_price: 2, loss_limit: 0 };
-const modes = ["premium.original", "premium.title", "joint.title", "coord.title", "routing.title", "sharing.title", "adaptive.title", "backlog.mode", "orders.mode"] as const;
+const modes = ["premium.original", "premium.title", "joint.title", "coord.title", "routing.title", "sharing.title", "adaptive.title", "backlog.mode", "orders.mode", "capacityPlan.mode"] as const;
 const terms = { target: 600, floor: 60, deductible: 10, share_bps: 8000, claim_limit: 90, group_limit: 3000 };
 
 export function InsuranceSeries({ policy }: { policy: string }) {
@@ -23,7 +24,8 @@ export function InsuranceSeries({ policy }: { policy: string }) {
   const [mode, setMode] = useState<(typeof modes)[number]>(modes[0]);
   const [openingError, setOpeningError] = useState(false);
   const premiums = mode !== modes[0];
-  const prioritized = mode === modes[8];
+  const planning = mode === modes[9];
+  const prioritized = planning || mode === modes[8];
   const tracked = prioritized || mode === modes[7];
   const adaptive = tracked || mode === modes[6];
   const shared = adaptive || mode === modes[5];
@@ -68,7 +70,7 @@ export function InsuranceSeries({ policy }: { policy: string }) {
         ))}
       </div>
       <p>{t(joint ? "joint.help" : premiums ? "premium.help" : "insurance.trialHelp")}</p>
-      {coordinated && <p className="liquidity-mode">{t(prioritized ? "orders.help" : tracked ? "backlog.help" : adaptive ? "adaptive.help" : shared ? "sharing.help" : routed ? "routing.help" : "coord.help")}</p>}
+      {coordinated && <p className="liquidity-mode">{t(planning ? "capacityPlan.help" : prioritized ? "orders.help" : tracked ? "backlog.help" : adaptive ? "adaptive.help" : shared ? "sharing.help" : routed ? "routing.help" : "coord.help")}</p>}
       <form
         onChange={() => { setOpeningError(false); trial.reset(); }}
         onSubmit={(event) => {
@@ -121,7 +123,8 @@ export function InsuranceSeries({ policy }: { policy: string }) {
         }}
       >
         {Object.entries(defaults).map(([k, v]) => numberField(k, v))}
-        {prioritized && <OrderFields />}
+        {planning && <ForecastFields />}
+        {prioritized && <OrderFields key={"orders-" + mode} />}
         {tracked && <DemandFields key={"demand-" + mode} reset={trial.reset} />}
         {premiums && (
           <div className="liquidity-fields premium-budget" key={mode}>

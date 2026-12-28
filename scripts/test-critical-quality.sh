@@ -67,6 +67,7 @@ tests=(
   tests/unit/test_adaptive_sharing.py
   tests/unit/test_deferred_demand.py
   tests/unit/test_order_priority.py
+  tests/unit/test_demand_forecast.py
   tests/integration/test_workout.py
   tests/integration/test_demand.py
   tests/unit/test_risk_types.py

@@ -6817,6 +6817,29 @@ export interface components {
             /** Summary Hash */
             summary_hash: string;
         };
+        /** CapacityUse */
+        CapacityUse: {
+            /** Capacity */
+            capacity: number;
+            /** Current */
+            current: number;
+            /** Error */
+            error: number;
+            /** Predicted */
+            predicted: number;
+            /** Protected */
+            protected: number;
+            /** Quota */
+            quota: number;
+            /** Received */
+            received: number;
+            /** Reserved */
+            reserved: number;
+            /** Shortfall */
+            shortfall: number;
+            /** Used */
+            used: number;
+        };
         /** CaseOpenRequest */
         CaseOpenRequest: {
             /** Case Reference */
@@ -10251,6 +10274,74 @@ export interface components {
             /** Wear */
             wear: string;
         };
+        /** ForecastAudit */
+        ForecastAudit: {
+            /** Affordable */
+            affordable: number;
+            /** Buyers */
+            buyers: components["schemas"]["CapacityUse"][];
+            /** Capacity */
+            capacity: number;
+            /** Current */
+            current: number;
+            /** Eligible */
+            eligible: number;
+            /** Error */
+            error: number;
+            /** Outlook */
+            outlook: number[];
+            /** Predicted */
+            predicted: number;
+            /** Protected */
+            protected: number;
+            /** Quota */
+            quota: number;
+            /** Received */
+            received: number;
+            /** Reserved */
+            reserved: number;
+            /** Shortfall */
+            shortfall: number;
+            /** Used */
+            used: number;
+        };
+        /** ForecastMonth */
+        ForecastMonth: {
+            /** Affordable */
+            affordable: number;
+            /** Capacity */
+            capacity: number;
+            /** Current */
+            current: number;
+            /** Eligible */
+            eligible: number;
+            /** Error */
+            error: number;
+            /** Free Stock */
+            free_stock: number;
+            /** Maker Surplus */
+            maker_surplus: number;
+            /** Outlook */
+            outlook: number[];
+            /** Predicted */
+            predicted: number;
+            /** Protected */
+            protected: number;
+            /** Quota */
+            quota: number;
+            /** Received */
+            received: number;
+            /** Reserved */
+            reserved: number;
+            /** Shortfall */
+            shortfall: number;
+            /** Spent */
+            spent: number;
+            /** Used */
+            used: number;
+            /** Wages */
+            wages: number;
+        };
         /** ForecastOrder */
         ForecastOrder: {
             /** Amount */
@@ -10265,6 +10356,34 @@ export interface components {
              * Format: uuid
              */
             member_id: string;
+        };
+        /** ForecastPolicy */
+        ForecastPolicy: {
+            /**
+             * Buffer Bps
+             * @default 5000
+             */
+            buffer_bps: number;
+            /**
+             * Horizon
+             * @default 3
+             */
+            horizon: number;
+            /**
+             * Max Extra
+             * @default 2
+             */
+            max_extra: number;
+            /**
+             * Season
+             * @default 4
+             */
+            season: number;
+            /**
+             * Window
+             * @default 8
+             */
+            window: number;
         };
         /** ForecastRequest */
         ForecastRequest: {
@@ -11407,6 +11526,7 @@ export interface components {
             extra: number;
             /** Finance Gap */
             finance_gap: number;
+            forecast?: components["schemas"]["ForecastMonth"] | null;
             /** Income */
             income: number;
             /** Indemnity */
@@ -11457,7 +11577,7 @@ export interface components {
             cases: number;
             experiment: components["schemas"]["JointExperiment-Output"];
             /** Recommended */
-            recommended?: ("SAFE" | "LOCAL" | "SHARED" | "BALANCED" | "RECOVERY" | "PRIORITY" | "GUARDED") | null;
+            recommended?: ("SAFE" | "LOCAL" | "SHARED" | "BALANCED" | "RECOVERY" | "PRIORITY" | "GUARDED" | "FORECAST" | "RESERVED") | null;
             /** Trials */
             trials: components["schemas"]["JointTrial"][];
         };
@@ -11477,6 +11597,7 @@ export interface components {
             finance_gap: number;
             /** First Joint */
             first_joint: number | null;
+            forecast?: components["schemas"]["ForecastAudit"] | null;
             /** Indemnity */
             indemnity: number;
             /** Joint Months */
@@ -11493,7 +11614,7 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "FIXED_CONTROL" | "FIXED" | "ADAPTIVE_CONTROL" | "ADAPTIVE" | "COORDINATED_CONTROL" | "COORDINATED" | "LOCAL_CONTROL" | "LOCAL" | "OPEN_CONTROL" | "OPEN" | "SAFE_CONTROL" | "SAFE" | "SHARED_CONTROL" | "SHARED" | "BALANCED_CONTROL" | "BALANCED" | "RECOVERY_CONTROL" | "RECOVERY" | "PRIORITY_CONTROL" | "PRIORITY" | "GUARDED_CONTROL" | "GUARDED";
+            mode: "FIXED_CONTROL" | "FIXED" | "ADAPTIVE_CONTROL" | "ADAPTIVE" | "COORDINATED_CONTROL" | "COORDINATED" | "LOCAL_CONTROL" | "LOCAL" | "OPEN_CONTROL" | "OPEN" | "SAFE_CONTROL" | "SAFE" | "SHARED_CONTROL" | "SHARED" | "BALANCED_CONTROL" | "BALANCED" | "RECOVERY_CONTROL" | "RECOVERY" | "PRIORITY_CONTROL" | "PRIORITY" | "GUARDED_CONTROL" | "GUARDED" | "FORECAST_CONTROL" | "FORECAST" | "RESERVED_CONTROL" | "RESERVED";
             /** Objections */
             objections?: ("PERSONAL" | "BUYERS" | "PRODUCERS" | "INSURANCE" | "OUTPUT" | "WAIT" | "LOST" | "COST" | "URGENT" | "DISPLACED" | "ENTRY" | "BASELINE" | "VALUE")[] | null;
             /** Personal */
@@ -13804,6 +13925,7 @@ export interface components {
         OrderPolicy: {
             /** First Months */
             first_months?: number[] | null;
+            forecast?: components["schemas"]["ForecastPolicy"] | null;
             /**
              * New Bps
              * @default 5000

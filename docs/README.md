@@ -60,6 +60,7 @@
 - [Адаптивный резерв и интересы покупателей, производителей и страхового фонда](adaptive_sharing.md) · [ADR-0038](decisions/ADR-0038-adaptive-sharing.md)
 - [Отложенный спрос, возврат заказов и стоимость замораживания средств](deferred_demand.md) · [ADR-0039](decisions/ADR-0039-deferred-demand.md)
 - [Приоритет заказов, срочный спрос, новые покупатели и ценность ожидания](order_priority.md) · [ADR-0040](decisions/ADR-0040-order-priority.md)
+- [Прогноз спроса, резервирование мощности и возврат старых заказов](demand_forecast.md) · [ADR-0041](decisions/ADR-0041-demand-forecast.md)
 - [Кто покрывает убыток и что останется при повторном срыве](loss_coverage.md) · [ADR-0031](decisions/ADR-0031-loss-coverage.md)
 - [Встречные закупки и раннее предупреждение каскадных неплатежей](payment_dependencies.md)
 - [Лимиты отсрочки, компенсации, выдача и восстановление расчёта](decisions/ADR-0016-trade-risk-and-reserves.md)

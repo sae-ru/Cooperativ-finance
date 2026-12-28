@@ -6,12 +6,15 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from cooperative_clearing.modules.risk.domain.demand_forecast import ForecastPolicy
+
 Lots = Annotated[int, Field(strict=True, ge=0, le=3)]
 Start = Annotated[int, Field(strict=True, ge=1, le=120)]
 
 
 class OrderPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+    forecast: ForecastPolicy | None = Field(None, exclude_if=lambda v: v is None)
     urgent_lots: Lots = 1
     new_bps: int = Field(5000, strict=True, ge=0, le=10000)
     wait_cost_bps: int = Field(750, strict=True, ge=0, le=10000)
@@ -94,12 +97,19 @@ class OrderLedger:
         self.value = Decimal(0)
 
     def close(
-        self, arrivals: list[int], immediate: list[int], late: list[int], losses: list[int]
+        self,
+        arrivals: list[int],
+        immediate: list[int],
+        late: list[int],
+        losses: list[int],
+        minimum: list[int] | None = None,
     ) -> OrderImpact:
         index = len(self.history)
         rows = []
         for i, now in enumerate(immediate):
             urgent, _, floor = self.policy.tiers(i, index + 1, arrivals[i])
+            if minimum:
+                floor = max(floor, minimum[i])
             first = arrivals[i] if self.policy.start(i) == index + 1 else 0
             prior = self.peer.history[index][i] if self.peer else None
             displaced = max(0, prior.immediate - now) if prior else 0

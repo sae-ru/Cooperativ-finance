@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { forecastInput } from "./DemandForecast";
 import type { JointReport } from "./api/risk";
 
 type Trial = JointReport["trials"][number];
@@ -9,6 +10,7 @@ type Policy = NonNullable<NonNullable<JointReport["experiment"]["demand"]>["prio
 
 export function orderInput(form: FormData): Policy {
   return {
+    ...(form.has("forecast_window") && {forecast:forecastInput(form)}),
     urgent_lots: Number(form.get("urgent_lots")),
     new_bps: Number(form.get("new_bps")),
     wait_cost_bps: Number(form.get("wait_cost_bps")),

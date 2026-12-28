@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 type ChartProps = {
   values: [number, number, number][];
   label: string;
+  sliderLabel?: string;
   index: number;
   select: (index: number) => void;
 };
 
-export function InsuranceChart({ values, label, index, select }: ChartProps) {
+export function InsuranceChart({ values, label, index, select, sliderLabel }: ChartProps) {
   const { t, i18n } = useTranslation();
   const peak = Math.max(1, ...values.flat());
   const x = (i: number) => 4 + (i * 992) / Math.max(1, values.length - 1);
@@ -34,7 +35,7 @@ export function InsuranceChart({ values, label, index, select }: ChartProps) {
         min={1}
         max={values.length}
         value={index + 1}
-        aria-label={t("insurance.month")}
+        aria-label={sliderLabel ?? t("insurance.month")}
         onChange={(e) => select(Number(e.target.value) - 1)}
       />
       <div>

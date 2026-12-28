@@ -325,6 +325,21 @@ async def test_plan_signatures_scopes_and_enforcement(tmp_path: Path) -> None:
             assert guarded["mode"] == "GUARDED"
             assert guarded["demand"]["priority"]["totals"]["first"] == 36
             assert len(guarded["demand"]["priority"]["buyers"]) == 12
+            planned = client.post(
+                insurance.path + "/joint-stress",
+                json={"months": 12, "demand": {"quiet_every": 4, "priority": {"forecast": {}}}},
+            )
+            assert planned.status_code == 200 and "no-store" in planned.headers["cache-control"]
+            last = planned.json()["data"]["trials"][-1]
+            assert last["mode"] == "RESERVED" and len(last["forecast"]["buyers"]) == 12
+            assert len(last["timeline"][0]["forecast"]["outlook"]) == 3
+            assert (
+                client.post(
+                    insurance.path + "/joint-stress",
+                    json={"demand": {"priority": {"forecast": {"window": 0}}}},
+                ).status_code
+                == 422
+            )
             assert (
                 client.post(
                     insurance.path + "/joint-stress",

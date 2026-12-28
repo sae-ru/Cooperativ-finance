@@ -70,6 +70,7 @@ KNOWN_RELEASE_ARCHITECTURES = ("amd64", "arm64")
 ARCHITECTURE_ALIASES = {"x86_64": "amd64", "aarch64": "arm64"}
 
 REQUIRED_IMAGE_ROLES = ("backend", "frontend", "gateway", "postgres")
+POSTGRES_INIT_SCRIPT = "infra/postgres/init-runtime-role.sh"
 NODE_PAYLOAD = (
     ".env.example",
     "LICENSE",
@@ -103,7 +104,7 @@ NODE_PAYLOAD = (
     "docs/implemented_slice_46.md",
     "docs/user-guide/offline-drafts.md",
     "docs/observability.md",
-    "infra/postgres/init-runtime-role.sh",
+    POSTGRES_INIT_SCRIPT,
     "infra/postgres/verify-secret-storage.sql",
     "scripts/backup-node.ps1",
     "scripts/backup-node.sh",
@@ -874,6 +875,9 @@ def copy_node_payload(root: Path, bundle: Path) -> list[dict[str, Any]]:
         target = safe_path(bundle, target_relative)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+        if source_relative == POSTGRES_INIT_SCRIPT:
+            # Docker mounts this script read-only for the postgres user.
+            target.chmod(0o755)
         rows.append(descriptor(bundle, target_relative))
     return rows
 

@@ -139,7 +139,7 @@ class DemandBook:
                 retry += cohort.lots
         return active, retry if active == row.pending else 0
 
-    def _serve(self, i: int, arrivals: int, delivered: int) -> DemandFlow:
+    def _serve(self, i: int, arrivals: int, delivered: int, minimum: int) -> DemandFlow:
         wait = self.waits[i]
         # Each buyer has a single deadline. Retries follow all active orders.
         active: list[_Cohort] = []
@@ -148,6 +148,7 @@ class DemandBook:
             (active if self.month - batch.placed <= wait else lapsed).append(batch)
         rule = self.policy.priority
         urgent, _, floor = rule.tiers(i, self.month, arrivals) if rule else (0, 0, 0)
+        floor = max(floor, minimum)
         rush = _Cohort(self.month, urgent, True)
         if rule and self.prioritize:
             # Keep FIFO within each economic tier. A stale lot below cost
@@ -238,9 +239,24 @@ class DemandBook:
             cost=Decimal(frozen * self.policy.reserve_cost_bps).scaleb(-4),
         )
 
-    def close(self, arrivals: list[int], deliveries: list[int], opening: int) -> DemandMonth:
+    def close(
+        self,
+        arrivals: list[int],
+        deliveries: list[int],
+        opening: int,
+        *,
+        minimum: list[int] | None = None,
+    ) -> DemandMonth:
         if (
             opening < 0
+            or (
+                minimum is not None
+                and (
+                    not self.prioritize
+                    or len(minimum) != len(arrivals)
+                    or any(not 0 <= q <= a for q, a in zip(minimum, arrivals, strict=True))
+                )
+            )
             or len(arrivals) != len(self.waits)
             or len(deliveries) != len(self.waits)
             or any(
@@ -253,7 +269,7 @@ class DemandBook:
         self.frozen += opening
         flows = []
         for i, (a, n) in enumerate(zip(arrivals, deliveries, strict=True)):
-            flow = self._serve(i, a, n)
+            flow = self._serve(i, a, n, minimum[i] if minimum else 0)
             flows.append(flow)
             self.totals[i] = self.totals[i].combine(flow, successive=True)
         impact = (
@@ -262,6 +278,7 @@ class DemandBook:
                 [r.immediate for r in flows],
                 [r.delayed + r.recovered for r in flows],
                 self.losses,
+                minimum,
             )
             if self.ledger
             else None

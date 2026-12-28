@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from cooperative_clearing.modules.clearing.stress.forecast import planned_trial
 from cooperative_clearing.modules.clearing.stress.insurance import (
     LINES,
     InsuranceState,
@@ -41,6 +42,7 @@ from cooperative_clearing.modules.risk.domain.deferred_demand import (
     DemandMonth,
     DemandPolicy,
 )
+from cooperative_clearing.modules.risk.domain.demand_forecast import ForecastAudit, ForecastMonth
 from cooperative_clearing.modules.risk.domain.gain_sharing import SharingRules
 from cooperative_clearing.modules.risk.domain.order_priority import OrderLedger
 from cooperative_clearing.modules.risk.domain.premiums import funding_need
@@ -89,6 +91,10 @@ Strategy = Literal[
     "PRIORITY",
     "GUARDED_CONTROL",
     "GUARDED",
+    "FORECAST_CONTROL",
+    "FORECAST",
+    "RESERVED_CONTROL",
+    "RESERVED",
 ]
 
 
@@ -178,6 +184,7 @@ class JointMonth:
     routing: Annotated[RoutingMonth | None, Field(exclude_if=lambda v: v is None)] = None
     coordination: Annotated[Decision | None, Field(exclude_if=lambda v: v is None)] = None
     demand: Annotated[DemandMonth | None, Field(exclude_if=lambda v: v is None)] = None
+    forecast: Annotated[ForecastMonth | None, Field(exclude_if=lambda v: v is None)] = None
 
 
 @dataclass(frozen=True)
@@ -205,6 +212,7 @@ class JointTrial:
     audit: Annotated[RoutingAudit | None, Field(exclude_if=lambda v: v is None)] = None
     objections: Annotated[list[Objection] | None, Field(exclude_if=lambda v: v is None)] = None
     demand: Annotated[DemandAudit | None, Field(exclude_if=lambda v: v is None)] = None
+    forecast: Annotated[ForecastAudit | None, Field(exclude_if=lambda v: v is None)] = None
 
 
 @dataclass(frozen=True)
@@ -213,7 +221,18 @@ class JointReport:
     cases: int
     trials: list[JointTrial]
     recommended: Annotated[
-        Literal["SAFE", "LOCAL", "SHARED", "BALANCED", "RECOVERY", "PRIORITY", "GUARDED"] | None,
+        Literal[
+            "SAFE",
+            "LOCAL",
+            "SHARED",
+            "BALANCED",
+            "RECOVERY",
+            "PRIORITY",
+            "GUARDED",
+            "FORECAST",
+            "RESERVED",
+        ]
+        | None,
         Field(exclude_if=lambda v: v is None),
     ] = None
 
@@ -659,12 +678,51 @@ def replay(spec: JointExperiment, tape: list[list[Shock]]) -> JointReport:
                 trial = _run(spec, tape, mode, control, state, book)
                 ref = baseline.setdefault(mode.endswith("_CONTROL"), state)
                 paths.append(replace(trial, audit=state.audit(ref)))
+        if spec.demand and spec.demand.priority and spec.demand.priority.forecast:
+            modes: tuple[Strategy, ...] = (
+                "FORECAST_CONTROL",
+                "FORECAST",
+                "RESERVED_CONTROL",
+                "RESERVED",
+            )
+            for variant in modes:
+                is_control = variant.endswith("_CONTROL")
+                release = variant.startswith("RESERVED")
+                suffix = "_CONTROL" if is_control else ""
+                peer = ("FORECAST" if release else "LOCAL") + suffix
+                booked = DemandBook(
+                    spec.demand,
+                    LINES,
+                    prioritize=True,
+                    price=PRICE,
+                    cost=COST,
+                    freight=rules.freight,
+                    reference=peer,
+                    peer=ledgers[peer],
+                    local=ledgers["LOCAL" + suffix] if release else None,
+                )
+                assert booked.ledger
+                ledgers[variant] = booked.ledger
+                paths.append(
+                    planned_trial(
+                        spec,
+                        variant,
+                        paths[0 if is_control else 1],
+                        baseline[is_control],
+                        booked,
+                        BATCHES,
+                    )
+                )
         # Only the matched closing snapshot is used in a monthly settlement.
         # Choosing a policy over the full history remains retrospective.
         if rules.sharing and rules.sharing.adaptive:
             for index, path in enumerate(paths):
                 paths[index] = replace(path, objections=objections(path, paths[index % 2]))
         options = paths[3::2] if rules.sharing else paths[-1:]
+        # The historical strategies are diagnostics only when the caller
+        # requires a reservation. They do not enforce the line quota.
+        if spec.demand and spec.demand.priority and spec.demand.priority.forecast:
+            options = [p for p in options if p.forecast is not None]
         eligible = [
             p
             for p in options
@@ -693,6 +751,8 @@ def replay(spec: JointExperiment, tape: list[list[Shock]]) -> JointReport:
             "RECOVERY",
             "PRIORITY",
             "GUARDED",
+            "FORECAST",
+            "RESERVED",
         )
         return JointReport(spec, sum(map(len, tape)), paths, best.mode)
     fixed: list[list[int]] = []

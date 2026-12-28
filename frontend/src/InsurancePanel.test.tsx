@@ -485,6 +485,39 @@ it("shows a simultaneous shortage and reconciles the four uses of planned output
   expect(screen.getByText("Защита спроса за месяц")).toBeVisible();
   expect(screen.getAllByText("Недобор к собственным запасам")).toHaveLength(1);
   expect(screen.getByText("Порядок выдачи")).toBeVisible();
+  const f={capacity:36,predicted:12,error:2,shortfall:1,reserved:13,protected:14,quota:6,used:4,received:4,current:2};
+  const estimate={...f,eligible:7,affordable:4,outlook:[36,36,12]};
+  const rule={window:8,season:4,horizon:3,buffer_bps:5000,max_extra:2};
+  const reserved={...guarded,mode:"RESERVED",objections:[],
+    forecast:{...estimate,buyers:[f]},timeline:[{...guarded.timeline[0],
+      forecast:{...estimate,free_stock:5,spent:40,wages:8,maker_surplus:12}}],
+    demand:{...guarded.demand,priority:{...guarded.demand.priority,reference:"FORECAST",
+      totals:{...impact,displaced:0,local_shortfall:0,urgent_displaced:0,first_displaced:0}}}};
+  vi.mocked(stressJoint).mockResolvedValue({cases:1,trials:[{...trial,mode:"LOCAL"},safe,shared,balanced,
+    result,{...result,mode:"PRIORITY"},guarded,{...reserved,mode:"FORECAST"},reserved],
+    experiment:{demand:{wait_months:0,recovery_months:3,quiet_every:4,reserve_cost_bps:100,priority:{...priority,forecast:rule}}},
+    recommended:"RESERVED"} as JointReport);
+  await user.click(screen.getByRole("button",{name:"Прогноз спроса"}));
+  await user.click(screen.getByRole("button",{name:"Пример возврата заказов"}));
+  await user.click(screen.getByRole("button",{name:"Сравнить стратегии"}));
+  expect(await screen.findByText("Мощности и возврат заказов")).toBeVisible();
+  expect(screen.getByText("Резерв на выбранный месяц")).toBeVisible();
+  expect(screen.getByText("Прогноз после последнего месяца")).toBeVisible();
+  expect(screen.getByText(/Остальные стратегии приведены для сравнения/)).toBeVisible();
+  expect(screen.getByText("Вытеснено при первом заказе")).toBeVisible();
+  expect(screen.getByText("Вытеснено срочных партий")).toBeVisible();
+  expect(screen.getByRole("slider",{name:"Месяц прогноза"})).toBeVisible();
+  expect(stressJoint).toHaveBeenLastCalledWith("p",expect.objectContaining({
+    demand:expect.objectContaining({priority:{...priority,forecast:rule}}),
+  }));
+  await user.click(screen.getByText("Загрузка по линиям"));
+  await user.clear(screen.getByLabelText("Максимум замен на линию"));
+  expect(screen.queryByText("Мощности и возврат заказов")).toBeNull();
+  await user.type(screen.getByLabelText("Максимум замен на линию"),"0");
+  await user.click(screen.getByRole("button",{name:"Сравнить стратегии"}));
+  expect(stressJoint).toHaveBeenLastCalledWith("p",expect.objectContaining({
+    demand:expect.objectContaining({priority:{...priority,forecast:{...rule,max_extra:0}}}),
+  }));
   expect(proposeInsurance).not.toHaveBeenCalled();
 });
 

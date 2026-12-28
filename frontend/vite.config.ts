@@ -4,30 +4,25 @@ import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import type { Plugin } from "vite";
+import { normalizePath, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-const localeDirectory = fileURLToPath(new URL("../lang", import.meta.url));
+import { parseLocale } from "./locale.ts";
+
+const localeDirectory = normalizePath(fileURLToPath(new URL("../lang", import.meta.url)));
+
+function isLocale(id: string): boolean {
+  return id.endsWith(".xml") && path.posix.dirname(id) === localeDirectory;
+}
 
 function localeXmlPlugin(): Plugin {
-  const publicId = "virtual:coop-locales";
-  const resolvedId = `\0${publicId}`;
   return {
     name: "cooperative-locale-xml",
-    resolveId(id) {
-      return id === publicId ? resolvedId : null;
-    },
+    enforce: "pre",
     load(id) {
-      if (id !== resolvedId) return null;
-      const files = fs.readdirSync(localeDirectory)
-        .filter((name) => name.endsWith(".xml"))
-        .sort();
-      const locales = Object.fromEntries(files.map((name) => {
-        const filename = path.join(localeDirectory, name);
-        this.addWatchFile(filename);
-        return [name, fs.readFileSync(filename, "utf8")];
-      }));
-      return `export default ${JSON.stringify(locales)};`;
+      if (!isLocale(id)) return null;
+      const locale = parseLocale(fs.readFileSync(id, "utf8"), id);
+      return `export default ${JSON.stringify(locale)};`;
     },
   };
 }
@@ -68,6 +63,18 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{
+            debugName: "locales",
+            name: (id) => isLocale(id) ? `locale-${path.parse(id).name}` : null,
+          }],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

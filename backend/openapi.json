@@ -2596,6 +2596,64 @@
         "title": "CanonicalPreviewResponse",
         "type": "object"
       },
+      "CapacityUse": {
+        "properties": {
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "integer"
+          },
+          "predicted": {
+            "title": "Predicted",
+            "type": "integer"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "integer"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "shortfall": {
+            "title": "Shortfall",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capacity",
+          "predicted",
+          "error",
+          "shortfall",
+          "reserved",
+          "protected",
+          "quota",
+          "used",
+          "received",
+          "current"
+        ],
+        "title": "CapacityUse",
+        "type": "object"
+      },
       "CaseOpenRequest": {
         "properties": {
           "case_reference": {
@@ -11154,6 +11212,186 @@
         "title": "Forecast",
         "type": "object"
       },
+      "ForecastAudit": {
+        "properties": {
+          "affordable": {
+            "title": "Affordable",
+            "type": "integer"
+          },
+          "buyers": {
+            "items": {
+              "$ref": "#/components/schemas/CapacityUse"
+            },
+            "title": "Buyers",
+            "type": "array"
+          },
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "integer"
+          },
+          "outlook": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Outlook",
+            "type": "array"
+          },
+          "predicted": {
+            "title": "Predicted",
+            "type": "integer"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "integer"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "shortfall": {
+            "title": "Shortfall",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capacity",
+          "predicted",
+          "error",
+          "shortfall",
+          "reserved",
+          "protected",
+          "quota",
+          "used",
+          "received",
+          "current",
+          "buyers",
+          "eligible",
+          "affordable",
+          "outlook"
+        ],
+        "title": "ForecastAudit",
+        "type": "object"
+      },
+      "ForecastMonth": {
+        "properties": {
+          "affordable": {
+            "title": "Affordable",
+            "type": "integer"
+          },
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "integer"
+          },
+          "free_stock": {
+            "title": "Free Stock",
+            "type": "integer"
+          },
+          "maker_surplus": {
+            "title": "Maker Surplus",
+            "type": "integer"
+          },
+          "outlook": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Outlook",
+            "type": "array"
+          },
+          "predicted": {
+            "title": "Predicted",
+            "type": "integer"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "integer"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "shortfall": {
+            "title": "Shortfall",
+            "type": "integer"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          },
+          "wages": {
+            "title": "Wages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capacity",
+          "predicted",
+          "error",
+          "shortfall",
+          "reserved",
+          "protected",
+          "quota",
+          "used",
+          "received",
+          "current",
+          "outlook",
+          "free_stock",
+          "eligible",
+          "affordable",
+          "spent",
+          "wages",
+          "maker_surplus"
+        ],
+        "title": "ForecastMonth",
+        "type": "object"
+      },
       "ForecastOrder": {
         "additionalProperties": false,
         "properties": {
@@ -11187,6 +11425,48 @@
           "amount"
         ],
         "title": "ForecastOrder",
+        "type": "object"
+      },
+      "ForecastPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "buffer_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Buffer Bps",
+            "type": "integer"
+          },
+          "horizon": {
+            "default": 3,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Horizon",
+            "type": "integer"
+          },
+          "max_extra": {
+            "default": 2,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Max Extra",
+            "type": "integer"
+          },
+          "season": {
+            "default": 4,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Season",
+            "type": "integer"
+          },
+          "window": {
+            "default": 8,
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Window",
+            "type": "integer"
+          }
+        },
+        "title": "ForecastPolicy",
         "type": "object"
       },
       "ForecastRequest": {
@@ -14092,6 +14372,16 @@
             "title": "Finance Gap",
             "type": "integer"
           },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "income": {
             "title": "Income",
             "type": "integer"
@@ -14240,7 +14530,9 @@
                   "BALANCED",
                   "RECOVERY",
                   "PRIORITY",
-                  "GUARDED"
+                  "GUARDED",
+                  "FORECAST",
+                  "RESERVED"
                 ],
                 "type": "string"
               },
@@ -14319,6 +14611,16 @@
             ],
             "title": "First Joint"
           },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "indemnity": {
             "title": "Indemnity",
             "type": "integer"
@@ -14366,7 +14668,11 @@
               "PRIORITY_CONTROL",
               "PRIORITY",
               "GUARDED_CONTROL",
-              "GUARDED"
+              "GUARDED",
+              "FORECAST_CONTROL",
+              "FORECAST",
+              "RESERVED_CONTROL",
+              "RESERVED"
             ],
             "title": "Mode",
             "type": "string"
@@ -20421,6 +20727,16 @@
               }
             ],
             "title": "First Months"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "new_bps": {
             "default": 5000,

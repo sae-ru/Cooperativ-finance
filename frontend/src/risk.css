@@ -390,3 +390,24 @@ html[data-theme="dark"] .form-hint.warning { color: #f4d87a; }
 .backlog-results .pending { background: #e2ab44; }
 .backlog-results .recoverable { background: #94619e; }
 .backlog-results .lost { background: #b55439; }
+
+.capacity-results h4, .capacity-month h4 { margin: 4px 0 0; }
+.capacity-outlook {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(132px,100%),1fr));
+  gap: 8px; list-style: none; padding: 0; margin: 0;
+}
+.capacity-outlook li {
+  display: grid; gap: 4px; min-width: 0; padding: 10px 12px;
+  background: #f0f5fa; border: 1px solid #d9e4ed; border-radius: 8px;
+  color: #254761; font-variant-numeric: tabular-nums;
+}
+.capacity-outlook span { font-size: 13px; }
+.capacity-outlook meter { width: 100%; height: 12px; }
+.capacity-results .coverage-scroll { font-variant-numeric: tabular-nums; }
+.capacity-results .coverage-scroll th { overflow-wrap: anywhere; }
+
+.capacity-legend { display:flex; gap:8px 20px; flex-wrap:wrap; font-size:14px; margin:0; padding:0; list-style:none; }
+.capacity-legend li { display:flex; align-items:center; gap:6px; }
+.capacity-legend li::before { content:""; width:18px; border-top:3px solid #187451; }
+.capacity-legend li:nth-child(2)::before { border-top:3px dashed #356ab7; }
+.capacity-legend li:nth-child(3)::before { border-top-color:#b35c18; }

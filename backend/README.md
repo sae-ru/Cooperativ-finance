@@ -49,6 +49,8 @@ Use `--balance-gains --insurance-months 12 --seed 102` for the [adaptive compens
 Use `--track-demand --quiet-every 4 --wait-months 0 --recovery-months 3 --reserve-cost-bps 100 --insurance-months 60 --seed 42` to reproduce [order recovery](../docs/deferred_demand.md). Pass `demand` at the top level of joint stress. The ten paths track buyer deadlines and reserve opportunity cost. Only the recovery pair can fill excess demand using spare capacity. Compare deliveries with `BALANCED` to measure the change in total output.
 
 Add `--prioritize-orders --urgent-lots 1 --new-order-bps 5000 --wait-cost-bps 750` to run [priority scenarios](../docs/order_priority.md). The API equivalent is `demand.priority`. Compare `GUARDED` against `PRIORITY` and `RECOVERY` against `BALANCED` for each premium regime. The 14 paths report immediate service, first orders, displacement by buyer and month, and net delivery value. The optional `--first-months`, `--urgent-by-buyer` and `--buyer-waits` take 12 integers each.
+
+Use `--forecast-demand --insurance-months 60 --seed 301 --quiet-every 4 --wait-months 0 --recovery-months 3` for [demand forecasting and capacity reservations](../docs/demand_forecast.md). Supply `demand.priority.forecast` in joint stress. Compare `RESERVED` with `FORECAST` to isolate older orders from ordinary replacements. Run `scripts/demand_forecast_trials.py` to verify the paired schedules.
 The `--loss-coverage` option compares [three loss allocation rules](../docs/loss_coverage.md)
 on the same cases and two follow-up shocks. Each run uses `--members` draws.
 The `--dependencies` option compares supplier choices under [single-payer
