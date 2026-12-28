@@ -68,6 +68,13 @@ tests=(
   tests/unit/test_deferred_demand.py
   tests/unit/test_order_priority.py
   tests/unit/test_demand_forecast.py
+  tests/unit/test_forecast_revision.py
+  tests/unit/test_forecast_selection.py
+  tests/unit/test_forecast_stability.py
+  tests/unit/test_production_incidents.py
+  tests/unit/test_backup_economics.py
+  tests/unit/test_booking_funding.py
+  tests/unit/test_booking_reserve.py
   tests/integration/test_workout.py
   tests/integration/test_demand.py
   tests/unit/test_risk_types.py

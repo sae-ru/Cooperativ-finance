@@ -341,6 +341,25 @@ def export_openapi(output: Path, settings: Settings) -> None:
     )
 
 
+class _BookingPledge(argparse.Action):
+    """Process both pledge flags in their original order, just like the JSON list."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        assert isinstance(values, list) and option_string
+        line, monthly, limit, start, through = values
+        role = "buyer" if option_string.startswith("--buyer-") else "maker"
+        pledge = dict(
+            role=role, line=line, monthly=monthly, limit=limit, start=start, through=through
+        )
+        setattr(namespace, self.dest, [*(getattr(namespace, self.dest) or ()), pledge])
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="coopctl")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -391,7 +410,121 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Reserve production for forecast orders before releasing spare lines",
     )
+    stress.add_argument(
+        "--adapt-forecast", action="store_true", help="Relearn demand after sustained surprises"
+    )
+    stress.add_argument(
+        "--auto-forecast",
+        action="store_true",
+        help="Select by closed delivery value and price reserve sizes under uncertainty",
+    )
+    stress.add_argument(
+        "--stable-forecast", action="store_true", help="Require robust evidence before switching"
+    )
+    stress.add_argument(
+        "--window-only", action="store_true", help="Keep WINDOW with per-line dynamic booking"
+    )
+    stress.add_argument(
+        "--production-contingency",
+        action="store_true",
+        help="Finance urgent slots and preassign backup production from advance warnings",
+    )
+    stress.add_argument("--reactive-only", action="store_true", help="Disable advance orders")
+    stress.add_argument("--warnings-only", action="store_true", help="Ignore previous outages")
+    stress.add_argument(
+        "--economic-backups", action="store_true",
+        help="Select backup suppliers by expected additional value and settle booking fees",
+    )
+    stress.add_argument("--booking-reserve", action="store_true")
+    stress.add_argument(
+        "--booking-hold", action="append", nargs=3, type=int, metavar=("START", "MONTHS", "BPS"),
+        help="Temporary loss of access to discretionary money at the booking cutoff",
+    )
+    for key in (
+        "target", "floor", "payout-bps", "donor-bps", "max-share-bps", "max-streak",
+        "min-lines", "horizon", "carry-bps",
+    ):
+        stress.add_argument(
+            "--pool-" + key, dest="booking_pool_" + key.replace("-", "_"), type=int
+        )
+    stress.add_argument("--standby-bps", nargs=12, type=int, metavar="BPS")
+    stress.add_argument(
+        "--prepaid-booking", action="store_true",
+        help="Calibrate backup benefit and accept only fully prepaid reservations",
+    )
+    for role in ("buyer", "maker"):
+        stress.add_argument(
+            "--" + role + "-deposit", action=_BookingPledge, dest="booking_pool_contributors",
+            nargs=5, type=int, metavar=("LINE", "MONTHLY", "LIMIT", "START", "THROUGH"),
+            help="Consent to deposits into the booking reserve, separate from direct gifts",
+        )
+        stress.add_argument(
+            "--" + role + "-pledge", action=_BookingPledge, dest="booking_pledges",
+            nargs=5, type=int,
+            metavar=("LINE", "MONTHLY", "LIMIT", "START", "THROUGH"),
+            help="Voluntary grant from this account, with inclusive dates. Repeat per line.",
+        )
+    stress.add_argument(
+        "--infrastructure-group", action="append", nargs="+", type=int, metavar="N",
+        help="Conditional shared outage risk in bps followed by at least two line numbers",
+    )
+    for flag in ("infrastructure-warning", "infrastructure-incident"):
+        stress.add_argument(
+            "--" + flag, action="append", nargs=4, type=int,
+            metavar=("GROUP", "START", "MONTHS", "REMAINING"),
+            help="Shared dependency warning or failure, 1-based group. Repeatable.",
+        )
+    for flag in ("equipment-incident", "equipment-warning"):
+        stress.add_argument(
+            "--" + flag,
+            action="append",
+            type=int,
+            nargs=5,
+            metavar=("START", "MONTHS", "FIRST_LINE", "LINES", "REMAINING"),
+            help="Actual equipment limit or separate advance signal, 1-based. Repeatable.",
+        )
+    stress.add_argument(
+        "--capacity-outage",
+        action="append",
+        type=int,
+        nargs=5,
+        metavar=("START", "MONTHS", "FIRST_LINE", "LINES", "AVAILABLE"),
+        help="Limit unbooked slots after issue, using 1-based lines. Repeat for separate outages.",
+    )
+    stress.add_argument(
+        "--demand-shock",
+        action="append",
+        type=int,
+        nargs=4,
+        metavar=("START", "MONTHS", "LOTS", "LINES"),
+        help="Replace actual demand on the first LINES buyers. Repeat for disjoint shocks.",
+    )
     for flag in (
+        "forecast-trigger",
+        "forecast-confirm",
+        "forecast-bias",
+        "forecast-lookback",
+        "forecast-min-history",
+        "forecast-coverage-bps",
+        "forecast-service-bps",
+        "forecast-switch-bps",
+        "forecast-hold-months",
+        "forecast-min-wins",
+        "forecast-prior-slots",
+        "rush-limit",
+        "rush-budget",
+        "signal-bps",
+        "memory-bps",
+        "reactive-bps",
+        "backup-minimum-bps",
+        "calibration-lookback",
+        "calibration-prior-bps",
+        "calibration-prior-lots",
+        "booking-buyer-bps",
+        "refund-every",
+        "advance-units",
+        "booking-bps",
+        "rush-bps",
         "forecast-window",
         "forecast-season",
         "forecast-horizon",
@@ -593,7 +726,12 @@ def main() -> None:
             )
             if v is not None
         }
-        forecast = {
+        if args.demand_shock:
+            demand["shocks"] = [
+                {"start": s, "months": n, "lots": q, "lines": lines}
+                for s, n, q, lines in args.demand_shock
+            ]
+        forecast: dict[str, object] = {
             key: value
             for key, value in (
                 ("window", args.forecast_window),
@@ -604,6 +742,112 @@ def main() -> None:
             )
             if value is not None
         }
+        revision: dict[str, object] = {
+            key: value
+            for key, value in (
+                ("trigger", args.forecast_trigger),
+                ("confirm", args.forecast_confirm),
+                ("bias", args.forecast_bias),
+                ("booking_bps", args.booking_bps),
+                ("rush_bps", args.rush_bps),
+            )
+            if value is not None
+        }
+        selection: dict[str, object] = {
+            key: value
+            for key in ("lookback", "min_history", "coverage_bps", "service_bps", "switch_bps")
+            if (value := getattr(args, "forecast_" + key)) is not None
+        }
+        stability: dict[str, object] = {
+            key: value
+            for key, value in (
+                ("min_wins", args.forecast_min_wins),
+                ("hold_months", args.forecast_hold_months),
+                ("prior_slots", args.forecast_prior_slots),
+                ("rush_limit", args.rush_limit),
+            )
+            if value is not None
+        }
+        if args.window_only:
+            stability["window_only"] = True
+        if args.capacity_outage:
+            stability["outages"] = [
+                dict(start=s, months=n, first_line=f, lines=count, available=h)
+                for s, n, f, count, h in args.capacity_outage
+            ]
+        contingency: dict[str, object] = {}
+        if args.rush_budget is not None:
+            contingency["rush_budget"] = args.rush_budget
+        if args.reactive_only:
+            contingency["anticipate"] = False
+        if args.warnings_only:
+            contingency["remember"] = False
+        for key, events in (
+            ("incidents", args.equipment_incident),
+            ("warnings", args.equipment_warning),
+        ):
+            if events:
+                contingency[key] = [
+                    dict(start=s, months=n, first_line=f, lines=count, remaining=h)
+                    for s, n, f, count, h in events
+                ]
+        economics: dict[str, object] = {
+            key: value
+            for key, value in (
+                ("signal_bps", args.signal_bps),
+                ("memory_bps", args.memory_bps),
+                ("reactive_bps", args.reactive_bps),
+                ("minimum_bps", args.backup_minimum_bps),
+                ("buyer_bps", args.booking_buyer_bps),
+                ("refund_every", args.refund_every),
+                ("advance_units", args.advance_units),
+                ("standby_bps", args.standby_bps),
+            )
+            if value is not None
+        }
+        if args.infrastructure_group:
+            economics["groups"] = [
+                dict(risk_bps=items[0], lines=items[1:]) for items in args.infrastructure_group
+            ]
+        for key, events in (
+            ("warnings", args.infrastructure_warning),
+            ("incidents", args.infrastructure_incident),
+        ):
+            if events:
+                economics[key] = [
+                    dict(group=g, start=s, months=m, remaining=h) for g, s, m, h in events
+                ]
+        funding: dict[str, object] = {
+            key: value for key, value in (
+                ("lookback", args.calibration_lookback),
+                ("prior_bps", args.calibration_prior_bps),
+                ("prior_lots", args.calibration_prior_lots),
+            ) if value is not None
+        }
+        if args.booking_pledges:
+            funding["pledges"] = args.booking_pledges
+        pool = {
+            k.removeprefix("booking_pool_"): v for k, v in vars(args).items()
+            if k.startswith("booking_pool_") and v is not None
+        }
+        if args.booking_hold:
+            pool["holds"] = [
+                dict(start=s, months=n, blocked_bps=b) for s, n, b in args.booking_hold
+            ]
+        if args.booking_reserve or pool:
+            funding["pool"] = pool
+        if args.prepaid_booking or funding:
+            economics["funding"] = funding
+        if args.economic_backups or economics:
+            contingency["economics"] = economics
+        if args.production_contingency or contingency:
+            stability["contingency"] = contingency
+        if args.stable_forecast or stability:
+            selection["stability"] = stability
+        if args.auto_forecast or selection:
+            revision["selection"] = selection
+        if args.adapt_forecast or revision or args.demand_shock:
+            forecast["revision"] = revision
         if args.forecast_demand or forecast:
             priorities["forecast"] = forecast
         if args.prioritize_orders or priorities:

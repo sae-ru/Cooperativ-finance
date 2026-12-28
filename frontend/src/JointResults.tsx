@@ -4,12 +4,13 @@ import type { JointReport } from "./api/risk";
 import { BenefitAudit, Settlement } from "./GainSharing";
 import { InsuranceChart } from "./InsuranceChart";
 import { ForecastResults, MonthlyCapacity } from "./DemandForecast";
+import { ForecastComparison } from "./ForecastRevision";
 import { OrderComparison, OrderResults } from "./OrderPriority";
 import { DemandMonth, DemandResults } from "./DeferredDemand";
 
 const compare = ["premium", "produced", "uncovered", "arrears", "defaults", "joint_months", "longest_joint"] as const;
 const interests = ["produced", "buy_gap", "arrears", "premium", "uncovered"] as const;
-const output = ["produced", "buy_gap", "finance_gap", "material_gap"] as const;
+const regularOutput = ["produced", "buy_gap", "finance_gap", "material_gap"] as const;
 const auditFields = ["direct_loss", "worst_drop", "first_breach", "end_change"] as const;
 const monthly = [
   "reserve", "protected", "withheld", "premium", "cash", "wallet", "delivered", "stock",
@@ -35,7 +36,10 @@ export function JointResults({ report }: { report: JointReport }) {
   const [index, select] = useState((first_joint ?? timeline.length) - 1);
   const row = timeline[index]!;
   const decision = row.coordination;
-  const regular = {...row, produced:row.produced-(row.demand?.additional??0)};
+  const output = row.forecast?.physical || row.capacity_gap != null
+    ? ["capacity_gap", ...regularOutput] as const : regularOutput;
+  const regular = {...row, produced:row.produced-(row.demand?.additional??0),
+    capacity_gap:row.capacity_gap ?? row.forecast?.physical?.unmet ?? 0};
   const total = output.reduce((sum, key) => sum + regular[key], 0);
   const fmt = (n: number) => n.toLocaleString(i18n.language);
   const label = (k: string) => k === "wallet" ? t("joint.buyers") : t(
@@ -60,7 +64,9 @@ export function JointResults({ report }: { report: JointReport }) {
           {reserved && <><br/><strong>{t("capacityPlan.selection")}</strong></>}
         </p>
       )}
-      {reserved && plan && <ForecastResults plan={plan} reserved={reserved} index={index} select={select}/>}
+      {reserved && plan && <ForecastResults plan={plan} reserved={reserved} index={index}
+        select={select} selection={report.forecast_stress?.selection} />}
+      {report.forecast_stress && <ForecastComparison stress={report.forecast_stress} />}
       {!reserved && guarded && recovery && <OrderComparison recovery={recovery} guarded={guarded}/>}
       <div className="coverage-scroll">
         <table>

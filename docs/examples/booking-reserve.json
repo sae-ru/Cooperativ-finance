@@ -1,0 +1,46 @@
+{
+  "months": 24, "seed": 42, "cash": 240, "income": 32, "raw_cut_bps": 0,
+  "routing": {"neighbors": 8},
+  "demand": {
+    "quiet_every": 4, "wait_months": 0, "recovery_months": 3,
+    "shocks": [
+      {"start": 5, "months": 7, "lots": 1, "lines": 12},
+      {"start": 12, "months": 1, "lots": 3, "lines": 4}
+    ],
+    "priority": {
+      "forecast": {
+        "revision": {
+          "booking_bps": 40, "rush_bps": 500,
+          "selection": {
+            "stability": {
+              "contingency": {
+                "warnings": [{"start": 12, "months": 3, "lines": 4}],
+                "economics": {
+                  "advance_units": 3, "refund_every": 3, "buyer_bps": 4000,
+                  "groups": [{"lines": [1, 2, 3, 4, 5, 6], "risk_bps": 10000}],
+                  "incidents": [{"group": 1, "start": 12, "months": 3, "remaining": 0}],
+                  "funding": {
+                    "pool": {
+                      "target": 6, "floor": 0, "payout_bps": 2500,
+                      "donor_bps": 1000, "max_share_bps": 2500, "max_streak": 2,
+                      "min_lines": 3, "horizon": 12, "carry_bps": 8000,
+                      "contributors": [
+                        {"role": "maker", "line": 1, "monthly": 1, "limit": 4},
+                        {"role": "maker", "line": 2, "monthly": 1, "limit": 4},
+                        {"role": "maker", "line": 3, "monthly": 1, "limit": 4},
+                        {"role": "maker", "line": 4, "monthly": 1, "limit": 4},
+                        {"role": "maker", "line": 5, "monthly": 1, "limit": 4},
+                        {"role": "maker", "line": 6, "monthly": 1, "limit": 4}
+                      ],
+                      "holds": [{"start": 8, "months": 3, "blocked_bps": 10000}]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

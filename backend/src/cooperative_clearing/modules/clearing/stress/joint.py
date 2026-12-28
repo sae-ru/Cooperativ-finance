@@ -5,7 +5,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from cooperative_clearing.modules.clearing.stress.forecast import planned_trial
+from cooperative_clearing.modules.clearing.stress.contingency import Contingency
+from cooperative_clearing.modules.clearing.stress.forecast import Schedule, forecast_pair
+from cooperative_clearing.modules.clearing.stress.forecast_planning import plan_forecasts
 from cooperative_clearing.modules.clearing.stress.insurance import (
     LINES,
     InsuranceState,
@@ -42,10 +44,18 @@ from cooperative_clearing.modules.risk.domain.deferred_demand import (
     DemandMonth,
     DemandPolicy,
 )
-from cooperative_clearing.modules.risk.domain.demand_forecast import ForecastAudit, ForecastMonth
+from cooperative_clearing.modules.risk.domain.demand_forecast import (
+    ForecastAudit,
+    ForecastMonth,
+    ForecastStress,
+)
 from cooperative_clearing.modules.risk.domain.gain_sharing import SharingRules
 from cooperative_clearing.modules.risk.domain.order_priority import OrderLedger
 from cooperative_clearing.modules.risk.domain.premiums import funding_need
+from cooperative_clearing.modules.risk.domain.production_incidents import (
+    ContingencyPolicy,
+    IncidentMonth,
+)
 from cooperative_clearing.modules.risk.domain.redistribution import Terms
 from cooperative_clearing.modules.risk.domain.reserve import ZERO
 
@@ -62,6 +72,8 @@ Objection = Literal[
     "WAIT",
     "LOST",
     "COST",
+    "CAPACITY_COST",
+    "BOOKING_DEBT",
     "URGENT",
     "DISPLACED",
     "ENTRY",
@@ -113,14 +125,63 @@ class JointExperiment(PremiumExperiment):
             return 1
         return BATCHES
 
-    def orders(self, month: int) -> list[int]:
+    @property
+    def contingency(self) -> ContingencyPolicy | None:
+        priority = self.demand.priority if self.demand else None
+        rev = priority.forecast.revision if priority and priority.forecast else None
+        stable = rev.selection.stability if rev and rev.selection else None
+        return stable.contingency if stable else None
+
+    def scheduled_orders(self, month: int) -> list[int]:
         priority = self.demand.priority if self.demand else None
         size = self.arrivals(month)
         return [size if not priority or month >= priority.start(i) else 0 for i in range(LINES)]
 
+    def orders(self, month: int) -> list[int]:
+        actual = self.scheduled_orders(month)
+        if self.demand and self.demand.shocks:
+            for shock in self.demand.shocks:
+                if shock.start <= month < shock.start + shock.months:
+                    for i in range(shock.lines):
+                        if actual[i]:
+                            actual[i] = shock.lots
+        return actual
+
     @model_validator(mode="after")
     def opening_inventory(self) -> Self:
+        if policy := self.contingency:
+            events = (policy.incidents or ()) + (policy.warnings or ())
+            if any(e.start + e.months - 1 > self.months for e in events):
+                raise ValueError("Equipment event exceeds experiment horizon")
+            if rule := policy.economics:
+                pool = rule.funding.pool if rule.funding else None
+                if pool and (
+                    any((p.through or p.start) > self.months for p in pool.contributors or ())
+                    or any(h.start + h.months - 1 > self.months for h in pool.holds or ())
+                ):
+                    raise ValueError("Booking reserve dates exceed experiment horizon")
+                if rule.funding and any(
+                    (p.through or p.start) > self.months for p in rule.funding.pledges or ()
+                ):
+                    raise ValueError("Booking pledge exceeds experiment horizon")
+                groups = (rule.incidents or ()) + (rule.warnings or ())
+                if any(e.start + e.months - 1 > self.months for e in groups):
+                    raise ValueError("Infrastructure event exceeds experiment horizon")
         if self.demand:
+            forecast = self.demand.priority.forecast if self.demand.priority else None
+            if forecast and forecast.revision and forecast.revision.selection:
+                limits = forecast.revision.selection.stability
+                if limits and any(
+                    e.start + e.months - 1 > self.months for e in limits.outages or ()
+                ):
+                    raise ValueError("Capacity outage exceeds experiment horizon")
+            end = 0
+            for shock in sorted(self.demand.shocks or (), key=lambda s: s.start):
+                if shock.start <= end:
+                    raise ValueError("demand shocks cannot overlap")
+                end = shock.start + shock.months - 1
+                if end > self.months:
+                    raise ValueError("demand shock exceeds experiment horizon")
             if self.demand.buyer_waits and len(self.demand.buyer_waits) != LINES:
                 raise ValueError("one deadline per buyer required")
             routing = self.routing or RoutingControls()
@@ -185,6 +246,8 @@ class JointMonth:
     coordination: Annotated[Decision | None, Field(exclude_if=lambda v: v is None)] = None
     demand: Annotated[DemandMonth | None, Field(exclude_if=lambda v: v is None)] = None
     forecast: Annotated[ForecastMonth | None, Field(exclude_if=lambda v: v is None)] = None
+    incident: Annotated[IncidentMonth | None, Field(exclude_if=lambda v: v is None)] = None
+    capacity_gap: Annotated[int | None, Field(exclude_if=lambda v: v is None)] = None
 
 
 @dataclass(frozen=True)
@@ -235,6 +298,7 @@ class JointReport:
         | None,
         Field(exclude_if=lambda v: v is None),
     ] = None
+    forecast_stress: Annotated[ForecastStress | None, Field(exclude_if=lambda v: v is None)] = None
 
 
 @dataclass(frozen=True)
@@ -263,6 +327,7 @@ def _produce(
     owned: list[int],
     hold: int,
     routing: RoutingState | None = None,
+    capacities: list[int] | None = None,
 ) -> Output:
     """Only batches with a paying buyer and prefinanced inputs enter the raw material queue."""
     delivery = TARGET * (10_000 - (spec.raw_cut_bps if disruption else 0)) // 10_000
@@ -274,7 +339,7 @@ def _produce(
     tiers = [policy.tiers(i, index + 1, a) for i, a in enumerate(arrivals)] if policy else None
     offers = [
         Offer(
-            arrivals[i],
+            arrivals[i] if capacities is None else min(arrivals[i], capacities[i]),
             wallets[i] + income,
             max(0, cash[i] - due[i]),
             owned[i],
@@ -333,7 +398,7 @@ def _prepare(
     """Stress next opening, using only orders and funding known at today's cutoff."""
     reserves = []
     ready = []
-    next_arrivals = spec.orders(index + 2)
+    next_arrivals = spec.scheduled_orders(index + 2)
     bps = spec.rules.reserve_bps if spec.rules.reserve_bps is not None else 2500
     for i in range(LINES):
         # A missed delivery anywhere in the group raises the next possible order.
@@ -375,6 +440,8 @@ def _run(
     control: list[list[int]],
     routing: RoutingState | None = None,
     book: DemandBook | None = None,
+    capacities: list[list[int]] | None = None,
+    emergency: Contingency | None = None,
 ) -> JointTrial:
     adaptive = mode not in ("FIXED", "FIXED_CONTROL")
     reference = mode.endswith("_CONTROL")
@@ -388,6 +455,7 @@ def _run(
     late = [0] * LINES
     stock = streak = longest = 0
     history: list[JointMonth] = []
+    contingency = spec.contingency
     for index, shocks in enumerate(tape):
         month = index + 1
         arrivals = spec.orders(month)
@@ -406,9 +474,35 @@ def _run(
         hold = storage_limit(controls.storage, spec.premium, urgent_gap) if controls else 0
         if routing and routing.rules.storage_cost >= PRICE - COST:
             hold = 0
+        limits = capacities[index] if capacities is not None else None
+        if emergency:
+            limits = emergency.open(index, cash, due, owned, spec.buffer, arrivals, wallets)
+        elif contingency:
+            limits = contingency.limits(month)
         output = _produce(
-            spec, index, len(previous) >= 2, stock, cash, wallets, due, market, owned, hold, routing
+            spec,
+            index,
+            len(previous) >= 2,
+            stock,
+            cash,
+            wallets,
+            due,
+            market,
+            owned,
+            hold,
+            routing,
+            limits,
         )
+        incident = None
+        capacity_gap = None
+        if contingency and limits is not None:
+            capacity_gap = sum(max(0, a - cap) for a, cap in zip(arrivals, limits, strict=True))
+        if emergency:
+            assert routing and capacity_gap is not None
+            output, incident = emergency.dispatch(index, output, cash, wallets, arrivals)
+            capacity_gap -= incident.totals.received
+            for i, line in enumerate(incident.lines):
+                routing.goods[i] += line.received
         raw_gap = max(0, TARGET - inventory - output.delivered)
         stock = output.remaining
         groups = {s.line // 4 for batch in tape[max(0, index - 2) : index] for s in batch}
@@ -486,13 +580,14 @@ def _run(
                 late=late,
                 capacity=BATCHES,
                 arrivals=arrivals,
-                future=spec.orders(month + 1),
+                future=spec.scheduled_orders(month + 1),
                 supply_floor=TARGET * (10000 - spec.raw_cut_bps) // 10000,
                 buffers=buffers,
                 premium=[int(p.amount) for p in plan.members],
                 premium_room=0 if reference else max(0, spec.premium - trade.premium),
                 cap_bps=plan.cap_bps,
                 book=book,
+                installed=limits if contingency else None,
                 fund_gap=max(
                     0, int(min(spec.rules.target, plan.required)) - state.balance - trade.premium
                 ),
@@ -502,20 +597,49 @@ def _run(
                 # maker. Book it once in insurance before revealing the shock.
                 trade = replace(trade, premium=trade.premium + routing_month.dynamic.insurance)
             extra = 0
+            if incident:
+                moved = incident.totals.made
+                routing_month = replace(
+                    routing_month, replaced=moved, spot=moved, freight=moved * routing.terms.freight
+                )
+                routing.history[-1] = routing_month
+                for i, line in enumerate(incident.lines):
+                    routing.deliveries[i] += line.received
             if book:
                 demand_month = book.close(arrivals, routing.deliveries, opening_reserve)
                 extra = demand_month.additional
-            stock -= routing_month.spot
+            redirected = 0
+            if capacity_gap is not None and not incident:
+                redirected = (
+                    routing_month.transferred + routing_month.replaced - material - finance - extra
+                )
+                if not 0 <= redirected <= capacity_gap:
+                    raise AssertionError("duplicated equipment replacement")
+                capacity_gap -= redirected
+            # Standby output already consumed its inputs at primary settlement.
+            new_spot = routing_month.spot - (incident.totals.made if incident else 0)
+            stock -= new_spot
             output = replace(
                 output,
-                produced=output.produced + material + finance + extra,
+                produced=output.produced + material + finance + extra + redirected,
                 material_gap=output.material_gap - material,
                 finance_gap=output.finance_gap - finance,
-                used=output.used + material + finance + extra - routing_month.spot,
+                used=output.used + material + finance + extra + redirected - new_spot,
             )
             decision = replace(decision, owned=sum(owned), used=output.used)
             if inventory + output.delivered != stock + sum(owned) + output.produced:
                 raise AssertionError("material reused in redistribution")
+        booking_draw = 0
+        if incident and incident.economics:
+            # Only release money after this month's production and premium decisions.
+            assert routing
+            funding = incident.economics.funding
+            if funding and funding.pool:
+                booking_draw += funding.pool.deposited
+            for i, account in enumerate(incident.economics.lines):
+                cash[i] += account.cash_back
+                routing.positions[-1][i] += account.cash_back
+                booking_draw += account.maker.draw + account.buyer.draw - account.cash_back
         if trade.direct or withheld < 0:
             raise AssertionError("spent earmarked cash")
         if (
@@ -526,6 +650,8 @@ def _run(
             + (routing.balance if routing else 0)
             + trade.premium
             + rebuilt
+            + (incident.totals.cash_draw if incident else 0)
+            + booking_draw
             + INPUT * (output.produced - output.used + bought)
             + (routing_month.paid + routing_month.freight if routing_month else 0)
             != opening + output.income
@@ -575,6 +701,8 @@ def _run(
                 routing_month,
                 decision,
                 demand_month,
+                incident=incident,
+                capacity_gap=capacity_gap,
             )
         )
     return JointTrial(
@@ -616,11 +744,19 @@ def objections(path: JointTrial, local: JointTrial) -> list[Objection]:
         "OUTPUT": path.produced <= local.produced,
     }
     if path.demand and local.demand:
+        if path.forecast and path.forecast.economics:
+            fees = path.forecast.economics.totals
+            checks["BOOKING_DEBT"] = fees.buyer.due + fees.maker.due > 0
         actual, ref = path.demand.totals, local.demand.totals
         checks["WAIT"] = actual.waiting > ref.waiting
         checks["LOST"] = actual.expired - actual.recovered > ref.expired - ref.recovered
         checks["COST"] = actual.cost > 0 and path.demand.net_margin <= 0
         if audit := path.demand.priority:
+            if path.forecast and path.forecast.costs and path.forecast.costs.total:
+                assert local.demand.priority
+                checks["CAPACITY_COST"] = (
+                    path.demand.net_margin <= 0 or audit.value <= local.demand.priority.value
+                )
             checks["DISPLACED"] = audit.totals.displaced > 0
             checks["URGENT"] = audit.totals.urgent_displaced > 0
             checks["ENTRY"] = audit.totals.first_displaced > 0
@@ -678,41 +814,62 @@ def replay(spec: JointExperiment, tape: list[list[Shock]]) -> JointReport:
                 trial = _run(spec, tape, mode, control, state, book)
                 ref = baseline.setdefault(mode.endswith("_CONTROL"), state)
                 paths.append(replace(trial, audit=state.audit(ref)))
-        if spec.demand and spec.demand.priority and spec.demand.priority.forecast:
-            modes: tuple[Strategy, ...] = (
-                "FORECAST_CONTROL",
-                "FORECAST",
-                "RESERVED_CONTROL",
-                "RESERVED",
-            )
-            for variant in modes:
-                is_control = variant.endswith("_CONTROL")
-                release = variant.startswith("RESERVED")
-                suffix = "_CONTROL" if is_control else ""
-                peer = ("FORECAST" if release else "LOCAL") + suffix
-                booked = DemandBook(
-                    spec.demand,
-                    LINES,
-                    prioritize=True,
-                    price=PRICE,
-                    cost=COST,
-                    freight=rules.freight,
-                    reference=peer,
-                    peer=ledgers[peer],
-                    local=ledgers["LOCAL" + suffix] if release else None,
-                )
-                assert booked.ledger
-                ledgers[variant] = booked.ledger
-                paths.append(
-                    planned_trial(
-                        spec,
-                        variant,
-                        paths[0 if is_control else 1],
-                        baseline[is_control],
-                        booked,
-                        BATCHES,
+        policy = spec.demand.priority.forecast if spec.demand and spec.demand.priority else None
+        revision = policy.revision if policy else None
+        stress = None
+        if policy:
+
+            def simulate(
+                schedule: Schedule, control_only: bool = False
+            ) -> tuple[JointTrial, JointTrial]:
+                assert spec.demand
+                root = local = baseline[control_only]
+                base = paths[0 if control_only else 1]
+                ledger = ledgers["LOCAL_CONTROL" if control_only else "LOCAL"]
+                # Constrain offers before any sale, wage or premium is posted.
+                # Keep the original LOCAL close as an independent veto.
+                limits = spec.contingency
+                caps = None
+                if schedule.flexible is not None and not limits:
+                    caps = [schedule.available(k, BATCHES) for k in range(spec.months)]
+                if limits or (
+                    caps
+                    and any(
+                        a > limit
+                        for k, row in enumerate(caps)
+                        for a, limit in zip(spec.orders(k + 1), row, strict=True)
                     )
+                ):
+                    controls: list[list[int]] = []
+                    modes: tuple[Strategy, ...] = ("LOCAL_CONTROL", "LOCAL")
+                    for name in modes:
+                        local = RoutingState(rules, terms, name)
+                        demand = DemandBook(
+                            spec.demand, LINES, price=PRICE, cost=COST, freight=rules.freight
+                        )
+                        emergency = (
+                            Contingency(spec, schedule, terms, limits, schedule.comparison)
+                            if limits
+                            else None
+                        )
+                        base = _run(spec, tape, name, controls, local, demand, caps, emergency)
+                        if control_only:
+                            break
+                return forecast_pair(
+                    spec,
+                    base,
+                    local,
+                    ledger,
+                    BATCHES,
+                    schedule,
+                    comparison=root if root is not local else None,
                 )
+
+            planned, schedule, stress = plan_forecasts(spec, terms, LINES, BATCHES, simulate)
+            # Freeze the funded reservation schedule so the premium control only
+            # changes the funding regime. The control never trains the selector.
+            controls = simulate(schedule, True)
+            paths.extend((controls[0], planned[0], controls[1], planned[1]))
         # Only the matched closing snapshot is used in a monthly settlement.
         # Choosing a policy over the full history remains retrospective.
         if rules.sharing and rules.sharing.adaptive:
@@ -721,7 +878,7 @@ def replay(spec: JointExperiment, tape: list[list[Shock]]) -> JointReport:
         options = paths[3::2] if rules.sharing else paths[-1:]
         # The historical strategies are diagnostics only when the caller
         # requires a reservation. They do not enforce the line quota.
-        if spec.demand and spec.demand.priority and spec.demand.priority.forecast:
+        if policy:
             options = [p for p in options if p.forecast is not None]
         eligible = [
             p
@@ -734,6 +891,13 @@ def replay(spec: JointExperiment, tape: list[list[Shock]]) -> JointReport:
         best = max(
             eligible,
             key=lambda p: (
+                p.demand.priority.value
+                if revision
+                and (revision.booking_bps or revision.rush_bps
+                     or (spec.contingency and spec.contingency.economics))
+                and p.demand
+                and p.demand.priority
+                else ZERO,
                 p.produced,
                 -p.uncovered,
                 -p.arrears,
@@ -754,7 +918,7 @@ def replay(spec: JointExperiment, tape: list[list[Shock]]) -> JointReport:
             "FORECAST",
             "RESERVED",
         )
-        return JointReport(spec, sum(map(len, tape)), paths, best.mode)
+        return JointReport(spec, sum(map(len, tape)), paths, best.mode, stress)
     fixed: list[list[int]] = []
     adaptive: list[list[int]] = []
     results = [

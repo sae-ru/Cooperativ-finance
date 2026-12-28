@@ -20,6 +20,7 @@
 | 7.5, 16 и 18. Транши, возвраты и повторный запуск | [ADR-0028](decisions/ADR-0028-staged-recovery.md), [условия и эксперименты](staged_recovery.md) | Risk, Clearing, Federation, Inventory | [Баланс и сценарии](../backend/tests/unit/test_restart.py), [API](../backend/tests/integration/test_demand.py), [частичная приёмка](../frontend/src/RestartPlan.test.tsx) |
 | 7.5, 16 и 18. Восстановление при недоступности поставщика | [ADR-0029](decisions/ADR-0029-production-continuity.md), [выбор цепочки, резерв и повторные срывы](production_continuity.md) | Risk, Clearing, Federation, Inventory | [Резерв и срывы](../backend/tests/unit/test_restart.py), [лимиты API](../backend/tests/integration/test_demand.py), [условия](../frontend/src/RestartPlan.test.tsx), [отчёт](../frontend/src/RiskView.operations.test.tsx) |
 | 7.5, 16 и 18. Устойчивость на 12–24 месяца | [ADR-0030](decisions/ADR-0030-production-resilience.md), [календарь, резерв и концентрация](production_resilience.md) | Risk, Clearing, Federation, Inventory | [Балансы и кризисы](../backend/tests/unit/test_outlook.py), [API](../backend/tests/integration/test_demand.py), [форма и диаграмма](../frontend/src/OutlookPlan.test.tsx), [запрос](../frontend/src/RiskView.operations.test.tsx) |
+| 6.1, 6.2, 7.5 и 8. Резервирование мощностей и оплата | [Решения по этапам 27–34](#проверка-прогноза-и-бронирования) | Risk, Clearing | [Практикум](user-guide/booking-workshop.md), [контрольные числа](testing_strategy.md#воспроизведение-расчётов-бронирования) |
 | 8 Резервы | `crisis_protocol` | 10 | [implemented Slice 10](implemented_slice_10.md) |
 | 9 Офлайн | `offline_protocol`, ADR-0005/0006 | 11 | [implemented Slice 11](implemented_slice_11.md) |
 | 10 Кризис | `crisis_protocol` | 10 | [implemented Slice 10](implemented_slice_10.md) |
@@ -492,3 +493,22 @@ acceptance criteria и tests. Если строка карты меняется,
 | Внешняя телеметрия не обязательна | все четыре сети internal, exporter отсутствует | network inspect и `telemetry_export=DISABLED` |
 | Секреты не становятся evidence | probe не печатает password/token/raw metrics и сканирует runtime log | unit leak tests для исходного и сменённого пароля |
 | Доказательство переносимо | report/network/log плюс LF `SHA256SUMS` | PowerShell и Bash Docker drills, `sha256sum -c` |
+
+## Проверка прогноза и бронирования
+
+Ниже указаны этапы [плана экономических расчётов](clearing_remediation_plan.md) по разделам 6.1, 6.2, 7.5 и 8 рабочего ТЗ. Инженерные выпуски Slice имеют собственную нумерацию. Все условия этой таблицы проверяются на модельных данных.
+
+| Этап и решение | Критерий проверки | Где воспроизвести |
+|---|---|---|
+| 27. [Места и возврат заказов](demand_forecast.md) | Сверх текущих выдач разрешены только обеспеченные сырьём, деньгами и мощностью партии. Проверяются текущие, срочные и первые заказы | [Тесты](../backend/tests/unit/test_demand_forecast.py) · [Сценарии](../scripts/demand_forecast_trials.py) |
+| 28. [Пересмотр прогноза](decisions/ADR-0042-forecast-errors.md) | Фактический шок влияет только на следующие открытия. Простой уже оплачен в составе брони | [Тесты](../backend/tests/unit/test_forecast_revision.py) · [Сценарии](../scripts/forecast_error_trials.py) |
+| 29. [Выбор метода](decisions/ADR-0043-forecast-selection.md) | Методы сравниваются по закрытой истории. Каждая линия выбирает число мест с учётом диапазона спроса и тарифа | [Тесты](../backend/tests/unit/test_forecast_selection.py) · [Сценарии](../scripts/forecast_selection_trials.py) |
+| 30. [Устойчивость и доступность](decisions/ADR-0044-forecast-stability.md) | Единичный выигрыш не должен сам по себе переключать метод. Недоступное срочное место не считается выданным | [Тесты](../backend/tests/unit/test_forecast_stability.py) · [Сценарии](../scripts/forecast_stability_trials.py) |
+| 31. [Отказы и перенос](decisions/ADR-0045-production-incidents.md) | Назначения сделаны до фактической аварии. Ограничения оборудования и нехватка финансирования разделены | [Тесты](../backend/tests/unit/test_production_incidents.py) · [Сценарии](../scripts/production_incident_trials.py) |
+| 32. [Запасная площадка](decisions/ADR-0046-backup-economics.md) | Учтены общие причины отказа, стоимость места и возврат аванса без повторного дохода | [Тесты](../backend/tests/unit/test_backup_economics.py) · [Сценарии](../scripts/backup_economics_trials.py) |
+| 33. [Полная предоплата](decisions/ADR-0047-booking-funding.md) | Коэффициент использует только прошлые закрытия. Согласия ограничены. Отказ отменяет списание всех долей | [Тесты](../backend/tests/unit/test_booking_funding.py) · [Сценарии](../scripts/booking_funding_trials.py) |
+| 34. [Накопление и отмена](decisions/ADR-0048-booking-reserve.md) | Платежи не используют новый сбор. Проверены пределы, паузы, пересечение ограничений и идентичность истории до пропуска выплаты | [Тесты](../backend/tests/unit/test_booking_reserve.py) · [Сценарии](../scripts/booking_reserve_trials.py) |
+
+Весь путь проходит через [проверку доступа и ответа API](../backend/tests/integration/test_liquidity_policy.py). Открытие формы и параметры запросов проверяются [в панели страхования](../frontend/src/InsurancePanel.test.tsx). Отдельно проверяются [выбор и доступность](../frontend/src/ForecastStability.test.tsx), [аварии](../frontend/src/ProductionIncidents.test.tsx), [запасные площадки](../frontend/src/BackupEconomics.test.tsx), [согласия](../frontend/src/BookingFunding.test.tsx) и [фонд](../frontend/src/BookingReserve.test.tsx).
+
+[Контрольные числа и повтор испытаний](testing_strategy.md#воспроизведение-расчётов-бронирования)

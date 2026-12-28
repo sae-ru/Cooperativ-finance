@@ -333,6 +333,147 @@ async def test_plan_signatures_scopes_and_enforcement(tmp_path: Path) -> None:
             last = planned.json()["data"]["trials"][-1]
             assert last["mode"] == "RESERVED" and len(last["forecast"]["buyers"]) == 12
             assert len(last["timeline"][0]["forecast"]["outlook"]) == 3
+            revised = client.post(
+                insurance.path + "/joint-stress",
+                json={
+                    "months": 12,
+                    "demand": {
+                        "shocks": [{"start": 5, "months": 4, "lots": 0}],
+                        "priority": {"forecast": {"revision": {}}},
+                    },
+                },
+            )
+            assert revised.status_code == 200 and "no-store" in revised.headers["cache-control"]
+            stress = revised.json()["data"]["forecast_stress"]
+            assert stress["issued"]["error"] < stress["static"]["error"]
+            assert stress["exact"]["error"] == 0
+            assert stress["issued"]["costs"]["total"] == "6.3600"
+            automatic = client.post(
+                insurance.path + "/joint-stress",
+                json={
+                    "months": 12,
+                    "demand": {
+                        "shocks": [{"start": 5, "months": 4, "lots": 0}],
+                        "priority": {"forecast": {"revision": {"selection": {}}}},
+                    },
+                },
+            )
+            assert automatic.status_code == 200
+            assert "no-store" in automatic.headers["cache-control"]
+            report = automatic.json()["data"]["forecast_stress"]["selection"]
+            assert report["manual"] == stress["issued"]
+            assert len(report["timeline"]) == 12 and report["evaluated"] == 144
+            assert report["timeline"][0]["method"] == "WINDOW"
+            assert report["timeline"][0]["lines"][0]["reserved"] == 3
+            assert report["next_month"]["months"] == 8
+            assert len(report["methods"]) == 3
+            assert "stability" not in report
+            options = {
+                "booking_bps": 10000,
+                "selection": {"service_bps": 0, "stability": {"rush_limit": 0}},
+            }
+            constrained = client.post(
+                insurance.path + "/joint-stress",
+                json={"months": 12, "demand": {"priority": {"forecast": {"revision": options}}}},
+            )
+            assert constrained.status_code == 200
+            assert "no-store" in constrained.headers["cache-control"]
+            data = constrained.json()["data"]
+            stress = data["forecast_stress"]
+            assert stress["issued"]["physical"]["denied"] > 0
+            assert stress["issued"]["physical"]["granted"] == 0
+            assert "unguarded" in stress["selection"]["stability"]
+            first = stress["selection"]["timeline"][0]
+            assert first["review"]["reason"] == "HISTORY"
+            assert first["lines"][0]["estimate"]["slots"] == 0
+            assert len(data["trials"][-1]["timeline"][0]["forecast"]["lines"]) == 12
+            assert "contingency" not in stress
+            contingency = {
+                "incidents": [{"start": 1, "months": 1}],
+                "warnings": [{"start": 1, "months": 1, "lines": 4}],
+                "rush_budget": 0,
+            }
+            policy = {"selection": {"stability": {"contingency": contingency}}}
+            body = {"months": 12, "demand": {"priority": {"forecast": {"revision": policy}}}}
+            outage = client.post(insurance.path + "/joint-stress", json=body)
+            assert outage.status_code == 200 and "no-store" in outage.headers["cache-control"]
+            data = outage.json()["data"]
+            assert all(t["timeline"][0]["produced"] == 0 for t in data["trials"])
+            first_month = data["trials"][-1]["timeline"][0]
+            assert first_month["incident"]["totals"]["broken"] == 36
+            assert first_month["capacity_gap"] == 36
+            stress = data["forecast_stress"]
+            assert stress["issued"] == stress["contingency"]["zero_budget"]
+            assert stress["contingency"]["intact"]["emergency"]["broken"] == 0
+            assert "economics" not in first_month["incident"]
+            assert "blind" not in stress["contingency"]
+            terms = {
+                "buyer_bps": 4000,
+                "groups": [{"lines": [2, 5, 10], "risk_bps": 10000}],
+                "incidents": [{"group": 1, "start": 3, "months": 1}],
+            }
+            contingency["economics"] = terms
+            run = client.post(insurance.path + "/joint-stress", json=body)
+            assert run.status_code == 200 and "no-store" in run.headers["cache-control"]
+            report = run.json()["data"]
+            third = report["trials"][-1]["timeline"][2]["incident"]
+            assert third["totals"]["installed"] == 27
+            assert third["economics"]["incidents"] == [1]
+            stress = report["forecast_stress"]
+            assert Decimal(stress["issued"]["economics"]["totals"]["buyer"]["fee"]) > 0
+            assert "blind" in stress["contingency"]
+            assert "uncalibrated" not in stress["contingency"]
+            consent = dict(role="maker", line=2, monthly=1, limit=2, through=3)
+            terms["funding"] = {"pledges": [consent]}
+            funded = client.post(insurance.path + "/joint-stress", json=body)
+            assert funded.status_code == 200 and "no-store" in funded.headers["cache-control"]
+            data = funded.json()["data"]
+            audit = data["forecast_stress"]["issued"]["economics"]
+            assert "self_funded" in data["forecast_stress"]["contingency"]
+            assert "funding" in audit
+            for payer in ("maker", "buyer"):
+                assert not Decimal(audit["totals"][payer]["due"])
+            first = data["trials"][-1]["timeline"][0]["incident"]["economics"]["funding"]
+            assert Decimal(first["calibration"]["factor"]) == Decimal("0.25")
+            assert "pool" not in first
+            deposit = dict(role="maker", line=1, monthly=1, limit=4)
+            terms["funding"] = dict(
+                pledges=[consent],
+                pool=dict(contributors=[deposit], holds=[dict(start=4, months=2)]),
+            )
+            pooled = client.post(insurance.path + "/joint-stress", json=body)
+            assert pooled.status_code == 200
+            comparison = pooled.json()["data"]["forecast_stress"]["pool"]
+            assert comparison["no_pool"]["economics"]["funding"]["pool"]["deposited"] == 0
+            deposit["line"] = 2
+            assert client.post(insurance.path + "/joint-stress", json=body).status_code == 422
+            terms["funding"] = dict(pledges=[consent])
+            consent["through"] = 13
+            assert client.post(insurance.path + "/joint-stress", json=body).status_code == 422
+            del terms["funding"]
+            terms["groups"] = [{"lines": [1, 1]}]
+            assert client.post(insurance.path + "/joint-stress", json=body).status_code == 422
+            del contingency["economics"]
+            contingency["incidents"] = [{"start": 12, "months": 2}]
+            assert client.post(insurance.path + "/joint-stress", json=body).status_code == 422
+            invalid = {"selection": {"min_history": 6, "lookback": 5}}
+            assert (
+                client.post(
+                    insurance.path + "/joint-stress",
+                    json={"demand": {"priority": {"forecast": {"revision": invalid}}}},
+                ).status_code
+                == 422
+            )
+            assert (
+                client.post(
+                    insurance.path + "/joint-stress",
+                    json={
+                        "months": 12,
+                        "demand": {"shocks": [{"start": 12, "months": 2, "lots": 0}]},
+                    },
+                ).status_code
+                == 422
+            )
             assert (
                 client.post(
                     insurance.path + "/joint-stress",

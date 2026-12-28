@@ -2,7 +2,7 @@
 
 **Cooperative Clearing** помогает кооперативам обмениваться товарами и услугами, когда у участников есть работа и встречные заказы, а денег на одновременную оплату всех счетов не хватает.
 
-[Первый урок](docs/user-guide/first-lesson.md) · [Тренажёр](docs/user-guide/practice.html) · [Пособие в Word](Uchebnoe_posobie_kooperativnyj_kliring.docx) · [Концепция](docs/concept.md) · [Установка](docs/deployment.md) · [English](#english)
+[Первый урок](docs/user-guide/first-lesson.md) · [Бронирование и фонд](docs/user-guide/booking-workshop.md) · [Тренажёр](docs/user-guide/practice.html) · [Пособие в Word](Uchebnoe_posobie_kooperativnyj_kliring.docx) · [Концепция](docs/concept.md) · [Установка](docs/deployment.md) · [English](#english)
 
 ## Зачем мы это делаем
 
@@ -57,6 +57,13 @@
 | Вернуть отложенные заказы | [Сроки ожидания и стоимость резерва](docs/deferred_demand.md) | Сколько покупателей дождались поставки, сколько вернулись после отказа и вырос ли выпуск за весь срок |
 | Решить, чей заказ выполнить первым | [Срочный спрос и первые заказы](docs/order_priority.md) | Что потеряет покупатель из-за ожидания и как увидеть вытеснение новых заявок при возврате старых |
 | Оставить места для новых покупателей | [Прогноз и резервирование мощности](docs/demand_forecast.md) | Какие линии могут вернуть старые заказы без потери текущих выдач и сколько стоит такая защита |
+| Оценить цену ошибки прогноза | [Скачки спроса и цена резерва](docs/forecast_errors.md) | Когда стоит пересматривать прогноз и как сравнить простой со срочным расширением |
+| Решить, сколько мест оставить для новых заказов | [Выбор прогноза и объёма брони](docs/forecast_selection.md) | Как сравнить три стратегии по прошлым выдачам, оценить разброс спроса и цену отказа от замены |
+| Проверить последствия отказа в срочном месте | [Устойчивость выбора и доступность линий](docs/forecast_stability.md) | Как отличить устойчивый выигрыш от разового скачка, оценить место на конкретной линии и проверить, какие партии смогут выпустить соседи |
+| Подготовиться к аварии на нескольких линиях | [Запасной поставщик и оплата расширения](docs/production_incidents.md) | Как согласовать замену заранее, проверить деньги на срочную смену и измерить, сколько дополнительных партий удалось выдать |
+| Выбрать запасного поставщика и разделить расходы | [Экономика запасной брони](docs/backup_economics.md) | Когда площадки зависят от одной подстанции, сколько стоит замена, кто оплачивает простой и как вернуть остаток аванса |
+| Проверить, кто может оплатить бронь | [Предоплата и помощь добровольцев](docs/booking_funding.md) | Как сверить прогноз с прошлыми выдачами, защитить деньги на покупки и отказаться от места без долга |
+| Распределить деньги при общем дефиците | [Добровольный фонд бронирования](docs/booking_reserve.md) | Как ограничить нагрузку на доноров, определить очередь и проверить последствия отмены через год |
 | Сверить обязательства | [Клиринг](docs/clearing_algorithm.md) | Основание каждой суммы, исключения, подтверждения и остатки в выписке |
 | Договориться о выплатах | [График погашения](docs/debt_workout.md) | Согласие кредитора, ближайший срок и уже подтверждённые платежи |
 | Обсудить нехватку денег | [Ликвидность](docs/liquidity_limits.md) и [общий резерв](docs/collective_reserve.md) | Кому и когда нужны средства, какие платежи зависят от одного участника |
@@ -70,6 +77,14 @@
 В [эксперименте на синтетических данных](docs/production_resilience.md) каждую из 48 групп проверили с двумя стратегиями закупок. С резервом и выбором поставщика по цене группы суммарно выпустили 520 партий. При распределении заказов между цепочками получилось 532, а непогашенные возвраты поставщиков выросли с 6 до 13 единиц. Даже в варианте без новых аварий к 24-му месяцу у 46 групп покупателям не хватило средств на очередной заказ.
 
 Это результат заданных условий. Он помогает поставить вопрос для своего кооператива — **из каких подтверждённых поступлений покупатель оплатит следующую партию?**
+
+### Как заранее оплатить места и проверить пользу фонда
+
+В [практикуме на 24 месяца](docs/user-guide/booking-workshop.md) двенадцать линий переживают спад спроса, временную нехватку доступных денег и отключение общей подстанции. Вы проследите, как прогноз становится оплаченной бронью, почему запасную линию выбирают за пределами аварийной группы и какая часть аванса возвращается изготовителю.
+
+Шесть добровольцев собрали 6 единиц. Из них фонд заплатил 1,92 за 48 мест. Срочные расходы снизились на 16, но готовых партий оказалось на одну меньше, чем без накопления. По сравнению с местным планом выросли просрочка и непокрытые потери. Программа оставила местный план. В [серии с жёстким лимитом](docs/booking_reserve.md#что-показали-испытания) обычная ротация дала больше ценности, чем очередь по прогнозу потерь, в 21 из 32 опытов.
+
+[Повторить без сервера](docs/booking_reference.md#как-проверить-пример-без-узла) · [Взять полный запрос](docs/examples/booking-reserve.json) · [Разобрать причины отказа](docs/booking_reference.md#почему-выбран-local)
 
 ## Как попробовать
 
@@ -110,6 +125,8 @@ sh ./start.sh
 A bakery owes a mill 110 for accepted flour. The mill owes a workshop 90 for repairs. The workshop owes the bakery 60 for meals. With a per-cycle cap of 80 on the first claim, and partial settlement allowed, each party can offset 60. Recognized debts fall from 260 to 80. The three reductions add up to 180. Nobody receives 180 in cash. Any flour still awaiting acceptance stays outside this calculation.
 
 The production planner tests whether members can fund another batch, including after repeated supply failures. Monthly scenarios carry cash, budgets, stock and debts for 12–24 months. Forecasts do not place orders or move funds.
+
+The [booking workshop](docs/user-guide/booking-workshop.md) follows a demand shock, delayed access to cash and a shared power outage. The [sample request](docs/examples/booking-reserve.json) and [local check](docs/examples/booking_lesson.py) reproduce the comparison without a live node. Contributions and payouts exist only in the simulation. See the [English walkthrough](docs/user_guide.md#check-a-voluntary-booking-reserve) for the expected figures.
 
 For a fresh demo, run `start.bat` on Windows with Docker Desktop or `sh ./start.sh` on Linux with Docker Compose. Open [the local node](http://127.0.0.1:8080) and sign in using a [demo account](docs/deployment.md#demo-accounts). A live node requires a separate verified release and locally approved operating rules.
 

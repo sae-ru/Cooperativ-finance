@@ -10,6 +10,7 @@
 | Провести занятие в группе | [Концепция для печати](../Concept_cooperative_clearing_full_risks.docx) и [практикум в Word](../Uchebnoe_posobie_kooperativnyj_kliring.docx) | Как разобрать один пример с позиций всех трёх участников |
 | Сверить расчёт | [Алгоритм](clearing_algorithm.md), [операции](clearing_operations.md) и [график погашения](debt_workout.md) | Основание долга, предел зачёта и ближайший платёж |
 | Проверить устойчивость | [Ликвидность](liquidity_limits.md), [повторный выпуск](production_cycle.md) и [кризисы на 12–24 месяца](production_resilience.md) | Где закончится сырьё, кому не хватит денег, что изменит замена поставщика |
+| Проверить прогноз и бронь | [Занятие с ответами](user-guide/booking-workshop.md), [запрос](examples/booking-reserve.json) и [справочник](booking_reference.md) | Как сменить поставщика, вернуть аванс, ограничить добровольный взнос и оценить отмену места |
 
 [Рабочее ТЗ](../TZ_cooperative_clearing_crisis_resilient.md) задаёт требования к системе. [План и результаты проверок](clearing_remediation_plan.md) показывают, какие решения реализованы и что пока исследуется. [Архив](archive/README.md) хранит исходные редакции для сравнения.
 
@@ -61,6 +62,14 @@
 - [Отложенный спрос, возврат заказов и стоимость замораживания средств](deferred_demand.md) · [ADR-0039](decisions/ADR-0039-deferred-demand.md)
 - [Приоритет заказов, срочный спрос, новые покупатели и ценность ожидания](order_priority.md) · [ADR-0040](decisions/ADR-0040-order-priority.md)
 - [Прогноз спроса, резервирование мощности и возврат старых заказов](demand_forecast.md) · [ADR-0041](decisions/ADR-0041-demand-forecast.md)
+- [Резкие изменения спроса, стоимость мощности и ошибки прогноза](forecast_errors.md) · [ADR-0042](decisions/ADR-0042-forecast-errors.md)
+- [Автоматический выбор прогноза и объёма брони по линиям](forecast_selection.md) · [ADR-0043](decisions/ADR-0043-forecast-selection.md)
+- [Когда менять прогноз и что делать при отказе в срочном месте](forecast_stability.md) · [ADR-0044](decisions/ADR-0044-forecast-stability.md)
+- [Перенос заказов до аварии, отказ брони и оплата расширения](production_incidents.md) · [ADR-0045](decisions/ADR-0045-production-incidents.md)
+- [Выбор запасных поставщиков, общие объекты, расходы и возвраты](backup_economics.md) · [ADR-0046](decisions/ADR-0046-backup-economics.md)
+- [Калибровка выгоды, проверка средств и добровольная оплата брони](booking_funding.md) · [ADR-0047](decisions/ADR-0047-booking-funding.md)
+- [Добровольный фонд бронирования, очередь и последствия отмены](booking_reserve.md) · [ADR-0048](decisions/ADR-0048-booking-reserve.md)
+- [Связь этапов 27–34, параметры и разбор возражений](booking_reference.md) · [Повторяемая проверка сценариев](testing_strategy.md#воспроизведение-расчётов-бронирования)
 - [Кто покрывает убыток и что останется при повторном срыве](loss_coverage.md) · [ADR-0031](decisions/ADR-0031-loss-coverage.md)
 - [Встречные закупки и раннее предупреждение каскадных неплатежей](payment_dependencies.md)
 - [Лимиты отсрочки, компенсации, выдача и восстановление расчёта](decisions/ADR-0016-trade-risk-and-reserves.md)

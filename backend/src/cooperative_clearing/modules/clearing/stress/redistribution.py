@@ -200,6 +200,7 @@ class RoutingState:
         cap_bps: int,
         fund_gap: int,
         book: DemandBook | None = None,
+        installed: list[int] | None = None,
     ) -> tuple[RoutingMonth, int, int]:
         """The primary round has closed. Never spend incoming ring payments or new wages."""
         t = self.terms
@@ -221,13 +222,14 @@ class RoutingState:
         for i, s in enumerate(sales):
             key = str(i)
             buyer = f"b{i}"
+            slots = (installed[i] if installed is not None else capacity) - s.sold
             people[key] = Position(
                 room[i],
                 owned[i],
                 available[i],
-                capacity - s.sold,
+                slots,
                 max(0, self.rules.loss_limit - self.loss[i]),
-                line_capacity=capacity - s.sold,
+                line_capacity=slots,
             )
             held = owned[i] - available[i]
             protected = max(floors[i], held * t.price - next_income)
@@ -247,7 +249,8 @@ class RoutingState:
                 unguarded[buyer] = Position(
                     max(0, spendable - max(0, held * t.price - next_income))
                 )
-            orders.append(Job(key, buyer, s.finance_gap + s.material_gap))
+            missing = max(0, arrivals[i] - installed[i]) if installed is not None else 0
+            orders.append(Job(key, buyer, s.finance_gap + s.material_gap + missing))
             self.goods[i] += s.sold
         # At most three slots per production line. Only spare lines can
         # deliver beyond a buyer's regular quota, at the full price.
@@ -413,8 +416,13 @@ class RoutingState:
         self.history.append(month)
         # Among affordable unfilled orders, exhaust material refusals first.
         material = sum(min(s.material_gap, filled[i]) for i, s in enumerate(sales))
-        additional = sum(max(0, n - arrivals[i]) for i, n in enumerate(self.deliveries))
-        return month, material, result.filled - material - additional
+        if installed is None:
+            extra = sum(max(0, n - arrivals[i]) for i, n in enumerate(self.deliveries))
+            return month, material, result.filled - material - extra
+        finance = sum(
+            min(s.finance_gap, max(0, filled[i] - s.material_gap)) for i, s in enumerate(sales)
+        )
+        return month, material, finance
 
     def audit(self, baseline: "RoutingState") -> RoutingAudit:
         members = []

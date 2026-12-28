@@ -245,6 +245,8 @@ def test_response_schema_defines_the_reasons_that_the_client_can_render() -> Non
         "WAIT",
         "LOST",
         "COST",
+        "CAPACITY_COST",
+        "BOOKING_DEBT",
         "DISPLACED",
         "URGENT",
         "ENTRY",

@@ -139,6 +139,41 @@
         "title": "AcceptanceResponse",
         "type": "object"
       },
+      "Account": {
+        "properties": {
+          "change": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Change",
+            "type": "string"
+          },
+          "draw": {
+            "default": 0,
+            "title": "Draw",
+            "type": "integer"
+          },
+          "due": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Due",
+            "type": "string"
+          },
+          "fee": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fee",
+            "type": "string"
+          },
+          "paid": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          }
+        },
+        "title": "Account",
+        "type": "object"
+      },
       "AccountOpenRequest": {
         "properties": {
           "contour": {
@@ -692,6 +727,49 @@
           "funds"
         ],
         "title": "Aftermath",
+        "type": "object"
+      },
+      "Allocation": {
+        "properties": {
+          "buyer": {
+            "$ref": "#/components/schemas/Account",
+            "default": {
+              "change": "0",
+              "draw": 0,
+              "due": "0",
+              "fee": "0",
+              "paid": "0"
+            }
+          },
+          "cash_back": {
+            "default": 0,
+            "title": "Cash Back",
+            "type": "integer"
+          },
+          "maker": {
+            "$ref": "#/components/schemas/Account",
+            "default": {
+              "change": "0",
+              "draw": 0,
+              "due": "0",
+              "fee": "0",
+              "paid": "0"
+            }
+          },
+          "refunded": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refunded",
+            "type": "string"
+          },
+          "rush_change": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rush Change",
+            "type": "string"
+          }
+        },
+        "title": "Allocation",
         "type": "object"
       },
       "AllocationApproveRequest": {
@@ -1472,6 +1550,227 @@
         "title": "AuditorWorkspaceResponse",
         "type": "object"
       },
+      "BackupDecision": {
+        "properties": {
+          "best_rejected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "samples": {
+            "title": "Samples",
+            "type": "integer"
+          },
+          "selected": {
+            "items": {
+              "$ref": "#/components/schemas/Quote"
+            },
+            "title": "Selected",
+            "type": "array"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "samples",
+          "candidates",
+          "shared",
+          "rejected",
+          "selected"
+        ],
+        "title": "BackupDecision",
+        "type": "object"
+      },
+      "BackupOrder": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "integer"
+          },
+          "delivered": {
+            "default": 0,
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "maker": {
+            "title": "Maker",
+            "type": "integer"
+          },
+          "planned": {
+            "title": "Planned",
+            "type": "integer"
+          },
+          "status": {
+            "default": "PLANNED",
+            "enum": [
+              "PLANNED",
+              "NOT_NEEDED",
+              "EQUIPMENT",
+              "LOCAL",
+              "STOCK",
+              "MAKER",
+              "BUYER",
+              "DELIVERED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "buyer",
+          "maker",
+          "planned"
+        ],
+        "title": "BackupOrder",
+        "type": "object"
+      },
+      "BackupPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "advance_units": {
+            "default": 1,
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Advance Units",
+            "type": "integer"
+          },
+          "buyer_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Buyer Bps",
+            "type": "integer"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingFunding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SharedInfrastructure"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups"
+          },
+          "incidents": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/InfrastructureEvent"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incidents"
+          },
+          "memory_bps": {
+            "default": 3000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Memory Bps",
+            "type": "integer"
+          },
+          "minimum_bps": {
+            "default": 50,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Minimum Bps",
+            "type": "integer"
+          },
+          "reactive_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Reactive Bps",
+            "type": "integer"
+          },
+          "refund_every": {
+            "default": 3,
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Refund Every",
+            "type": "integer"
+          },
+          "signal_bps": {
+            "default": 8000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Signal Bps",
+            "type": "integer"
+          },
+          "standby_bps": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 10000.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxItems": 12,
+                "minItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standby Bps"
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/InfrastructureEvent"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warnings"
+          }
+        },
+        "title": "BackupPolicy",
+        "type": "object"
+      },
       "Batch": {
         "properties": {
           "cost": {
@@ -1942,6 +2241,162 @@
         "title": "BilateralLimitRequest",
         "type": "object"
       },
+      "BookingFunding": {
+        "additionalProperties": false,
+        "properties": {
+          "lookback": {
+            "default": 12,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Lookback",
+            "type": "integer"
+          },
+          "pledges": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Pledge"
+                },
+                "maxItems": 24,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pledges"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingReserve"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prior_bps": {
+            "default": 2500,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Prior Bps",
+            "type": "integer"
+          },
+          "prior_lots": {
+            "default": 2,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Prior Lots",
+            "type": "integer"
+          }
+        },
+        "title": "BookingFunding",
+        "type": "object"
+      },
+      "BookingReserve": {
+        "additionalProperties": false,
+        "properties": {
+          "carry_bps": {
+            "default": 8000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Carry Bps",
+            "type": "integer"
+          },
+          "contributors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Pledge"
+                },
+                "maxItems": 24,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contributors"
+          },
+          "donor_bps": {
+            "default": 1000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Donor Bps",
+            "type": "integer"
+          },
+          "floor": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Floor",
+            "type": "integer"
+          },
+          "holds": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LiquidityHold"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holds"
+          },
+          "horizon": {
+            "default": 12,
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Horizon",
+            "type": "integer"
+          },
+          "max_share_bps": {
+            "default": 2500,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Max Share Bps",
+            "type": "integer"
+          },
+          "max_streak": {
+            "default": 2,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Max Streak",
+            "type": "integer"
+          },
+          "min_lines": {
+            "default": 3,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Min Lines",
+            "type": "integer"
+          },
+          "payout_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Payout Bps",
+            "type": "integer"
+          },
+          "target": {
+            "default": 12,
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "title": "BookingReserve",
+        "type": "object"
+      },
       "BreakGlassCollection": {
         "properties": {
           "data": {
@@ -2326,6 +2781,52 @@
         "title": "BuyingPower",
         "type": "object"
       },
+      "Calibration": {
+        "properties": {
+          "expected": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Expected",
+            "type": "string"
+          },
+          "factor": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Factor",
+            "type": "string"
+          },
+          "limited": {
+            "title": "Limited",
+            "type": "boolean"
+          },
+          "lots": {
+            "title": "Lots",
+            "type": "integer"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "positive_months": {
+            "title": "Positive Months",
+            "type": "integer"
+          },
+          "realized": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lots",
+          "expected",
+          "realized",
+          "months",
+          "factor",
+          "positive_months",
+          "limited"
+        ],
+        "title": "Calibration",
+        "type": "object"
+      },
       "CampaignCloseRequest": {
         "properties": {
           "expected_version": {
@@ -2556,6 +3057,134 @@
         "title": "CampaignResponse",
         "type": "object"
       },
+      "Cancellation": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "integer"
+          },
+          "buyer_paid": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Buyer Paid",
+            "type": "string"
+          },
+          "demand": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Demand",
+            "type": "string"
+          },
+          "follow_up": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Follow Up",
+            "type": "string"
+          },
+          "immediate": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Immediate",
+            "type": "string"
+          },
+          "lot": {
+            "title": "Lot",
+            "type": "integer"
+          },
+          "maker": {
+            "title": "Maker",
+            "type": "integer"
+          },
+          "maker_paid": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Maker Paid",
+            "type": "string"
+          },
+          "persistence": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Persistence",
+            "type": "string"
+          },
+          "projected": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Projected",
+            "type": "string"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "boolean"
+          },
+          "rush_chance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rush Chance",
+            "type": "string"
+          },
+          "shortfall": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shortfall",
+            "type": "string"
+          },
+          "standby": {
+            "title": "Standby",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "buyer",
+          "maker",
+          "lot",
+          "standby",
+          "protected",
+          "shortfall",
+          "demand",
+          "rush_chance",
+          "immediate",
+          "persistence",
+          "follow_up",
+          "projected"
+        ],
+        "title": "Cancellation",
+        "type": "object"
+      },
+      "CancellationImpact": {
+        "properties": {
+          "estimated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Estimated",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "output": {
+            "title": "Output",
+            "type": "integer"
+          },
+          "realized": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized",
+            "type": "string"
+          },
+          "rush": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rush",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "months",
+          "estimated",
+          "realized",
+          "output",
+          "rush"
+        ],
+        "title": "CancellationImpact",
+        "type": "object"
+      },
       "CanonicalPreviewEnvelope": {
         "properties": {
           "data": {
@@ -2594,6 +3223,114 @@
           "summary_hash"
         ],
         "title": "CanonicalPreviewResponse",
+        "type": "object"
+      },
+      "CapacityOutage": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "default": 0,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Available",
+            "type": "integer"
+          },
+          "first_line": {
+            "default": 1,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "First Line",
+            "type": "integer"
+          },
+          "lines": {
+            "default": 12,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Lines",
+            "type": "integer"
+          },
+          "months": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "start": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "months"
+        ],
+        "title": "CapacityOutage",
+        "type": "object"
+      },
+      "CapacityResult": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "denied": {
+            "title": "Denied",
+            "type": "integer"
+          },
+          "earned": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Earned",
+            "type": "string"
+          },
+          "flexible": {
+            "title": "Flexible",
+            "type": "integer"
+          },
+          "granted": {
+            "title": "Granted",
+            "type": "integer"
+          },
+          "own": {
+            "title": "Own",
+            "type": "integer"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "integer"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "rerouted": {
+            "title": "Rerouted",
+            "type": "integer"
+          },
+          "unmet": {
+            "title": "Unmet",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flexible",
+          "available",
+          "own",
+          "requested",
+          "granted",
+          "denied",
+          "rerouted",
+          "unmet",
+          "quota",
+          "used",
+          "earned"
+        ],
+        "title": "CapacityResult",
         "type": "object"
       },
       "CapacityUse": {
@@ -5908,6 +6645,176 @@
         "title": "ConflictRequest",
         "type": "object"
       },
+      "ContingencyAudit": {
+        "properties": {
+          "blind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "intact": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "invoiced": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prior_only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "producer_only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reactive": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "retained": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "self_funded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uncalibrated": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unfiltered": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zero_budget": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          }
+        },
+        "required": [
+          "reactive",
+          "zero_budget",
+          "external",
+          "intact"
+        ],
+        "title": "ContingencyAudit",
+        "type": "object"
+      },
+      "ContingencyPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "anticipate": {
+            "default": true,
+            "title": "Anticipate",
+            "type": "boolean"
+          },
+          "economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incidents": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EquipmentLimit"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incidents"
+          },
+          "remember": {
+            "default": true,
+            "title": "Remember",
+            "type": "boolean"
+          },
+          "rush_budget": {
+            "default": 1,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Rush Budget",
+            "type": "integer"
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EquipmentLimit"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warnings"
+          }
+        },
+        "title": "ContingencyPolicy",
+        "type": "object"
+      },
       "Continuity": {
         "additionalProperties": false,
         "properties": {
@@ -6254,6 +7161,64 @@
           "verification_note"
         ],
         "title": "ContributionVerifyRequest",
+        "type": "object"
+      },
+      "Contributor": {
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "integer"
+          },
+          "cumulative": {
+            "title": "Cumulative",
+            "type": "integer"
+          },
+          "deposit": {
+            "title": "Deposit",
+            "type": "integer"
+          },
+          "free": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Free",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "resting": {
+            "title": "Resting",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "buyer",
+              "maker"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "streak": {
+            "title": "Streak",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "role",
+          "line",
+          "free",
+          "allowed",
+          "resting",
+          "deposit",
+          "cumulative",
+          "remaining",
+          "streak"
+        ],
+        "title": "Contributor",
         "type": "object"
       },
       "Control": {
@@ -9331,6 +10296,22 @@
             "title": "Reserve Cost Bps",
             "type": "integer"
           },
+          "shocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DemandShock"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shocks"
+          },
           "wait_months": {
             "default": 2,
             "maximum": 12.0,
@@ -9490,6 +10471,44 @@
           "max_loss_bps"
         ],
         "title": "DemandRequest",
+        "type": "object"
+      },
+      "DemandShock": {
+        "additionalProperties": false,
+        "description": "Replace actual arrivals on the first N lines, never the announced calendar.",
+        "properties": {
+          "lines": {
+            "default": 12,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Lines",
+            "type": "integer"
+          },
+          "lots": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Lots",
+            "type": "integer"
+          },
+          "months": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "start": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "months",
+          "lots"
+        ],
+        "title": "DemandShock",
         "type": "object"
       },
       "Dependency": {
@@ -10057,6 +11076,104 @@
         "title": "DistressReport",
         "type": "object"
       },
+      "EconomicAudit": {
+        "properties": {
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "expected_net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Expected Net",
+            "type": "string"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FundingAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "selected_shared": {
+            "title": "Selected Shared",
+            "type": "integer"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Allocation"
+          }
+        },
+        "required": [
+          "candidates",
+          "shared",
+          "rejected",
+          "selected_shared",
+          "expected_net",
+          "totals"
+        ],
+        "title": "EconomicAudit",
+        "type": "object"
+      },
+      "EconomicMonth": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/BackupDecision"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FundingMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incidents": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Incidents",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Allocation"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Allocation"
+          },
+          "warnings": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "warnings",
+          "incidents",
+          "decision",
+          "lines",
+          "totals"
+        ],
+        "title": "EconomicMonth",
+        "type": "object"
+      },
       "EligibleFulfillmentSourceResponse": {
         "properties": {
           "completed_at": {
@@ -10158,6 +11275,80 @@
           "member_id"
         ],
         "title": "EligibleMemberRequest",
+        "type": "object"
+      },
+      "Emergency": {
+        "properties": {
+          "broken": {
+            "default": 0,
+            "title": "Broken",
+            "type": "integer"
+          },
+          "cash_draw": {
+            "default": 0,
+            "title": "Cash Draw",
+            "type": "integer"
+          },
+          "credit": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Credit",
+            "type": "string"
+          },
+          "granted": {
+            "default": 0,
+            "title": "Granted",
+            "type": "integer"
+          },
+          "installed": {
+            "default": 0,
+            "title": "Installed",
+            "type": "integer"
+          },
+          "made": {
+            "default": 0,
+            "title": "Made",
+            "type": "integer"
+          },
+          "paid": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid",
+            "type": "string"
+          },
+          "physical_denied": {
+            "default": 0,
+            "title": "Physical Denied",
+            "type": "integer"
+          },
+          "received": {
+            "default": 0,
+            "title": "Received",
+            "type": "integer"
+          },
+          "standby": {
+            "default": 0,
+            "title": "Standby",
+            "type": "integer"
+          },
+          "standby_cost": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Standby Cost",
+            "type": "string"
+          },
+          "standby_lost": {
+            "default": 0,
+            "title": "Standby Lost",
+            "type": "integer"
+          },
+          "unfunded": {
+            "default": 0,
+            "title": "Unfunded",
+            "type": "integer"
+          }
+        },
+        "title": "Emergency",
         "type": "object"
       },
       "EntryResponse": {
@@ -10277,6 +11468,50 @@
           "reconciliation"
         ],
         "title": "EpochCloseRequest",
+        "type": "object"
+      },
+      "EquipmentLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "first_line": {
+            "default": 1,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "First Line",
+            "type": "integer"
+          },
+          "lines": {
+            "default": 12,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Lines",
+            "type": "integer"
+          },
+          "months": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "remaining": {
+            "default": 0,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "start": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "months"
+        ],
+        "title": "EquipmentLimit",
         "type": "object"
       },
       "EventSignatureResponse": {
@@ -11229,17 +12464,61 @@
             "title": "Capacity",
             "type": "integer"
           },
+          "costs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReservationCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "current": {
             "title": "Current",
             "type": "integer"
+          },
+          "economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EconomicAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "eligible": {
             "title": "Eligible",
             "type": "integer"
           },
+          "emergency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Emergency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "error": {
             "title": "Error",
             "type": "integer"
+          },
+          "line_costs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReservationCost"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Costs"
           },
           "outlook": {
             "items": {
@@ -11247,6 +12526,16 @@
             },
             "title": "Outlook",
             "type": "array"
+          },
+          "physical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapacityResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "predicted": {
             "title": "Predicted",
@@ -11296,6 +12585,64 @@
         "title": "ForecastAudit",
         "type": "object"
       },
+      "ForecastChoice": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineReservation"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "method": {
+            "enum": [
+              "WINDOW",
+              "REVISED",
+              "LAST"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwitchReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/MethodScore"
+            },
+            "title": "Scores",
+            "type": "array"
+          },
+          "spare": {
+            "$ref": "#/components/schemas/SpareCapacity"
+          },
+          "switched": {
+            "title": "Switched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "method",
+          "switched",
+          "months",
+          "scores",
+          "spare",
+          "lines"
+        ],
+        "title": "ForecastChoice",
+        "type": "object"
+      },
       "ForecastMonth": {
         "properties": {
           "affordable": {
@@ -11305,6 +12652,16 @@
           "capacity": {
             "title": "Capacity",
             "type": "integer"
+          },
+          "costs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReservationCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "current": {
             "title": "Current",
@@ -11322,6 +12679,20 @@
             "title": "Free Stock",
             "type": "integer"
           },
+          "lines": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CapacityResult"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines"
+          },
           "maker_surplus": {
             "title": "Maker Surplus",
             "type": "integer"
@@ -11332,6 +12703,16 @@
             },
             "title": "Outlook",
             "type": "array"
+          },
+          "physical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapacityResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "predicted": {
             "title": "Predicted",
@@ -11427,6 +12808,100 @@
         "title": "ForecastOrder",
         "type": "object"
       },
+      "ForecastOutcome": {
+        "properties": {
+          "additional": {
+            "title": "Additional",
+            "type": "integer"
+          },
+          "costs": {
+            "$ref": "#/components/schemas/ReservationCost"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EconomicAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "emergency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Emergency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "title": "Error",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "net_margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net Margin",
+            "type": "string"
+          },
+          "physical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapacityResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "produced": {
+            "title": "Produced",
+            "type": "integer"
+          },
+          "recovered": {
+            "title": "Recovered",
+            "type": "integer"
+          },
+          "shortfall": {
+            "title": "Shortfall",
+            "type": "integer"
+          },
+          "value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "error",
+          "shortfall",
+          "costs",
+          "produced",
+          "current",
+          "additional",
+          "recovered",
+          "waiting",
+          "lost",
+          "net_margin",
+          "value"
+        ],
+        "title": "ForecastOutcome",
+        "type": "object"
+      },
       "ForecastPolicy": {
         "additionalProperties": false,
         "properties": {
@@ -11450,6 +12925,16 @@
             "minimum": 0.0,
             "title": "Max Extra",
             "type": "integer"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastRevision"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "season": {
             "default": 4,
@@ -11486,6 +12971,108 @@
           "orders"
         ],
         "title": "ForecastRequest",
+        "type": "object"
+      },
+      "ForecastRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "bias": {
+            "default": 0,
+            "maximum": 3.0,
+            "minimum": -3.0,
+            "title": "Bias",
+            "type": "integer"
+          },
+          "booking_bps": {
+            "default": 5,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Booking Bps",
+            "type": "integer"
+          },
+          "confirm": {
+            "default": 2,
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Confirm",
+            "type": "integer"
+          },
+          "rush_bps": {
+            "default": 100,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Rush Bps",
+            "type": "integer"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trigger": {
+            "default": 1,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Trigger",
+            "type": "integer"
+          }
+        },
+        "title": "ForecastRevision",
+        "type": "object"
+      },
+      "ForecastStress": {
+        "properties": {
+          "contingency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContingencyAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exact": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "issued": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "static": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          }
+        },
+        "required": [
+          "static",
+          "issued",
+          "exact"
+        ],
+        "title": "ForecastStress",
         "type": "object"
       },
       "FreezeRightRequest": {
@@ -12245,6 +13832,48 @@
         "title": "FundResponse",
         "type": "object"
       },
+      "FundedLine": {
+        "properties": {
+          "buyer_charge": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Buyer Charge",
+            "type": "string"
+          },
+          "buyer_room": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Buyer Room",
+            "type": "string"
+          },
+          "maker_charge": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Maker Charge",
+            "type": "string"
+          },
+          "maker_room": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Maker Room",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requested",
+          "reserved",
+          "buyer_room",
+          "maker_room",
+          "buyer_charge",
+          "maker_charge"
+        ],
+        "title": "FundedLine",
+        "type": "object"
+      },
       "Funding": {
         "properties": {
           "draw_start": {
@@ -12293,6 +13922,62 @@
           "draw_work"
         ],
         "title": "Funding",
+        "type": "object"
+      },
+      "FundingAudit": {
+        "properties": {
+          "declined_fees": {
+            "title": "Declined Fees",
+            "type": "integer"
+          },
+          "declined_work": {
+            "title": "Declined Work",
+            "type": "integer"
+          },
+          "donated": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Donated",
+            "type": "string"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "raw_net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Raw Net",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "unfunded": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unfunded",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requested",
+          "reserved",
+          "declined_fees",
+          "declined_work",
+          "unfunded",
+          "donated",
+          "raw_net"
+        ],
+        "title": "FundingAudit",
         "type": "object"
       },
       "FundingEnvelope": {
@@ -12355,6 +14040,60 @@
           "members"
         ],
         "title": "FundingForecast",
+        "type": "object"
+      },
+      "FundingMonth": {
+        "properties": {
+          "calibration": {
+            "$ref": "#/components/schemas/Calibration"
+          },
+          "declined_fees": {
+            "title": "Declined Fees",
+            "type": "integer"
+          },
+          "declined_work": {
+            "title": "Declined Work",
+            "type": "integer"
+          },
+          "gifts": {
+            "items": {
+              "$ref": "#/components/schemas/Gift"
+            },
+            "title": "Gifts",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/FundedLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReserveMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unfunded": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unfunded",
+            "type": "string"
+          }
+        },
+        "required": [
+          "calibration",
+          "lines",
+          "gifts",
+          "declined_fees",
+          "declined_work",
+          "unfunded"
+        ],
+        "title": "FundingMonth",
         "type": "object"
       },
       "FundingPlan": {
@@ -12506,6 +14245,53 @@
           "spare"
         ],
         "title": "FutureOrder",
+        "type": "object"
+      },
+      "Gift": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "recipient": {
+            "enum": [
+              "buyer",
+              "maker"
+            ],
+            "title": "Recipient",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "buyer",
+              "maker"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "standby": {
+            "title": "Standby",
+            "type": "boolean"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "role",
+          "line",
+          "recipient",
+          "target",
+          "standby",
+          "amount"
+        ],
+        "title": "Gift",
         "type": "object"
       },
       "Grant": {
@@ -12741,6 +14527,44 @@
         "title": "IdentityVerificationRequest",
         "type": "object"
       },
+      "IncidentMonth": {
+        "properties": {
+          "economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EconomicMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Emergency"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/BackupOrder"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Emergency"
+          }
+        },
+        "required": [
+          "routes",
+          "lines",
+          "totals"
+        ],
+        "title": "IncidentMonth",
+        "type": "object"
+      },
       "IncidentRequest": {
         "properties": {
           "description": {
@@ -12817,6 +14641,43 @@
           "rationale"
         ],
         "title": "IncidentResolutionRequest",
+        "type": "object"
+      },
+      "InfrastructureEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Group",
+            "type": "integer"
+          },
+          "months": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "remaining": {
+            "default": 0,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "start": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group",
+          "start",
+          "months"
+        ],
+        "title": "InfrastructureEvent",
         "type": "object"
       },
       "Installment": {
@@ -14332,6 +16193,17 @@
             "title": "Buy Gap",
             "type": "integer"
           },
+          "capacity_gap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Gap"
+          },
           "cash": {
             "title": "Cash",
             "type": "integer"
@@ -14376,6 +16248,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ForecastMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incident": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentMonth"
               },
               {
                 "type": "null"
@@ -14519,6 +16401,16 @@
           },
           "experiment": {
             "$ref": "#/components/schemas/JointExperiment-Output"
+          },
+          "forecast_stress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastStress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "recommended": {
             "anyOf": [
@@ -14690,6 +16582,8 @@
                     "WAIT",
                     "LOST",
                     "COST",
+                    "CAPACITY_COST",
+                    "BOOKING_DEBT",
                     "URGENT",
                     "DISPLACED",
                     "ENTRY",
@@ -15165,6 +17059,115 @@
         "title": "LiftMeasureRequest",
         "type": "object"
       },
+      "LineEstimate": {
+        "properties": {
+          "denied_scenarios": {
+            "title": "Denied Scenarios",
+            "type": "integer"
+          },
+          "earned": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Earned",
+            "type": "string"
+          },
+          "expected_loss": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Expected Loss",
+            "type": "string"
+          },
+          "scenarios": {
+            "title": "Scenarios",
+            "type": "integer"
+          },
+          "slots": {
+            "title": "Slots",
+            "type": "integer"
+          },
+          "unit_value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unit Value",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slots",
+          "used",
+          "earned",
+          "unit_value",
+          "scenarios",
+          "denied_scenarios",
+          "expected_loss"
+        ],
+        "title": "LineEstimate",
+        "type": "object"
+      },
+      "LineReservation": {
+        "properties": {
+          "blocked_value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Blocked Value",
+            "type": "string"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Expected Cost",
+            "type": "string"
+          },
+          "lower": {
+            "title": "Lower",
+            "type": "integer"
+          },
+          "predicted": {
+            "title": "Predicted",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "samples": {
+            "title": "Samples",
+            "type": "integer"
+          },
+          "upper": {
+            "title": "Upper",
+            "type": "integer"
+          },
+          "weights": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Weights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "predicted",
+          "reserved",
+          "lower",
+          "upper",
+          "samples",
+          "weights",
+          "expected_cost",
+          "blocked_value"
+        ],
+        "title": "LineReservation",
+        "type": "object"
+      },
       "LiquidityEnvelope": {
         "properties": {
           "data": {
@@ -15180,6 +17183,37 @@
           "request_id"
         ],
         "title": "LiquidityEnvelope",
+        "type": "object"
+      },
+      "LiquidityHold": {
+        "additionalProperties": false,
+        "description": "Part of discretionary funds unavailable at the booking cutoff.",
+        "properties": {
+          "blocked_bps": {
+            "default": 10000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Blocked Bps",
+            "type": "integer"
+          },
+          "months": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "start": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "months"
+        ],
+        "title": "LiquidityHold",
         "type": "object"
       },
       "LiquidityLine": {
@@ -18762,6 +20796,52 @@
         "title": "MembershipTransitionRequest",
         "type": "object"
       },
+      "MethodOutcome": {
+        "properties": {
+          "method": {
+            "enum": [
+              "WINDOW",
+              "REVISED",
+              "LAST"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          }
+        },
+        "required": [
+          "method",
+          "result"
+        ],
+        "title": "MethodOutcome",
+        "type": "object"
+      },
+      "MethodScore": {
+        "properties": {
+          "method": {
+            "enum": [
+              "WINDOW",
+              "REVISED",
+              "LAST"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "value"
+        ],
+        "title": "MethodScore",
+        "type": "object"
+      },
       "MissedInvoice": {
         "properties": {
           "cash_before": {
@@ -21984,6 +24064,66 @@
         "title": "Period",
         "type": "object"
       },
+      "Pledge": {
+        "additionalProperties": false,
+        "description": "An explicit grant from one named account. Limits are in monetary units.",
+        "properties": {
+          "limit": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "line": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Line",
+            "type": "integer"
+          },
+          "monthly": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Monthly",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "buyer",
+              "maker"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "start": {
+            "default": 1,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "through": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through"
+          }
+        },
+        "required": [
+          "role",
+          "line",
+          "monthly",
+          "limit"
+        ],
+        "title": "Pledge",
+        "type": "object"
+      },
       "PledgeCreateRequest": {
         "properties": {
           "contribution_form": {
@@ -23781,6 +25921,96 @@
         "title": "QualityStatus",
         "type": "string"
       },
+      "Quote": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "integer"
+          },
+          "fee": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fee",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "lot": {
+            "title": "Lot",
+            "type": "integer"
+          },
+          "maker": {
+            "title": "Maker",
+            "type": "integer"
+          },
+          "net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net",
+            "type": "string"
+          },
+          "opportunity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opportunity",
+            "type": "string"
+          },
+          "raw_net": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Net"
+          },
+          "ready": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ready",
+            "type": "string"
+          },
+          "signal": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Signal",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "survival": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Survival",
+            "type": "string"
+          },
+          "unmet": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unmet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "buyer",
+          "maker",
+          "lot",
+          "slot",
+          "groups",
+          "signal",
+          "unmet",
+          "ready",
+          "survival",
+          "opportunity",
+          "fee",
+          "net"
+        ],
+        "title": "Quote",
+        "type": "object"
+      },
       "QuoteView": {
         "properties": {
           "assumptions": {
@@ -25328,6 +27558,63 @@
         "title": "RequestRedemptionRequest",
         "type": "object"
       },
+      "ReservationCost": {
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "booking": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Booking",
+            "type": "string"
+          },
+          "changes": {
+            "title": "Changes",
+            "type": "integer"
+          },
+          "idle": {
+            "title": "Idle",
+            "type": "integer"
+          },
+          "over": {
+            "title": "Over",
+            "type": "integer"
+          },
+          "rush": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rush",
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          },
+          "under": {
+            "title": "Under",
+            "type": "integer"
+          },
+          "unused": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unused",
+            "type": "string"
+          }
+        },
+        "required": [
+          "over",
+          "under",
+          "idle",
+          "blocked",
+          "changes",
+          "booking",
+          "unused",
+          "rush",
+          "total"
+        ],
+        "title": "ReservationCost",
+        "type": "object"
+      },
       "ReservationRequest": {
         "additionalProperties": false,
         "properties": {
@@ -25510,6 +27797,79 @@
         "title": "ReserveAdjustment",
         "type": "object"
       },
+      "ReserveAudit": {
+        "properties": {
+          "avoided": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Avoided",
+            "type": "string"
+          },
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "closing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing",
+            "type": "string"
+          },
+          "deposited": {
+            "title": "Deposited",
+            "type": "integer"
+          },
+          "exhausted_months": {
+            "title": "Exhausted Months",
+            "type": "integer"
+          },
+          "exposure": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Exposure",
+            "type": "string"
+          },
+          "largest_donor": {
+            "title": "Largest Donor",
+            "type": "integer"
+          },
+          "peak": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Peak",
+            "type": "string"
+          },
+          "rescued": {
+            "title": "Rescued",
+            "type": "integer"
+          },
+          "rests": {
+            "title": "Rests",
+            "type": "integer"
+          },
+          "shortage_months": {
+            "title": "Shortage Months",
+            "type": "integer"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deposited",
+          "spent",
+          "closing",
+          "peak",
+          "shortage_months",
+          "exhausted_months",
+          "rests",
+          "largest_donor",
+          "rescued",
+          "cancelled",
+          "avoided",
+          "exposure"
+        ],
+        "title": "ReserveAudit",
+        "type": "object"
+      },
       "ReserveDecision": {
         "additionalProperties": false,
         "properties": {
@@ -25657,6 +28017,74 @@
           "amount"
         ],
         "title": "ReserveHold",
+        "type": "object"
+      },
+      "ReserveMonth": {
+        "properties": {
+          "affected": {
+            "title": "Affected",
+            "type": "integer"
+          },
+          "blocked_bps": {
+            "title": "Blocked Bps",
+            "type": "integer"
+          },
+          "budget": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Budget",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Cancellation"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "closing": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing",
+            "type": "string"
+          },
+          "common": {
+            "title": "Common",
+            "type": "boolean"
+          },
+          "deposited": {
+            "title": "Deposited",
+            "type": "integer"
+          },
+          "donors": {
+            "items": {
+              "$ref": "#/components/schemas/Contributor"
+            },
+            "title": "Donors",
+            "type": "array"
+          },
+          "opening": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening",
+          "blocked_bps",
+          "affected",
+          "common",
+          "budget",
+          "deposited",
+          "spent",
+          "closing",
+          "donors",
+          "claims"
+        ],
+        "title": "ReserveMonth",
         "type": "object"
       },
       "ReserveProposal": {
@@ -25961,6 +28389,34 @@
           "snapshot_hash"
         ],
         "title": "ReserveReport",
+        "type": "object"
+      },
+      "ReserveReview": {
+        "properties": {
+          "cancellation": {
+            "items": {
+              "$ref": "#/components/schemas/CancellationImpact"
+            },
+            "title": "Cancellation",
+            "type": "array"
+          },
+          "immediate": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "no_pool": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "rotation": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          }
+        },
+        "required": [
+          "no_pool",
+          "immediate",
+          "rotation",
+          "cancellation"
+        ],
+        "title": "ReserveReview",
         "type": "object"
       },
       "ReserveRules-Input": {
@@ -29522,6 +31978,125 @@
         "title": "SecurityStateResponse",
         "type": "object"
       },
+      "SelectionAudit": {
+        "properties": {
+          "covered": {
+            "title": "Covered",
+            "type": "integer"
+          },
+          "evaluated": {
+            "title": "Evaluated",
+            "type": "integer"
+          },
+          "manual": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodOutcome"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "next_month": {
+            "$ref": "#/components/schemas/ForecastChoice"
+          },
+          "stability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StabilityAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sufficient": {
+            "title": "Sufficient",
+            "type": "integer"
+          },
+          "switches": {
+            "title": "Switches",
+            "type": "integer"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastChoice"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "manual",
+          "methods",
+          "timeline",
+          "next_month",
+          "switches",
+          "evaluated",
+          "covered",
+          "width",
+          "sufficient"
+        ],
+        "title": "SelectionAudit",
+        "type": "object"
+      },
+      "SelectionPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage_bps": {
+            "default": 8000,
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Coverage Bps",
+            "type": "integer"
+          },
+          "lookback": {
+            "default": 8,
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Lookback",
+            "type": "integer"
+          },
+          "min_history": {
+            "default": 3,
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Min History",
+            "type": "integer"
+          },
+          "service_bps": {
+            "default": 5000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Service Bps",
+            "type": "integer"
+          },
+          "stability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StabilityPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "switch_bps": {
+            "default": 100,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Switch Bps",
+            "type": "integer"
+          }
+        },
+        "title": "SelectionPolicy",
+        "type": "object"
+      },
       "SeriesEnvelope": {
         "properties": {
           "data": {
@@ -30613,6 +33188,35 @@
         "title": "ShareLine",
         "type": "object"
       },
+      "SharedInfrastructure": {
+        "additionalProperties": false,
+        "description": "An independently identified common cause shared by arbitrary production lines.",
+        "properties": {
+          "lines": {
+            "items": {
+              "maximum": 12.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "minItems": 2,
+            "title": "Lines",
+            "type": "array"
+          },
+          "risk_bps": {
+            "default": 8000,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Risk Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "SharedInfrastructure",
+        "type": "object"
+      },
       "SharingRules": {
         "additionalProperties": false,
         "properties": {
@@ -31478,6 +34082,126 @@
         "title": "SourceOffer",
         "type": "object"
       },
+      "SpareCapacity": {
+        "properties": {
+          "slots": {
+            "title": "Slots",
+            "type": "integer"
+          },
+          "value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slots",
+          "value"
+        ],
+        "title": "SpareCapacity",
+        "type": "object"
+      },
+      "StabilityAudit": {
+        "properties": {
+          "fallbacks": {
+            "title": "Fallbacks",
+            "type": "integer"
+          },
+          "pooled": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "prevented": {
+            "title": "Prevented",
+            "type": "integer"
+          },
+          "unguarded": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          },
+          "unguarded_switches": {
+            "title": "Unguarded Switches",
+            "type": "integer"
+          },
+          "unrestricted": {
+            "$ref": "#/components/schemas/ForecastOutcome"
+          }
+        },
+        "required": [
+          "unguarded",
+          "unguarded_switches",
+          "pooled",
+          "unrestricted",
+          "prevented",
+          "fallbacks"
+        ],
+        "title": "StabilityAudit",
+        "type": "object"
+      },
+      "StabilityPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "contingency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContingencyPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hold_months": {
+            "default": 3,
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Hold Months",
+            "type": "integer"
+          },
+          "min_wins": {
+            "default": 2,
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Min Wins",
+            "type": "integer"
+          },
+          "outages": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CapacityOutage"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outages"
+          },
+          "prior_slots": {
+            "default": 4,
+            "maximum": 72.0,
+            "minimum": 0.0,
+            "title": "Prior Slots",
+            "type": "integer"
+          },
+          "rush_limit": {
+            "default": 3,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Rush Limit",
+            "type": "integer"
+          },
+          "window_only": {
+            "default": false,
+            "title": "Window Only",
+            "type": "boolean"
+          }
+        },
+        "title": "StabilityPolicy",
+        "type": "object"
+      },
       "Stage": {
         "additionalProperties": false,
         "properties": {
@@ -31971,6 +34695,69 @@
           "income"
         ],
         "title": "SupplyStep",
+        "type": "object"
+      },
+      "SwitchReview": {
+        "properties": {
+          "early_lead": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Early Lead",
+            "type": "string"
+          },
+          "hurdle": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Hurdle",
+            "type": "string"
+          },
+          "late_lead": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Late Lead",
+            "type": "string"
+          },
+          "lead": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Lead",
+            "type": "string"
+          },
+          "months_held": {
+            "title": "Months Held",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "FIXED",
+              "HISTORY",
+              "LEADER",
+              "THRESHOLD",
+              "HOLD",
+              "FRAGILE",
+              "SWITCH",
+              "FALLBACK"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          },
+          "without_best": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Without Best",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "months_held",
+          "wins",
+          "lead",
+          "without_best",
+          "early_lead",
+          "late_lead",
+          "hurdle"
+        ],
+        "title": "SwitchReview",
         "type": "object"
       },
       "SystemStatusData": {

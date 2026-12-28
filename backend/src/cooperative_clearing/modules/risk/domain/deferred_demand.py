@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from cooperative_clearing.modules.risk.domain.demand_forecast import DemandShock
 from cooperative_clearing.modules.risk.domain.order_priority import (
     OrderImpact,
     OrderLedger,
@@ -18,6 +19,9 @@ Wait = Annotated[int, Field(strict=True, ge=0, le=12)]
 
 class DemandPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+    shocks: tuple[DemandShock, ...] | None = Field(
+        None, min_length=1, max_length=12, exclude_if=lambda v: v is None
+    )
     priority: OrderPolicy | None = Field(None, exclude_if=lambda v: v is None)
     quiet_every: int = Field(0, strict=True, ge=0, le=12, exclude_if=lambda v: v == 0)
     wait_months: Wait = 2
@@ -111,6 +115,7 @@ class DemandBook:
             else None
         )
         self.losses = [0] * buyers
+        self.wait_by_lot: list[list[int]] = [[] for _ in range(buyers)]
         self.waits = policy.buyer_waits or (policy.wait_months,) * buyers
         if buyers <= 0 or len(self.waits) != buyers:
             raise ValueError("one deadline per buyer required")
@@ -167,6 +172,7 @@ class DemandBook:
         else:
             ordered = [*active, rush, _Cohort(self.month, arrivals - urgent), *lapsed]
         self.losses[i] = 0
+        self.wait_by_lot[i] = []
         queue = []
         remaining = delivered
         immediate = delayed = recovered = expired = lost = pending = retry = wait_sum = longest = 0
@@ -176,7 +182,10 @@ class DemandBook:
             remaining -= count
             if count:
                 if rule:
-                    self.losses[i] += count * (10000 - rule.value_bps(age))
+                    discount = 10000 - rule.value_bps(age)
+                    self.losses[i] += count * discount
+                    if rule.forecast:
+                        self.wait_by_lot[i].extend([discount] * count)
                 wait_sum += count * age
                 longest = max(longest, age)
                 if age == 0:
@@ -285,13 +294,14 @@ class DemandBook:
         )
         return self._report(flows, opening, impact)
 
-    def audit(self, margin: int, expenses: int = 0) -> DemandAudit:
+    def audit(
+        self, margin: int, expenses: int = 0, *, capacity_cost: Decimal = Decimal(0)
+    ) -> DemandAudit:
         total = self._report(self.totals, self.frozen)
+        charges = total.cost + capacity_cost
         impact = (
-            self.ledger.audit(
-                total.immediate + total.delayed + total.recovered, expenses + total.cost
-            )
+            self.ledger.audit(total.immediate + total.delayed + total.recovered, expenses + charges)
             if self.ledger
             else None
         )
-        return DemandAudit(total, self.totals.copy(), Decimal(margin) - total.cost, impact)
+        return DemandAudit(total, self.totals.copy(), Decimal(margin) - charges, impact)

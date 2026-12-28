@@ -1,5 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { InsuranceChart } from "./InsuranceChart";
+import { CostBreakdown, RevisionFields, revisionInput } from "./ForecastRevision";
+import { SelectionResults } from "./ForecastSelection";
+import { PhysicalStats } from "./ForecastStability";
+import { IncidentReport } from "./ProductionIncidents";
 import type { JointReport } from "./api/risk";
 
 type Trial = JointReport["trials"][number];
@@ -16,10 +20,11 @@ export function forecastInput(form: FormData): Policy {
   return {
     window: number("window"), season: number("season"), horizon: number("horizon"),
     buffer_bps: number("buffer_bps"), max_extra: number("max_extra"),
+    ...(form.has("revision_trigger") && {revision: revisionInput(form)}),
   };
 }
 
-export function ForecastFields() {
+export function ForecastFields({reset}: {reset: () => void}) {
   const { t } = useTranslation();
   return (
     <section className="backlog-fields order-fields forecast-fields">
@@ -33,6 +38,7 @@ export function ForecastFields() {
         ))}
       </div>
       <p>{t("capacityPlan.limits")}</p>
+      <RevisionFields reset={reset} />
     </section>
   );
 }
@@ -52,8 +58,9 @@ function Outlook({ values, month }: { values: number[]; month: number }) {
   </ol>;
 }
 
-export function ForecastResults({plan, reserved, index, select}: {
+export function ForecastResults({plan, reserved, index, select, selection}: {
   plan: Trial; reserved: Trial; index:number; select:(i:number)=>void;
+  selection: NonNullable<JointReport["forecast_stress"]>["selection"];
 }) {
   const { t, i18n } = useTranslation();
   const f = reserved.forecast;
@@ -90,6 +97,7 @@ export function ForecastResults({plan, reserved, index, select}: {
     <InsuranceChart index={index} select={select} label={t("capacityPlan.chart")}
       sliderLabel={t("capacityPlan.select")}
       values={reserved.timeline.map(m => [m.demand!.arrivals, m.forecast!.used, m.forecast!.predicted])}/>
+    {selection && <SelectionResults audit={selection} index={index} lines={row.forecast?.lines} />}
     <h4>{t("capacityPlan.outlook")}</h4>
     <Outlook values={f.outlook} month={reserved.timeline.length}/>
     <details>
@@ -99,10 +107,15 @@ export function ForecastResults({plan, reserved, index, select}: {
         <table>
           <thead><tr><th>{t("capacityPlan.line")}</th>
             {lines.map(k => <th key={k}>{t("capacityPlan."+k)}</th>)}
+            {f.line_costs && <><th>{t("revision.changes")}</th><th>{t("revision.total")}</th></>}
           </tr></thead>
           <tbody>{f.buyers.map((line,i) => (
             <tr key={i}><th scope="row">{i+1}</th>
               {lines.map(k => <td data-title={t("capacityPlan."+k)} key={k}>{fmt(line[k])}</td>)}
+              {f.line_costs && <>
+                <td data-title={t("revision.changes")}>{f.line_costs[i]?.changes}</td>
+                <td data-title={t("revision.total")}>{Number(f.line_costs[i]?.total).toLocaleString(i18n.language, {maximumFractionDigits:4})}</td>
+              </>}
             </tr>
           ))}</tbody>
         </table>
@@ -117,13 +130,17 @@ export function MonthlyCapacity({row}: { row: Month }) {
   if (!f || !row.demand) return null;
   return <section className="backlog-month capacity-month">
     <h3>{t("capacityPlan.monthTitle")}</h3>
-    <p>{t("capacityPlan.actual",{predicted:f.predicted,actual:row.demand.arrivals,capacity:f.capacity})}</p>
+    <p>{t("capacityPlan.actual",{predicted:f.predicted,actual:row.demand.arrivals,
+      capacity:row.incident?.totals.installed ?? f.capacity})}</p>
+    {row.incident && <IncidentReport incident={row.incident} month={row.month} />}
     <dl className="liquidity-stats">
       {(["reserved","protected","shortfall","quota","free_stock","eligible","affordable","used","current"] as const).map(k =>
         <div key={k}><dt>{t("capacityPlan."+k)}</dt><dd>{f[k].toLocaleString(i18n.language)}</dd></div>
       )}
     </dl>
+    {f.physical && <PhysicalStats result={f.physical} />}
     <p>{t("capacityPlan.money",{spent:f.spent,wages:f.wages,gain:f.maker_surplus})}</p>
+    {f.costs && <CostBreakdown costs={f.costs}/>}
     <h4>{t("capacityPlan.next")}</h4>
     <Outlook values={f.outlook} month={row.month}/>
   </section>;

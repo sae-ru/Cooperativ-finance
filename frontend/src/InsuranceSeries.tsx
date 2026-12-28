@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { stressInsurance, stressPremiums, stressJoint, type JointExperiment, type SeriesReport } from "./api/risk";
 import { SharingFields, sharingInput } from "./GainSharing";
 import { ForecastFields } from "./DemandForecast";
+import { shocksInput, validSchedule } from "./ForecastRevision";
+import { stabilityError } from "./ForecastStability";
 import { OrderFields } from "./OrderPriority";
 import { DemandFields, demandInput } from "./DeferredDemand";
 import { JointResults } from "./JointResults";
@@ -22,7 +24,7 @@ const terms = { target: 600, floor: 60, deductible: 10, share_bps: 8000, claim_l
 export function InsuranceSeries({ policy }: { policy: string }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<(typeof modes)[number]>(modes[0]);
-  const [openingError, setOpeningError] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const premiums = mode !== modes[0];
   const planning = mode === modes[9];
   const prioritized = planning || mode === modes[8];
@@ -60,7 +62,7 @@ export function InsuranceSeries({ policy }: { policy: string }) {
             type="button"
             aria-pressed={option === mode}
             onClick={() => {
-              setOpeningError(false);
+              setFormError(null);
               trial.reset();
               setMode(option);
             }}
@@ -72,13 +74,26 @@ export function InsuranceSeries({ policy }: { policy: string }) {
       <p>{t(joint ? "joint.help" : premiums ? "premium.help" : "insurance.trialHelp")}</p>
       {coordinated && <p className="liquidity-mode">{t(planning ? "capacityPlan.help" : prioritized ? "orders.help" : tracked ? "backlog.help" : adaptive ? "adaptive.help" : shared ? "sharing.help" : routed ? "routing.help" : "coord.help")}</p>}
       <form
-        onChange={() => { setOpeningError(false); trial.reset(); }}
+        onChange={() => { setFormError(null); trial.reset(); }}
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           const n = (key: string) => Number(form.get(key));
           if (routed && (n("initial_stock") * 12 > n("storage") || n("initial_stock") * 4 > n("cash"))) {
-            setOpeningError(true);
+            setFormError("routing.openingError");
+            return;
+          }
+          if (planning && !validSchedule(shocksInput(form), n("months"))) {
+            setFormError("revision.invalid");
+            return;
+          }
+          if (planning && n("selection_min_history") > n("selection_lookback")) {
+            setFormError("selection.invalid");
+            return;
+          }
+          const issue = planning && stabilityError(form);
+          if (issue) {
+            setFormError(issue);
             return;
           }
           trial.mutate({
@@ -123,7 +138,7 @@ export function InsuranceSeries({ policy }: { policy: string }) {
         }}
       >
         {Object.entries(defaults).map(([k, v]) => numberField(k, v))}
-        {planning && <ForecastFields />}
+        {planning && <ForecastFields reset={() => {setFormError(null); trial.reset();}} />}
         {prioritized && <OrderFields key={"orders-" + mode} />}
         {tracked && <DemandFields key={"demand-" + mode} reset={trial.reset} />}
         {premiums && (
@@ -165,7 +180,7 @@ export function InsuranceSeries({ policy }: { policy: string }) {
           {t(coordinated ? "coord.run" : joint ? "joint.run" : premiums ? "premium.run" : "insurance.run")}
         </button>
       </form>
-      {openingError && <p className="form-error" role="alert">{t("routing.openingError")}</p>}
+      {formError && <p className="form-error" role="alert">{t(formError)}</p>}
       {trial.isError && (
         <p role="alert" className="form-error">
           {userErrorMessage(trial.error)}

@@ -518,6 +518,129 @@ it("shows a simultaneous shortage and reconciles the four uses of planned output
   expect(stressJoint).toHaveBeenLastCalledWith("p",expect.objectContaining({
     demand:expect.objectContaining({priority:{...priority,forecast:{...rule,max_extra:0}}}),
   }));
+  const costs = {over:3,under:1,changes:2,idle:4,blocked:3,
+    booking:"1.5",unused:"0.5",rush:"0.25",total:"1.75"};
+  const issued = {error:4,shortfall:1,costs,produced:30,current:2,additional:1,
+    recovered:1,waiting:3,lost:2,net_margin:"1.25",value:"80.25"};
+  const revised = {...reserved,objections:["CAPACITY_COST"],
+    forecast:{...reserved.forecast,costs,line_costs:[costs]},
+    timeline:[{...reserved.timeline[0],forecast:{...reserved.timeline[0]!.forecast,costs}}]};
+  vi.mocked(stressJoint).mockResolvedValue({
+    cases:1,trials:[{...trial,mode:"LOCAL"},safe,shared,balanced,
+      result,{...result,mode:"PRIORITY"},guarded,{...reserved,mode:"FORECAST"},revised],
+    forecast_stress:{issued,static:{...issued,value:"79"},exact:{...issued,value:"90"}},
+    experiment:{demand:{wait_months:0,recovery_months:3,quiet_every:4,reserve_cost_bps:100,
+      priority:{...priority,forecast:rule}}},
+    recommended:"LOCAL",
+  } as JointReport);
+  await user.click(screen.getByLabelText("Адаптация прогноза и стоимость мощности"));
+  const add = screen.getByRole("button",{name:"Добавить шок спроса"});
+  await user.click(add);
+  await user.click(add);
+  const second = screen.getAllByLabelText("Начальный месяц")[1]!;
+  fireEvent.change(second, {target:{value:"8"}});
+  const before = vi.mocked(stressJoint).mock.calls.length;
+  await user.click(screen.getByRole("button",{name:"Сравнить стратегии"}));
+  expect(screen.getByText(/Периоды шоков не должны/)).toBeVisible();
+  expect(stressJoint).toHaveBeenCalledTimes(before);
+  fireEvent.change(second, {target:{value:"9"}});
+  fireEvent.change(screen.getByLabelText("Смещение прогноза, партий"),{target:{value:"-1"}});
+  await user.click(screen.getByRole("button",{name:"Сравнить стратегии"}));
+  const comparison = await screen.findByRole("table",{name:"Последствия ошибок прогноза"});
+  expect(within(comparison).getByText("Точный спрос")).toBeVisible();
+  expect(screen.getByText(/Мощность не окупается/)).toBeVisible();
+  expect(screen.getByText(/относительно прежнего окна/)).toHaveTextContent("1,25");
+  expect(stressJoint).toHaveBeenLastCalledWith("p",expect.objectContaining({
+    demand:expect.objectContaining({
+      shocks:[{start:5,months:4,lots:0,lines:12},{start:9,months:4,lots:3,lines:12}],
+      priority:{...priority,forecast:{...rule,max_extra:0,
+        revision:{trigger:1,confirm:2,bias:-1,booking_bps:5,rush_bps:100}}},
+    }),
+  }));
+  await user.click(screen.getByRole("button",{name:"Убрать последний шок"}));
+  expect(screen.queryByText("Последствия ошибок прогноза")).toBeNull();
+  const method = "WINDOW";
+  const line = {predicted:1,reserved:2,lower:0,upper:2,samples:2,
+    weights:[1,2,1,0],expected_cost:"0.01",blocked_value:"0.425"};
+  const choice = {method,months:2,switched:false,spare:{slots:4,value:"1.5"},
+    scores:[{method,value:"72"}],lines:[line,{...line,reserved:1}]};
+  const selection = {manual:{...issued,value:"78"}, methods:[{method,result:{...issued,value:"81"}}], timeline:[choice],
+    next_month:{...choice,method:"LAST",switched:true},switches:0,evaluated:2,covered:1,width:4,sufficient:2};
+  vi.mocked(stressJoint).mockResolvedValue({
+    cases:1,trials:[{...trial,mode:"LOCAL"},safe,shared,balanced,
+      result,{...result,mode:"PRIORITY"},guarded,{...reserved,mode:"FORECAST"},revised],
+    forecast_stress:{issued,static:{...issued,value:"79"},exact:{...issued,value:"90"},selection},
+    experiment:{demand:{wait_months:0,recovery_months:3,quiet_every:4,reserve_cost_bps:100,
+      priority:{...priority,forecast:rule}}},
+    recommended:"LOCAL",
+  } as JointReport);
+  await user.click(screen.getByLabelText("Автоматически выбирать стратегию и объём брони"));
+  const past = screen.getByLabelText("Окно сравнения, мес.");
+  fireEvent.change(past, {target:{value:"2"}});
+  const previous = vi.mocked(stressJoint).mock.calls.length;
+  await user.click(screen.getByRole("button",{name:"Сравнить стратегии"}));
+  expect(screen.getByText(/Минимум истории не может/)).toBeVisible();
+  expect(stressJoint).toHaveBeenCalledTimes(previous);
+  fireEvent.change(past, {target:{value:"4"}});
+  expect(screen.getByLabelText("Порог смены стратегии, б. п.")).toHaveValue(100);
+  fireEvent.change(screen.getByLabelText("Порог смены стратегии, б. п."),{target:{value:"0"}});
+  await user.click(screen.getByRole("button",{name:"Сравнить стратегии"}));
+  expect(await screen.findByText("Выбор прогноза и неопределённость спроса")).toBeVisible();
+  expect(screen.getByText(/относительно ручной настройки/)).toHaveTextContent("2,25");
+  expect(screen.getByText(/выгоднее было сохранить скользящее окно/)).toBeVisible();
+  expect(screen.getByText(/Дополнительный эффект от смены стратегий/)).toHaveTextContent("-0,75");
+  expect(screen.getByText(/в интервал попали 1 из 2/)).toBeVisible();
+  expect(screen.getByText(/Ожидаемые расходы на мощность/)).toHaveTextContent("0,425");
+  expect(vi.mocked(stressJoint).mock.calls.at(-1)?.[1].demand?.priority?.forecast?.revision?.selection)
+    .toEqual({lookback:4,min_history:3,coverage_bps:8000,service_bps:5000,switch_bps:0});
+  await user.selectOptions(screen.getByLabelText("Производственная линия"), "2");
+  expect(screen.getByText("Сценарии сверх брони").nextElementSibling).toHaveTextContent("25");
+  await user.click(screen.getByRole("button",{name:/После опыта/}));
+  expect(screen.getByText(/Переходим на «Последний месяц»/)).toBeVisible();
+  await user.click(screen.getByText("Результаты трёх стратегий за весь срок"));
+  expect(screen.getByRole("table",{name:/Результаты трёх стратегий/})).toBeVisible();
+  await user.click(screen.getByLabelText("Автоматически выбирать стратегию и объём брони"));
+  expect(screen.queryByText("Выбор прогноза и неопределённость спроса")).toBeNull();
+  expect(proposeInsurance).not.toHaveBeenCalled();
+});
+
+it("checks physical limits by month and line before sending a stability trial", async () => {
+  vi.clearAllMocks();
+  const user = await setup("RISK_ADMIN");
+  await user.click(screen.getByText("Серия страховых случаев"));
+  await user.click(screen.getByRole("button",{name:"Прогноз спроса"}));
+  await user.click(screen.getByLabelText("Адаптация прогноза и стоимость мощности"));
+  await user.click(screen.getByLabelText("Автоматически выбирать стратегию и объём брони"));
+  await user.click(screen.getByLabelText("Проверять устойчивость выбора и доступность линий"));
+  const submit = screen.getByRole("button",{name:"Сравнить стратегии"});
+  const add = screen.getByRole("button",{name:"Добавить ограничение мощности"});
+  await user.click(add);
+  await user.click(add);
+  fireEvent.change(screen.getAllByLabelText("Первый месяц ограничения")[1]!, {target:{value:"9"}});
+  await user.click(submit);
+  expect(screen.getByText(/Ограничения одной линии/)).toBeVisible();
+  const first = screen.getAllByLabelText("Номер первой линии")[1]!;
+  fireEvent.change(first, {target:{value:"8"}});
+  await user.click(submit);
+  expect(screen.getByText(/Проверьте срок опыта/)).toBeVisible();
+  fireEvent.change(first, {target:{value:"7"}});
+  fireEvent.change(screen.getByLabelText("Минимум выигранных месяцев"), {target:{value:"9"}});
+  await user.click(submit);
+  expect(screen.getByText(/Минимум выигранных месяцев превышает/)).toBeVisible();
+  expect(stressJoint).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Минимум выигранных месяцев"), {target:{value:"2"}});
+  fireEvent.change(screen.getByLabelText("Вес среднего по сети, мест"), {target:{value:"0"}});
+  await user.click(screen.getByLabelText("Сохранить скользящее окно с динамической бронью"));
+  vi.mocked(stressJoint).mockRejectedValueOnce(new Error("offline"));
+  await user.click(submit);
+  await waitFor(() => expect(stressJoint).toHaveBeenCalledOnce());
+  expect(vi.mocked(stressJoint).mock.calls[0]?.[1].demand?.priority?.forecast?.revision?.selection?.stability)
+    .toEqual({window_only:true,hold_months:3,min_wins:2,prior_slots:0,rush_limit:3,outages:[
+      {start:9,months:2,first_line:1,lines:6,available:0},
+      {start:9,months:2,first_line:7,lines:6,available:0},
+    ]});
+  await user.click(screen.getByRole("button",{name:"Убрать последнее ограничение"}));
+  expect(screen.getAllByLabelText("Первый месяц ограничения")).toHaveLength(1);
   expect(proposeInsurance).not.toHaveBeenCalled();
 });
 

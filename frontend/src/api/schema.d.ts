@@ -5867,6 +5867,34 @@ export interface components {
             /** Quality Status */
             quality_status: string;
         };
+        /** Account */
+        Account: {
+            /**
+             * Change
+             * @default 0
+             */
+            change: string;
+            /**
+             * Draw
+             * @default 0
+             */
+            draw: number;
+            /**
+             * Due
+             * @default 0
+             */
+            due: string;
+            /**
+             * Fee
+             * @default 0
+             */
+            fee: string;
+            /**
+             * Paid
+             * @default 0
+             */
+            paid: string;
+        };
         /** AccountOpenRequest */
         AccountOpenRequest: {
             contour: components["schemas"]["ShareContour"];
@@ -6110,6 +6138,44 @@ export interface components {
              * Format: date
              */
             through: string;
+        };
+        /** Allocation */
+        Allocation: {
+            /**
+             * @default {
+             *       "change": "0",
+             *       "draw": 0,
+             *       "due": "0",
+             *       "fee": "0",
+             *       "paid": "0"
+             *     }
+             */
+            buyer: components["schemas"]["Account"];
+            /**
+             * Cash Back
+             * @default 0
+             */
+            cash_back: number;
+            /**
+             * @default {
+             *       "change": "0",
+             *       "draw": 0,
+             *       "due": "0",
+             *       "fee": "0",
+             *       "paid": "0"
+             *     }
+             */
+            maker: components["schemas"]["Account"];
+            /**
+             * Refunded
+             * @default 0
+             */
+            refunded: string;
+            /**
+             * Rush Change
+             * @default 0
+             */
+            rush_change: string;
         };
         /** AllocationApproveRequest */
         AllocationApproveRequest: {
@@ -6394,6 +6460,87 @@ export interface components {
             /** Disputed Reputation Events */
             disputed_reputation_events: components["schemas"]["TrustReputationEventResponse"][];
         };
+        /** BackupDecision */
+        BackupDecision: {
+            best_rejected?: components["schemas"]["Quote"] | null;
+            /** Candidates */
+            candidates: number;
+            /** Rejected */
+            rejected: number;
+            /** Samples */
+            samples: number;
+            /** Selected */
+            selected: components["schemas"]["Quote"][];
+            /** Shared */
+            shared: number;
+        };
+        /** BackupOrder */
+        BackupOrder: {
+            /** Buyer */
+            buyer: number;
+            /**
+             * Delivered
+             * @default 0
+             */
+            delivered: number;
+            /** Maker */
+            maker: number;
+            /** Planned */
+            planned: number;
+            /**
+             * Status
+             * @default PLANNED
+             * @enum {string}
+             */
+            status: "PLANNED" | "NOT_NEEDED" | "EQUIPMENT" | "LOCAL" | "STOCK" | "MAKER" | "BUYER" | "DELIVERED";
+        };
+        /** BackupPolicy */
+        BackupPolicy: {
+            /**
+             * Advance Units
+             * @default 1
+             */
+            advance_units: number;
+            /**
+             * Buyer Bps
+             * @default 5000
+             */
+            buyer_bps: number;
+            funding?: components["schemas"]["BookingFunding"] | null;
+            /** Groups */
+            groups?: components["schemas"]["SharedInfrastructure"][] | null;
+            /** Incidents */
+            incidents?: components["schemas"]["InfrastructureEvent"][] | null;
+            /**
+             * Memory Bps
+             * @default 3000
+             */
+            memory_bps: number;
+            /**
+             * Minimum Bps
+             * @default 50
+             */
+            minimum_bps: number;
+            /**
+             * Reactive Bps
+             * @default 5000
+             */
+            reactive_bps: number;
+            /**
+             * Refund Every
+             * @default 3
+             */
+            refund_every: number;
+            /**
+             * Signal Bps
+             * @default 8000
+             */
+            signal_bps: number;
+            /** Standby Bps */
+            standby_bps?: number[] | null;
+            /** Warnings */
+            warnings?: components["schemas"]["InfrastructureEvent"][] | null;
+        };
         /** Batch */
         Batch: {
             /** Cost */
@@ -6569,6 +6716,79 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /** BookingFunding */
+        BookingFunding: {
+            /**
+             * Lookback
+             * @default 12
+             */
+            lookback: number;
+            /** Pledges */
+            pledges?: components["schemas"]["Pledge"][] | null;
+            pool?: components["schemas"]["BookingReserve"] | null;
+            /**
+             * Prior Bps
+             * @default 2500
+             */
+            prior_bps: number;
+            /**
+             * Prior Lots
+             * @default 2
+             */
+            prior_lots: number;
+        };
+        /** BookingReserve */
+        BookingReserve: {
+            /**
+             * Carry Bps
+             * @default 8000
+             */
+            carry_bps: number;
+            /** Contributors */
+            contributors?: components["schemas"]["Pledge"][] | null;
+            /**
+             * Donor Bps
+             * @default 1000
+             */
+            donor_bps: number;
+            /**
+             * Floor
+             * @default 0
+             */
+            floor: number;
+            /** Holds */
+            holds?: components["schemas"]["LiquidityHold"][] | null;
+            /**
+             * Horizon
+             * @default 12
+             */
+            horizon: number;
+            /**
+             * Max Share Bps
+             * @default 2500
+             */
+            max_share_bps: number;
+            /**
+             * Max Streak
+             * @default 2
+             */
+            max_streak: number;
+            /**
+             * Min Lines
+             * @default 3
+             */
+            min_lines: number;
+            /**
+             * Payout Bps
+             * @default 5000
+             */
+            payout_bps: number;
+            /**
+             * Target
+             * @default 12
+             */
+            target: number;
+        };
         /** BreakGlassCollection */
         BreakGlassCollection: {
             /** Data */
@@ -6703,6 +6923,23 @@ export interface components {
             /** Spent */
             spent: string;
         };
+        /** Calibration */
+        Calibration: {
+            /** Expected */
+            expected: string;
+            /** Factor */
+            factor: string;
+            /** Limited */
+            limited: boolean;
+            /** Lots */
+            lots: number;
+            /** Months */
+            months: number;
+            /** Positive Months */
+            positive_months: number;
+            /** Realized */
+            realized: string;
+        };
         /** CampaignCloseRequest */
         CampaignCloseRequest: {
             /** Expected Version */
@@ -6802,6 +7039,58 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Cancellation */
+        Cancellation: {
+            /** Buyer */
+            buyer: number;
+            /**
+             * Buyer Paid
+             * @default 0
+             */
+            buyer_paid: string;
+            /** Demand */
+            demand: string;
+            /** Follow Up */
+            follow_up: string;
+            /** Immediate */
+            immediate: string;
+            /** Lot */
+            lot: number;
+            /** Maker */
+            maker: number;
+            /**
+             * Maker Paid
+             * @default 0
+             */
+            maker_paid: string;
+            /** Persistence */
+            persistence: string;
+            /** Projected */
+            projected: string;
+            /** Protected */
+            protected: boolean;
+            /** Rush Chance */
+            rush_chance: string;
+            /** Shortfall */
+            shortfall: string;
+            /** Standby */
+            standby: boolean;
+        };
+        /** CancellationImpact */
+        CancellationImpact: {
+            /** Estimated */
+            estimated: string;
+            /** Month */
+            month: number;
+            /** Months */
+            months: number;
+            /** Output */
+            output: number;
+            /** Realized */
+            realized: string;
+            /** Rush */
+            rush: string;
+        };
         /** CanonicalPreviewEnvelope */
         CanonicalPreviewEnvelope: {
             data: components["schemas"]["CanonicalPreviewResponse"];
@@ -6816,6 +7105,53 @@ export interface components {
             canonicalization_profile: string;
             /** Summary Hash */
             summary_hash: string;
+        };
+        /** CapacityOutage */
+        CapacityOutage: {
+            /**
+             * Available
+             * @default 0
+             */
+            available: number;
+            /**
+             * First Line
+             * @default 1
+             */
+            first_line: number;
+            /**
+             * Lines
+             * @default 12
+             */
+            lines: number;
+            /** Months */
+            months: number;
+            /** Start */
+            start: number;
+        };
+        /** CapacityResult */
+        CapacityResult: {
+            /** Available */
+            available: number;
+            /** Denied */
+            denied: number;
+            /** Earned */
+            earned: string;
+            /** Flexible */
+            flexible: number;
+            /** Granted */
+            granted: number;
+            /** Own */
+            own: number;
+            /** Quota */
+            quota: number;
+            /** Requested */
+            requested: number;
+            /** Rerouted */
+            rerouted: number;
+            /** Unmet */
+            unmet: number;
+            /** Used */
+            used: number;
         };
         /** CapacityUse */
         CapacityUse: {
@@ -8035,6 +8371,44 @@ export interface components {
              */
             stage: "ORIGINAL" | "APPEAL" | "REHABILITATION";
         };
+        /** ContingencyAudit */
+        ContingencyAudit: {
+            blind?: components["schemas"]["ForecastOutcome"] | null;
+            external: components["schemas"]["ForecastOutcome"];
+            intact: components["schemas"]["ForecastOutcome"];
+            invoiced?: components["schemas"]["ForecastOutcome"] | null;
+            prior_only?: components["schemas"]["ForecastOutcome"] | null;
+            producer_only?: components["schemas"]["ForecastOutcome"] | null;
+            reactive: components["schemas"]["ForecastOutcome"];
+            retained?: components["schemas"]["ForecastOutcome"] | null;
+            self_funded?: components["schemas"]["ForecastOutcome"] | null;
+            uncalibrated?: components["schemas"]["ForecastOutcome"] | null;
+            unfiltered?: components["schemas"]["ForecastOutcome"] | null;
+            zero_budget: components["schemas"]["ForecastOutcome"];
+        };
+        /** ContingencyPolicy */
+        ContingencyPolicy: {
+            /**
+             * Anticipate
+             * @default true
+             */
+            anticipate: boolean;
+            economics?: components["schemas"]["BackupPolicy"] | null;
+            /** Incidents */
+            incidents?: components["schemas"]["EquipmentLimit"][] | null;
+            /**
+             * Remember
+             * @default true
+             */
+            remember: boolean;
+            /**
+             * Rush Budget
+             * @default 1
+             */
+            rush_budget: number;
+            /** Warnings */
+            warnings?: components["schemas"]["EquipmentLimit"][] | null;
+        };
         /** Continuity */
         Continuity: {
             /** Alternatives */
@@ -8169,6 +8543,30 @@ export interface components {
             expected_version: number;
             /** Verification Note */
             verification_note: string;
+        };
+        /** Contributor */
+        Contributor: {
+            /** Allowed */
+            allowed: number;
+            /** Cumulative */
+            cumulative: number;
+            /** Deposit */
+            deposit: number;
+            /** Free */
+            free: string;
+            /** Line */
+            line: number;
+            /** Remaining */
+            remaining: number;
+            /** Resting */
+            resting: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "buyer" | "maker";
+            /** Streak */
+            streak: number;
         };
         /** Control */
         Control: {
@@ -9453,6 +9851,8 @@ export interface components {
              * @default 100
              */
             reserve_cost_bps: number;
+            /** Shocks */
+            shocks?: components["schemas"]["DemandShock"][] | null;
             /**
              * Wait Months
              * @default 2
@@ -9510,6 +9910,23 @@ export interface components {
             /** Orders */
             orders: components["schemas"]["FutureOrder"][];
             production?: components["schemas"]["ProductionPlan"] | null;
+        };
+        /**
+         * DemandShock
+         * @description Replace actual arrivals on the first N lines, never the announced calendar.
+         */
+        DemandShock: {
+            /**
+             * Lines
+             * @default 12
+             */
+            lines: number;
+            /** Lots */
+            lots: number;
+            /** Months */
+            months: number;
+            /** Start */
+            start: number;
         };
         /** Dependency */
         Dependency: {
@@ -9734,6 +10151,33 @@ export interface components {
             /** Restoration Target */
             restoration_target: string;
         };
+        /** EconomicAudit */
+        EconomicAudit: {
+            /** Candidates */
+            candidates: number;
+            /** Expected Net */
+            expected_net: string;
+            funding?: components["schemas"]["FundingAudit"] | null;
+            /** Rejected */
+            rejected: number;
+            /** Selected Shared */
+            selected_shared: number;
+            /** Shared */
+            shared: number;
+            totals: components["schemas"]["Allocation"];
+        };
+        /** EconomicMonth */
+        EconomicMonth: {
+            decision: components["schemas"]["BackupDecision"];
+            funding?: components["schemas"]["FundingMonth"] | null;
+            /** Incidents */
+            incidents: number[];
+            /** Lines */
+            lines: components["schemas"]["Allocation"][];
+            totals: components["schemas"]["Allocation"];
+            /** Warnings */
+            warnings: number[];
+        };
         /** EligibleFulfillmentSourceResponse */
         EligibleFulfillmentSourceResponse: {
             /**
@@ -9792,6 +10236,74 @@ export interface components {
              * @default 1
              */
             weight: number;
+        };
+        /** Emergency */
+        Emergency: {
+            /**
+             * Broken
+             * @default 0
+             */
+            broken: number;
+            /**
+             * Cash Draw
+             * @default 0
+             */
+            cash_draw: number;
+            /**
+             * Credit
+             * @default 0
+             */
+            credit: string;
+            /**
+             * Granted
+             * @default 0
+             */
+            granted: number;
+            /**
+             * Installed
+             * @default 0
+             */
+            installed: number;
+            /**
+             * Made
+             * @default 0
+             */
+            made: number;
+            /**
+             * Paid
+             * @default 0
+             */
+            paid: string;
+            /**
+             * Physical Denied
+             * @default 0
+             */
+            physical_denied: number;
+            /**
+             * Received
+             * @default 0
+             */
+            received: number;
+            /**
+             * Standby
+             * @default 0
+             */
+            standby: number;
+            /**
+             * Standby Cost
+             * @default 0
+             */
+            standby_cost: string;
+            /**
+             * Standby Lost
+             * @default 0
+             */
+            standby_lost: number;
+            /**
+             * Unfunded
+             * @default 0
+             */
+            unfunded: number;
         };
         /** EntryResponse */
         EntryResponse: {
@@ -9855,6 +10367,28 @@ export interface components {
             reconciliation: {
                 [key: string]: unknown;
             };
+        };
+        /** EquipmentLimit */
+        EquipmentLimit: {
+            /**
+             * First Line
+             * @default 1
+             */
+            first_line: number;
+            /**
+             * Lines
+             * @default 12
+             */
+            lines: number;
+            /** Months */
+            months: number;
+            /**
+             * Remaining
+             * @default 0
+             */
+            remaining: number;
+            /** Start */
+            start: number;
         };
         /** EventSignatureResponse */
         EventSignatureResponse: {
@@ -10282,14 +10816,20 @@ export interface components {
             buyers: components["schemas"]["CapacityUse"][];
             /** Capacity */
             capacity: number;
+            costs?: components["schemas"]["ReservationCost"] | null;
             /** Current */
             current: number;
+            economics?: components["schemas"]["EconomicAudit"] | null;
             /** Eligible */
             eligible: number;
+            emergency?: components["schemas"]["Emergency"] | null;
             /** Error */
             error: number;
+            /** Line Costs */
+            line_costs?: components["schemas"]["ReservationCost"][] | null;
             /** Outlook */
             outlook: number[];
+            physical?: components["schemas"]["CapacityResult"] | null;
             /** Predicted */
             predicted: number;
             /** Protected */
@@ -10305,12 +10845,31 @@ export interface components {
             /** Used */
             used: number;
         };
+        /** ForecastChoice */
+        ForecastChoice: {
+            /** Lines */
+            lines: components["schemas"]["LineReservation"][];
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "WINDOW" | "REVISED" | "LAST";
+            /** Months */
+            months: number;
+            review?: components["schemas"]["SwitchReview"] | null;
+            /** Scores */
+            scores: components["schemas"]["MethodScore"][];
+            spare: components["schemas"]["SpareCapacity"];
+            /** Switched */
+            switched: boolean;
+        };
         /** ForecastMonth */
         ForecastMonth: {
             /** Affordable */
             affordable: number;
             /** Capacity */
             capacity: number;
+            costs?: components["schemas"]["ReservationCost"] | null;
             /** Current */
             current: number;
             /** Eligible */
@@ -10319,10 +10878,13 @@ export interface components {
             error: number;
             /** Free Stock */
             free_stock: number;
+            /** Lines */
+            lines?: components["schemas"]["CapacityResult"][] | null;
             /** Maker Surplus */
             maker_surplus: number;
             /** Outlook */
             outlook: number[];
+            physical?: components["schemas"]["CapacityResult"] | null;
             /** Predicted */
             predicted: number;
             /** Protected */
@@ -10357,6 +10919,33 @@ export interface components {
              */
             member_id: string;
         };
+        /** ForecastOutcome */
+        ForecastOutcome: {
+            /** Additional */
+            additional: number;
+            costs: components["schemas"]["ReservationCost"];
+            /** Current */
+            current: number;
+            economics?: components["schemas"]["EconomicAudit"] | null;
+            emergency?: components["schemas"]["Emergency"] | null;
+            /** Error */
+            error: number;
+            /** Lost */
+            lost: number;
+            /** Net Margin */
+            net_margin: string;
+            physical?: components["schemas"]["CapacityResult"] | null;
+            /** Produced */
+            produced: number;
+            /** Recovered */
+            recovered: number;
+            /** Shortfall */
+            shortfall: number;
+            /** Value */
+            value: string;
+            /** Waiting */
+            waiting: number;
+        };
         /** ForecastPolicy */
         ForecastPolicy: {
             /**
@@ -10374,6 +10963,7 @@ export interface components {
              * @default 2
              */
             max_extra: number;
+            revision?: components["schemas"]["ForecastRevision"] | null;
             /**
              * Season
              * @default 4
@@ -10389,6 +10979,44 @@ export interface components {
         ForecastRequest: {
             /** Orders */
             orders: components["schemas"]["ForecastOrder"][];
+        };
+        /** ForecastRevision */
+        ForecastRevision: {
+            /**
+             * Bias
+             * @default 0
+             */
+            bias: number;
+            /**
+             * Booking Bps
+             * @default 5
+             */
+            booking_bps: number;
+            /**
+             * Confirm
+             * @default 2
+             */
+            confirm: number;
+            /**
+             * Rush Bps
+             * @default 100
+             */
+            rush_bps: number;
+            selection?: components["schemas"]["SelectionPolicy"] | null;
+            /**
+             * Trigger
+             * @default 1
+             */
+            trigger: number;
+        };
+        /** ForecastStress */
+        ForecastStress: {
+            contingency?: components["schemas"]["ContingencyAudit"] | null;
+            exact: components["schemas"]["ForecastOutcome"];
+            issued: components["schemas"]["ForecastOutcome"];
+            pool?: components["schemas"]["ReserveReview"] | null;
+            selection?: components["schemas"]["SelectionAudit"] | null;
+            static: components["schemas"]["ForecastOutcome"];
         };
         /** FreezeRightRequest */
         FreezeRightRequest: {
@@ -10689,6 +11317,21 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** FundedLine */
+        FundedLine: {
+            /** Buyer Charge */
+            buyer_charge: string;
+            /** Buyer Room */
+            buyer_room: string;
+            /** Maker Charge */
+            maker_charge: string;
+            /** Maker Room */
+            maker_room: string;
+            /** Requested */
+            requested: number;
+            /** Reserved */
+            reserved: number;
+        };
         /** Funding */
         Funding: {
             /** Draw Start */
@@ -10705,6 +11348,24 @@ export interface components {
             start: string;
             /** Work */
             work: string;
+        };
+        /** FundingAudit */
+        FundingAudit: {
+            /** Declined Fees */
+            declined_fees: number;
+            /** Declined Work */
+            declined_work: number;
+            /** Donated */
+            donated: string;
+            pool?: components["schemas"]["ReserveAudit"] | null;
+            /** Raw Net */
+            raw_net: string;
+            /** Requested */
+            requested: number;
+            /** Reserved */
+            reserved: number;
+            /** Unfunded */
+            unfunded: string;
         };
         /** FundingEnvelope */
         FundingEnvelope: {
@@ -10735,6 +11396,21 @@ export interface components {
              * Format: date-time
              */
             valid_until: string;
+        };
+        /** FundingMonth */
+        FundingMonth: {
+            calibration: components["schemas"]["Calibration"];
+            /** Declined Fees */
+            declined_fees: number;
+            /** Declined Work */
+            declined_work: number;
+            /** Gifts */
+            gifts: components["schemas"]["Gift"][];
+            /** Lines */
+            lines: components["schemas"]["FundedLine"][];
+            pool?: components["schemas"]["ReserveMonth"] | null;
+            /** Unfunded */
+            unfunded: string;
         };
         /** FundingPlan */
         FundingPlan: {
@@ -10788,6 +11464,27 @@ export interface components {
             quantity: number | string;
             /** Spare */
             spare: number | string;
+        };
+        /** Gift */
+        Gift: {
+            /** Amount */
+            amount: string;
+            /** Line */
+            line: number;
+            /**
+             * Recipient
+             * @enum {string}
+             */
+            recipient: "buyer" | "maker";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "buyer" | "maker";
+            /** Standby */
+            standby: boolean;
+            /** Target */
+            target: number;
         };
         /** Grant */
         Grant: {
@@ -10877,6 +11574,15 @@ export interface components {
             /** Verification Summary */
             verification_summary: string;
         };
+        /** IncidentMonth */
+        IncidentMonth: {
+            economics?: components["schemas"]["EconomicMonth"] | null;
+            /** Lines */
+            lines: components["schemas"]["Emergency"][];
+            /** Routes */
+            routes: components["schemas"]["BackupOrder"][];
+            totals: components["schemas"]["Emergency"];
+        };
         /** IncidentRequest */
         IncidentRequest: {
             /** Description */
@@ -10898,6 +11604,20 @@ export interface components {
             expected_version: number;
             /** Rationale */
             rationale: string;
+        };
+        /** InfrastructureEvent */
+        InfrastructureEvent: {
+            /** Group */
+            group: number;
+            /** Months */
+            months: number;
+            /**
+             * Remaining
+             * @default 0
+             */
+            remaining: number;
+            /** Start */
+            start: number;
         };
         /** Installment */
         Installment: {
@@ -11514,6 +12234,8 @@ export interface components {
             balance: number;
             /** Buy Gap */
             buy_gap: number;
+            /** Capacity Gap */
+            capacity_gap?: number | null;
             /** Cash */
             cash: number;
             coordination?: components["schemas"]["Decision"] | null;
@@ -11527,6 +12249,7 @@ export interface components {
             /** Finance Gap */
             finance_gap: number;
             forecast?: components["schemas"]["ForecastMonth"] | null;
+            incident?: components["schemas"]["IncidentMonth"] | null;
             /** Income */
             income: number;
             /** Indemnity */
@@ -11576,6 +12299,7 @@ export interface components {
             /** Cases */
             cases: number;
             experiment: components["schemas"]["JointExperiment-Output"];
+            forecast_stress?: components["schemas"]["ForecastStress"] | null;
             /** Recommended */
             recommended?: ("SAFE" | "LOCAL" | "SHARED" | "BALANCED" | "RECOVERY" | "PRIORITY" | "GUARDED" | "FORECAST" | "RESERVED") | null;
             /** Trials */
@@ -11616,7 +12340,7 @@ export interface components {
              */
             mode: "FIXED_CONTROL" | "FIXED" | "ADAPTIVE_CONTROL" | "ADAPTIVE" | "COORDINATED_CONTROL" | "COORDINATED" | "LOCAL_CONTROL" | "LOCAL" | "OPEN_CONTROL" | "OPEN" | "SAFE_CONTROL" | "SAFE" | "SHARED_CONTROL" | "SHARED" | "BALANCED_CONTROL" | "BALANCED" | "RECOVERY_CONTROL" | "RECOVERY" | "PRIORITY_CONTROL" | "PRIORITY" | "GUARDED_CONTROL" | "GUARDED" | "FORECAST_CONTROL" | "FORECAST" | "RESERVED_CONTROL" | "RESERVED";
             /** Objections */
-            objections?: ("PERSONAL" | "BUYERS" | "PRODUCERS" | "INSURANCE" | "OUTPUT" | "WAIT" | "LOST" | "COST" | "URGENT" | "DISPLACED" | "ENTRY" | "BASELINE" | "VALUE")[] | null;
+            objections?: ("PERSONAL" | "BUYERS" | "PRODUCERS" | "INSURANCE" | "OUTPUT" | "WAIT" | "LOST" | "COST" | "CAPACITY_COST" | "BOOKING_DEBT" | "URGENT" | "DISPLACED" | "ENTRY" | "BASELINE" | "VALUE")[] | null;
             /** Personal */
             personal: number;
             /** Premium */
@@ -11779,11 +12503,63 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** LineEstimate */
+        LineEstimate: {
+            /** Denied Scenarios */
+            denied_scenarios: number;
+            /** Earned */
+            earned: string;
+            /** Expected Loss */
+            expected_loss: string;
+            /** Scenarios */
+            scenarios: number;
+            /** Slots */
+            slots: number;
+            /** Unit Value */
+            unit_value: string;
+            /** Used */
+            used: number;
+        };
+        /** LineReservation */
+        LineReservation: {
+            /** Blocked Value */
+            blocked_value: string;
+            estimate?: components["schemas"]["LineEstimate"] | null;
+            /** Expected Cost */
+            expected_cost: string;
+            /** Lower */
+            lower: number;
+            /** Predicted */
+            predicted: number;
+            /** Reserved */
+            reserved: number;
+            /** Samples */
+            samples: number;
+            /** Upper */
+            upper: number;
+            /** Weights */
+            weights: number[];
+        };
         /** LiquidityEnvelope */
         LiquidityEnvelope: {
             data: components["schemas"]["LiquidityReport"];
             /** Request Id */
             request_id: string;
+        };
+        /**
+         * LiquidityHold
+         * @description Part of discretionary funds unavailable at the booking cutoff.
+         */
+        LiquidityHold: {
+            /**
+             * Blocked Bps
+             * @default 10000
+             */
+            blocked_bps: number;
+            /** Months */
+            months: number;
+            /** Start */
+            start: number;
         };
         /** LiquidityLine */
         LiquidityLine: {
@@ -13144,6 +13920,25 @@ export interface components {
             reason_code: string;
             target_status: components["schemas"]["MembershipStatus"];
         };
+        /** MethodOutcome */
+        MethodOutcome: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "WINDOW" | "REVISED" | "LAST";
+            result: components["schemas"]["ForecastOutcome"];
+        };
+        /** MethodScore */
+        MethodScore: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "WINDOW" | "REVISED" | "LAST";
+            /** Value */
+            value: string;
+        };
         /** MissedInvoice */
         MissedInvoice: {
             /** Cash Before */
@@ -14434,6 +15229,30 @@ export interface components {
              */
             through: string;
         };
+        /**
+         * Pledge
+         * @description An explicit grant from one named account. Limits are in monetary units.
+         */
+        Pledge: {
+            /** Limit */
+            limit: number;
+            /** Line */
+            line: number;
+            /** Monthly */
+            monthly: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "buyer" | "maker";
+            /**
+             * Start
+             * @default 1
+             */
+            start: number;
+            /** Through */
+            through?: number | null;
+        };
         /** PledgeCreateRequest */
         PledgeCreateRequest: {
             contribution_form: components["schemas"]["ContributionForm"];
@@ -15246,6 +16065,35 @@ export interface components {
          * @enum {string}
          */
         QualityStatus: "ACCEPTED" | "DEGRADED" | "REJECTED";
+        /** Quote */
+        Quote: {
+            /** Buyer */
+            buyer: number;
+            /** Fee */
+            fee: string;
+            /** Groups */
+            groups: number[];
+            /** Lot */
+            lot: number;
+            /** Maker */
+            maker: number;
+            /** Net */
+            net: string;
+            /** Opportunity */
+            opportunity: string;
+            /** Raw Net */
+            raw_net?: string | null;
+            /** Ready */
+            ready: string;
+            /** Signal */
+            signal: string;
+            /** Slot */
+            slot: number;
+            /** Survival */
+            survival: string;
+            /** Unmet */
+            unmet: string;
+        };
         /** QuoteView */
         QuoteView: {
             /** Assumptions */
@@ -15865,6 +16713,27 @@ export interface components {
              */
             owner_member_id: string;
         };
+        /** ReservationCost */
+        ReservationCost: {
+            /** Blocked */
+            blocked: number;
+            /** Booking */
+            booking: string;
+            /** Changes */
+            changes: number;
+            /** Idle */
+            idle: number;
+            /** Over */
+            over: number;
+            /** Rush */
+            rush: string;
+            /** Total */
+            total: string;
+            /** Under */
+            under: number;
+            /** Unused */
+            unused: string;
+        };
         /** ReservationRequest */
         ReservationRequest: {
             /**
@@ -15947,6 +16816,33 @@ export interface components {
             /** State */
             state: string;
         };
+        /** ReserveAudit */
+        ReserveAudit: {
+            /** Avoided */
+            avoided: string;
+            /** Cancelled */
+            cancelled: number;
+            /** Closing */
+            closing: string;
+            /** Deposited */
+            deposited: number;
+            /** Exhausted Months */
+            exhausted_months: number;
+            /** Exposure */
+            exposure: string;
+            /** Largest Donor */
+            largest_donor: number;
+            /** Peak */
+            peak: string;
+            /** Rescued */
+            rescued: number;
+            /** Rests */
+            rests: number;
+            /** Shortage Months */
+            shortage_months: number;
+            /** Spent */
+            spent: string;
+        };
         /** ReserveDecision */
         ReserveDecision: {
             /** Approve */
@@ -16017,6 +16913,29 @@ export interface components {
              * Format: uuid
              */
             member_id: string;
+        };
+        /** ReserveMonth */
+        ReserveMonth: {
+            /** Affected */
+            affected: number;
+            /** Blocked Bps */
+            blocked_bps: number;
+            /** Budget */
+            budget: string;
+            /** Claims */
+            claims: components["schemas"]["Cancellation"][];
+            /** Closing */
+            closing: string;
+            /** Common */
+            common: boolean;
+            /** Deposited */
+            deposited: number;
+            /** Donors */
+            donors: components["schemas"]["Contributor"][];
+            /** Opening */
+            opening: string;
+            /** Spent */
+            spent: string;
         };
         /** ReserveProposal */
         ReserveProposal: {
@@ -16099,6 +17018,14 @@ export interface components {
             unconfirmed: string;
             /** Unit */
             unit: string;
+        };
+        /** ReserveReview */
+        ReserveReview: {
+            /** Cancellation */
+            cancellation: components["schemas"]["CancellationImpact"][];
+            immediate: components["schemas"]["ForecastOutcome"];
+            no_pool: components["schemas"]["ForecastOutcome"];
+            rotation: components["schemas"]["ForecastOutcome"];
         };
         /** ReserveRules */
         "ReserveRules-Input": {
@@ -17345,6 +18272,55 @@ export interface components {
             /** Totp Enabled */
             totp_enabled: boolean;
         };
+        /** SelectionAudit */
+        SelectionAudit: {
+            /** Covered */
+            covered: number;
+            /** Evaluated */
+            evaluated: number;
+            manual: components["schemas"]["ForecastOutcome"];
+            /** Methods */
+            methods: components["schemas"]["MethodOutcome"][];
+            next_month: components["schemas"]["ForecastChoice"];
+            stability?: components["schemas"]["StabilityAudit"] | null;
+            /** Sufficient */
+            sufficient: number;
+            /** Switches */
+            switches: number;
+            /** Timeline */
+            timeline: components["schemas"]["ForecastChoice"][];
+            /** Width */
+            width: number;
+        };
+        /** SelectionPolicy */
+        SelectionPolicy: {
+            /**
+             * Coverage Bps
+             * @default 8000
+             */
+            coverage_bps: number;
+            /**
+             * Lookback
+             * @default 8
+             */
+            lookback: number;
+            /**
+             * Min History
+             * @default 3
+             */
+            min_history: number;
+            /**
+             * Service Bps
+             * @default 5000
+             */
+            service_bps: number;
+            stability?: components["schemas"]["StabilityPolicy"] | null;
+            /**
+             * Switch Bps
+             * @default 100
+             */
+            switch_bps: number;
+        };
         /** SeriesEnvelope */
         SeriesEnvelope: {
             data: components["schemas"]["SeriesReport"];
@@ -17788,6 +18764,19 @@ export interface components {
             /** Wallet Gap */
             wallet_gap: string;
         };
+        /**
+         * SharedInfrastructure
+         * @description An independently identified common cause shared by arbitrary production lines.
+         */
+        SharedInfrastructure: {
+            /** Lines */
+            lines: number[];
+            /**
+             * Risk Bps
+             * @default 8000
+             */
+            risk_bps: number;
+        };
         /** SharingRules */
         SharingRules: {
             adaptive?: components["schemas"]["BenefitPolicy"] | null;
@@ -18188,6 +19177,56 @@ export interface components {
              */
             release: number;
         };
+        /** SpareCapacity */
+        SpareCapacity: {
+            /** Slots */
+            slots: number;
+            /** Value */
+            value: string;
+        };
+        /** StabilityAudit */
+        StabilityAudit: {
+            /** Fallbacks */
+            fallbacks: number;
+            pooled: components["schemas"]["ForecastOutcome"];
+            /** Prevented */
+            prevented: number;
+            unguarded: components["schemas"]["ForecastOutcome"];
+            /** Unguarded Switches */
+            unguarded_switches: number;
+            unrestricted: components["schemas"]["ForecastOutcome"];
+        };
+        /** StabilityPolicy */
+        StabilityPolicy: {
+            contingency?: components["schemas"]["ContingencyPolicy"] | null;
+            /**
+             * Hold Months
+             * @default 3
+             */
+            hold_months: number;
+            /**
+             * Min Wins
+             * @default 2
+             */
+            min_wins: number;
+            /** Outages */
+            outages?: components["schemas"]["CapacityOutage"][] | null;
+            /**
+             * Prior Slots
+             * @default 4
+             */
+            prior_slots: number;
+            /**
+             * Rush Limit
+             * @default 3
+             */
+            rush_limit: number;
+            /**
+             * Window Only
+             * @default false
+             */
+            window_only: boolean;
+        };
         /** Stage */
         Stage: {
             /** Capacity */
@@ -18417,6 +19456,28 @@ export interface components {
             quantity: string;
             /** Upstream */
             upstream: string;
+        };
+        /** SwitchReview */
+        SwitchReview: {
+            /** Early Lead */
+            early_lead: string;
+            /** Hurdle */
+            hurdle: string;
+            /** Late Lead */
+            late_lead: string;
+            /** Lead */
+            lead: string;
+            /** Months Held */
+            months_held: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "FIXED" | "HISTORY" | "LEADER" | "THRESHOLD" | "HOLD" | "FRAGILE" | "SWITCH" | "FALLBACK";
+            /** Wins */
+            wins: number;
+            /** Without Best */
+            without_best: string;
         };
         /** SystemStatusData */
         SystemStatusData: {

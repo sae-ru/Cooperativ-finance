@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { orderInput, OrderStats } from "./OrderPriority";
+import { shocksInput } from "./ForecastRevision";
 import type { JointReport } from "./api/risk";
 
 type Trial = JointReport["trials"][number];
@@ -19,6 +20,7 @@ export function demandInput(form: FormData): Policy {
     quiet_every:Number(form.get("quiet_every")),
     reserve_cost_bps:Number(form.get("reserve_cost_bps")),
     ...(form.has("urgent_lots") && {priority:orderInput(form)}),
+    ...(form.has("shock_start") && {shocks:shocksInput(form)}),
     ...(waits.length && {buyer_waits:waits}),
   };
 }
